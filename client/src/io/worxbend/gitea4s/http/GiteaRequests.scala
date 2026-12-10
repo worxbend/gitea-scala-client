@@ -1195,7 +1195,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoCancelScheduledAutoMerge,
       List("repos", owner, repo, "pulls", index.toString, "merge"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def updatePullRequest(
@@ -1218,7 +1218,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoResolvePullReviewComment,
       List("repos", owner, repo, "pulls", "comments", id.toString, "resolve"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def unresolvePullReviewComment(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -1226,7 +1226,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoUnresolvePullReviewComment,
       List("repos", owner, repo, "pulls", "comments", id.toString, "unresolve"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def createPullReviewRequests(
@@ -1256,7 +1256,7 @@ object GiteaRequests:
       GiteaEndpoints.repoDeletePullReviewRequests,
       List("repos", owner, repo, "pulls", index.toString, "requested_reviewers"),
       body.toJson,
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoPullReviews(
@@ -1325,7 +1325,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoDeletePullReview,
       List("repos", owner, repo, "pulls", index.toString, "reviews", id.toString),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def dismissPullReview(
@@ -1456,7 +1456,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueDelete,
       List("repos", owner, repo, "issues", index.toString),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def pinIssue(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1464,7 +1464,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.pinIssue,
       List("repos", owner, repo, "issues", index.toString, "pin"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def unpinIssue(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1472,7 +1472,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.unpinIssue,
       List("repos", owner, repo, "issues", index.toString, "pin"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def moveIssuePin(
@@ -1486,7 +1486,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.moveIssuePin,
       List("repos", owner, repo, "issues", index.toString, "pin", position.toString),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def createIssue(config: GiteaConfig, owner: String, repo: String, body: CreateIssue): GiteaRequest[Issue] =
@@ -1587,7 +1587,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueDeleteComment,
       List("repos", owner, repo, "issues", "comments", id.toString),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueCommentReactions(
@@ -1631,7 +1631,7 @@ object GiteaRequests:
       GiteaEndpoints.issueDeleteCommentReaction,
       List("repos", owner, repo, "issues", "comments", id.toString, "reactions"),
       body.toJson,
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueBlocks(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
@@ -1746,7 +1746,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueClearLabels,
       List("repos", owner, repo, "issues", index.toString, "labels"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def removeIssueLabel(
@@ -1760,7 +1760,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueRemoveLabel,
       List("repos", owner, repo, "issues", index.toString, "labels", id.toString),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def lockIssue(
@@ -1775,7 +1775,7 @@ object GiteaRequests:
       GiteaEndpoints.issueLockIssue,
       List("repos", owner, repo, "issues", index.toString, "lock"),
       body.toJson,
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def unlockIssue(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1783,7 +1783,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueUnlockIssue,
       List("repos", owner, repo, "issues", index.toString, "lock"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def editIssueDeadline(
@@ -1832,7 +1832,7 @@ object GiteaRequests:
       GiteaEndpoints.issueDeleteIssueReaction,
       List("repos", owner, repo, "issues", index.toString, "reactions"),
       body.toJson,
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueSubscriptions(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
@@ -1912,7 +1912,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueResetTime,
       List("repos", owner, repo, "issues", index.toString, "times"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def deleteIssueTrackedTime(
@@ -1926,7 +1926,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueDeleteTime,
       List("repos", owner, repo, "issues", index.toString, "times", id.toString),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
 
   def startIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1934,7 +1934,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueStartStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "start"),
-      GiteaResponseMapper.decodeUnit
+      decodeCreated
     )
 
   def stopIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1942,7 +1942,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueStopStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "stop"),
-      GiteaResponseMapper.decodeUnit
+      decodeCreated
     )
 
   def deleteIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1950,8 +1950,12 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueDeleteStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "delete"),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeNoContent
     )
+
+  /** A 200 login page is not a started or stopped stopwatch. */
+  private def decodeCreated(response: Response[String]): Either[GiteaError, Unit] =
+    if response.code == StatusCode.Created then Right(()) else Left(GiteaResponseMapper.toError(response))
 
   def notifications(config: GiteaConfig, params: NotificationListParams = NotificationListParams.default)
       : GiteaRequest[Page[NotificationThread]] =

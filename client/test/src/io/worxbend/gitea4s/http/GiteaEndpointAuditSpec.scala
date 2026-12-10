@@ -44,91 +44,87 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
     GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret"))
 
   private val settingsRequests = List(
-    AuditedRequest(GiteaRequests.generalAPISettings(config), false),
-    AuditedRequest(GiteaRequests.generalAttachmentSettings(config), false),
-    AuditedRequest(GiteaRequests.generalRepositorySettings(config), false),
-    AuditedRequest(GiteaRequests.generalUISettings(config), false)
+    AuditedRequest(GiteaRequests.generalAPISettings(config)),
+    AuditedRequest(GiteaRequests.generalAttachmentSettings(config)),
+    AuditedRequest(GiteaRequests.generalRepositorySettings(config)),
+    AuditedRequest(GiteaRequests.generalUISettings(config))
   )
 
   private val currentTokenRequests = List(
-    AuditedRequest(GiteaRequests.currentToken(config), noBodyLifecyclePost = false),
-    AuditedRequest(GiteaRequests.deleteCurrentToken(config), noBodyLifecyclePost = false)
+    AuditedRequest(GiteaRequests.currentToken(config)),
+    AuditedRequest(GiteaRequests.deleteCurrentToken(config))
   )
 
   private val issueAssigneeRequests = List(
-    AuditedRequest(GiteaRequests.issueAddAssignees(config, "owner", "repo", 12L, IssueAssigneesOption(Chunk("alice"))), false),
-    AuditedRequest(GiteaRequests.issueRemoveAssignees(config, "owner", "repo", 12L, IssueAssigneesOption(Chunk("alice"))), false),
-    AuditedRequest(GiteaRequests.issueCheckAssignee(config, "owner", "repo", 12L, "alice"), false)
+    AuditedRequest(GiteaRequests.issueAddAssignees(config, "owner", "repo", 12L, IssueAssigneesOption(Chunk("alice")))),
+    AuditedRequest(GiteaRequests.issueRemoveAssignees(config, "owner", "repo", 12L, IssueAssigneesOption(Chunk("alice")))),
+    AuditedRequest(GiteaRequests.issueCheckAssignee(config, "owner", "repo", 12L, "alice"))
   )
 
   private val repositoryAssigneeCheck =
-    AuditedRequest(GiteaRequests.repoCheckAssignee(config, "owner", "repo", "alice"), false)
+    AuditedRequest(GiteaRequests.repoCheckAssignee(config, "owner", "repo", "alice"))
 
   private val organizationRepositoryDeletion =
-    AuditedRequest(GiteaRequests.orgDeleteRepos(config, "space org"), false)
+    AuditedRequest(GiteaRequests.orgDeleteRepos(config, "space org"))
 
   private val pullReviewCommentReply =
-    AuditedRequest(GiteaRequests.repoCreatePullReviewCommentReply(config, "owner", "repo", 12L, 42L, "Thanks"), false)
+    AuditedRequest(GiteaRequests.repoCreatePullReviewCommentReply(config, "owner", "repo", 12L, 42L, "Thanks"))
 
   private val workflowAttemptRequests = List(
-    AuditedRequest(GiteaRequests.actionsListWorkflowRuns(config, "owner", "repo", "ci.yml"), false),
-    AuditedRequest(GiteaRequests.getWorkflowRunAttempt(config, "owner", "repo", 12L, 2L), false),
-    AuditedRequest(GiteaRequests.listWorkflowRunAttemptJobs(config, "owner", "repo", 12L, 2L), false)
+    AuditedRequest(GiteaRequests.actionsListWorkflowRuns(config, "owner", "repo", "ci.yml")),
+    AuditedRequest(GiteaRequests.getWorkflowRunAttempt(config, "owner", "repo", 12L, 2L)),
+    AuditedRequest(GiteaRequests.listWorkflowRunAttemptJobs(config, "owner", "repo", 12L, 2L))
   )
 
   private val repositoryLifecycleRequests = List(
-    AuditedRequest(GiteaRequests.createCurrentUserRepo(config, CreateRepoOption("new")), false),
-    AuditedRequest(GiteaRequests.createOrgRepo(config, "org", CreateRepoOption("new")), false),
-    AuditedRequest(GiteaRequests.createOrgRepoDeprecated(config, "org", CreateRepoOption("new")), false),
-    AuditedRequest(GiteaRequests.editRepository(config, "owner", "repo", EditRepoOption(description = Some("updated"))), false),
-    AuditedRequest(GiteaRequests.deleteRepository(config, "owner", "repo"), false),
-    AuditedRequest(GiteaRequests.createFork(config, "owner", "repo", CreateForkOption()), false),
-    AuditedRequest(GiteaRequests.createBranch(config, "owner", "repo", CreateBranchRepoOption("release")), false),
-    AuditedRequest(GiteaRequests.deleteBranch(config, "owner", "repo", "release"), false),
-    AuditedRequest(GiteaRequests.transferRepository(config, "owner", "repo", TransferRepoOption("team")), false),
-    AuditedRequest(GiteaRequests.acceptRepositoryTransfer(config, "owner", "repo"), false),
-    AuditedRequest(GiteaRequests.rejectRepositoryTransfer(config, "owner", "repo"), false)
+    AuditedRequest(GiteaRequests.createCurrentUserRepo(config, CreateRepoOption("new"))),
+    AuditedRequest(GiteaRequests.createOrgRepo(config, "org", CreateRepoOption("new"))),
+    AuditedRequest(GiteaRequests.createOrgRepoDeprecated(config, "org", CreateRepoOption("new"))),
+    AuditedRequest(GiteaRequests.editRepository(config, "owner", "repo", EditRepoOption(description = Some("updated")))),
+    AuditedRequest(GiteaRequests.deleteRepository(config, "owner", "repo")),
+    AuditedRequest(GiteaRequests.createFork(config, "owner", "repo", CreateForkOption())),
+    AuditedRequest(GiteaRequests.createBranch(config, "owner", "repo", CreateBranchRepoOption("release"))),
+    AuditedRequest(GiteaRequests.deleteBranch(config, "owner", "repo", "release")),
+    AuditedRequest(GiteaRequests.transferRepository(config, "owner", "repo", TransferRepoOption("team"))),
+    AuditedRequest(GiteaRequests.acceptRepositoryTransfer(config, "owner", "repo")),
+    AuditedRequest(GiteaRequests.rejectRepositoryTransfer(config, "owner", "repo"))
   )
 
   private val branchAndHookRequests = List(
-    AuditedRequest(GiteaRequests.getBranch(config, "owner", "repo", "main"), false),
-    AuditedRequest(GiteaRequests.updateBranch(config, "owner", "repo", "main", UpdateBranchRepoOption("abc")), false),
-    AuditedRequest(GiteaRequests.renameBranch(config, "owner", "repo", "main", RenameBranchRepoOption("next")), false),
-    AuditedRequest(GiteaRequests.listGitHooks(config, "owner", "repo"), false),
-    AuditedRequest(GiteaRequests.getGitHook(config, "owner", "repo", "pre-receive"), false),
-    AuditedRequest(GiteaRequests.editGitHook(config, "owner", "repo", "pre-receive", EditGitHookOption(Some("script"))), false),
-    AuditedRequest(GiteaRequests.deleteGitHook(config, "owner", "repo", "pre-receive"), false)
+    AuditedRequest(GiteaRequests.getBranch(config, "owner", "repo", "main")),
+    AuditedRequest(GiteaRequests.updateBranch(config, "owner", "repo", "main", UpdateBranchRepoOption("abc"))),
+    AuditedRequest(GiteaRequests.renameBranch(config, "owner", "repo", "main", RenameBranchRepoOption("next"))),
+    AuditedRequest(GiteaRequests.listGitHooks(config, "owner", "repo")),
+    AuditedRequest(GiteaRequests.getGitHook(config, "owner", "repo", "pre-receive")),
+    AuditedRequest(GiteaRequests.editGitHook(config, "owner", "repo", "pre-receive", EditGitHookOption(Some("script")))),
+    AuditedRequest(GiteaRequests.deleteGitHook(config, "owner", "repo", "pre-receive"))
   )
 
   private val tagProtectionRequests = List(
-    AuditedRequest(GiteaRequests.createTagProtection(config, "owner", "repo", CreateTagProtectionOption()), false),
-    AuditedRequest(GiteaRequests.editTagProtection(config, "owner", "repo", 12L, EditTagProtectionOption()), false),
-    AuditedRequest(GiteaRequests.deleteTagProtection(config, "owner", "repo", 12L), false)
+    AuditedRequest(GiteaRequests.createTagProtection(config, "owner", "repo", CreateTagProtectionOption())),
+    AuditedRequest(GiteaRequests.editTagProtection(config, "owner", "repo", 12L, EditTagProtectionOption())),
+    AuditedRequest(GiteaRequests.deleteTagProtection(config, "owner", "repo", 12L))
   )
 
   private val branchProtectionWrites = List(
-    AuditedRequest(GiteaRequests.createBranchProtection(config, "owner", "repo", CreateBranchProtectionOption()), false),
-    AuditedRequest(GiteaRequests.updateBranchProtectionPriorities(config, "owner", "repo", UpdateBranchProtectionPriorities(List(1L))), false),
-    AuditedRequest(GiteaRequests.editBranchProtection(config, "owner", "repo", "main", EditBranchProtectionOption()), false),
-    AuditedRequest(GiteaRequests.deleteBranchProtection(config, "owner", "repo", "main"), false)
+    AuditedRequest(GiteaRequests.createBranchProtection(config, "owner", "repo", CreateBranchProtectionOption())),
+    AuditedRequest(GiteaRequests.updateBranchProtectionPriorities(config, "owner", "repo", UpdateBranchProtectionPriorities(List(1L)))),
+    AuditedRequest(GiteaRequests.editBranchProtection(config, "owner", "repo", "main", EditBranchProtectionOption())),
+    AuditedRequest(GiteaRequests.deleteBranchProtection(config, "owner", "repo", "main"))
   )
 
   private val pullReviewLifecycleRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoPullReviews(config, "owner", "repo", index = 12),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoPullReviews(config, "owner", "repo", index = 12)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoPullReview(config, "owner", "repo", index = 12, id = 34),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoPullReview(config, "owner", "repo", index = 12, id = 34)
     ),
     AuditedRequest(
-      request = GiteaRequests.deletePullReview(config, "owner", "repo", index = 12, id = 34),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.deletePullReview(config, "owner", "repo", index = 12, id = 34)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoPullReviewComments(config, "owner", "repo", index = 12, id = 34),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoPullReviewComments(config, "owner", "repo", index = 12, id = 34)
     ),
     AuditedRequest(
       request = GiteaRequests.createPullReviewRequests(
@@ -137,8 +133,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         index = 12,
         PullReviewRequestOptions(reviewers = Some(List("octo")))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.deletePullReviewRequests(
@@ -147,8 +142,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         index = 12,
         PullReviewRequestOptions(teamReviewers = Some(List("reviewers")))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.createPullReview(
@@ -157,8 +151,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         index = 12,
         CreatePullReviewOptions(body = Some("review"), event = Some(PullReviewState.Comment))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.submitPullReview(
@@ -168,8 +161,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         index = 12,
         id = 34,
         SubmitPullReviewOptions(body = Some("approved"), event = Some(PullReviewState.Approved))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.dismissPullReview(
@@ -179,21 +171,14 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         index = 12,
         id = 34,
         DismissPullReviewOptions(message = Some("stale"))
-      ),
-      noBodyLifecyclePost = false
-    ),
-    AuditedRequest(
-      request = GiteaRequests.undismissPullReview(config, "owner", "repo", index = 12, id = 34),
-      noBodyLifecyclePost = true
-    ),
-    AuditedRequest(
-      request = GiteaRequests.resolvePullReviewComment(config, "owner", "repo", id = 56),
-      noBodyLifecyclePost = true
-    ),
-    AuditedRequest(
-      request = GiteaRequests.unresolvePullReviewComment(config, "owner", "repo", id = 56),
-      noBodyLifecyclePost = true
+      )
     )
+  )
+
+  private val pullReviewNoBodyLifecyclePosts = List(
+    AuditedRequest(GiteaRequests.undismissPullReview(config, "owner", "repo", index = 12, id = 34)),
+    AuditedRequest(GiteaRequests.resolvePullReviewComment(config, "owner", "repo", id = 56)),
+    AuditedRequest(GiteaRequests.unresolvePullReviewComment(config, "owner", "repo", id = 56))
   )
 
   private val commitStatusRequests = List(
@@ -204,8 +189,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         ref = "main",
         CombinedStatusParams(page = Some(2), limit = Some(10))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.repoStatusesByRef(
@@ -219,8 +203,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
           page = Some(2),
           limit = Some(10)
         )
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.repoStatuses(
@@ -234,8 +217,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
           page = Some(3),
           limit = Some(11)
         )
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.createStatus(
@@ -244,15 +226,13 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         sha = "abc123",
         CreateStatusOption(context = Some("ci"), state = Some(CommitStatusState.Success))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
   private val commitPullRequestRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoCommitPullRequest(config, "owner", "repo", sha = "abc123"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoCommitPullRequest(config, "owner", "repo", sha = "abc123")
     )
   )
 
@@ -264,8 +244,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         sha = "abc123",
         SingleCommitParams(stat = Some(true), verification = Some(false), files = Some(true))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
@@ -277,8 +256,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         sha = "abc123",
         CommitNoteParams(verification = Some(false), files = Some(true))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
@@ -290,22 +268,19 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         sha = "abc123",
         GitTreeParams(recursive = Some(true), page = Some(2), perPage = Some(50))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
   private val gitBlobRequests = List(
     AuditedRequest(
-      request = GiteaRequests.gitBlob(config, "owner", "repo", sha = "abc123"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.gitBlob(config, "owner", "repo", sha = "abc123")
     )
   )
 
   private val annotatedTagRequests = List(
     AuditedRequest(
-      request = GiteaRequests.annotatedTag(config, "owner", "repo", sha = "abc123"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.annotatedTag(config, "owner", "repo", sha = "abc123")
     )
   )
 
@@ -316,8 +291,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private val contentsRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoContentsList(config, "owner", "repo", ContentsParams(ref = Some("main"))),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoContentsList(config, "owner", "repo", ContentsParams(ref = Some("main")))
     ),
     AuditedRequest(
       request = GiteaRequests.repoContents(
@@ -326,8 +300,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         filepath = "docs/readme.md",
         ContentsParams(ref = Some("main"))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
@@ -339,8 +312,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         filepath = "docs/readme.md",
         ContentsParams(ref = Some("main"))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.repoMediaFile(
@@ -349,20 +321,17 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         filepath = "docs/readme.md",
         ContentsParams(ref = Some("main"))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
   private val archiveRequests = List(
     AuditedRequest(
       request = GiteaRequests.repoGetArchive(config, "owner", "repo", archive = "main.zip"),
-      noBodyLifecyclePost = false,
       expectedQueryParams = Nil
     ),
     AuditedRequest(
       request = GiteaRequests.repoGetArchive(config, "owner", "repo", archive = "v1.0.0.tar.gz"),
-      noBodyLifecyclePost = false,
       expectedQueryParams = Nil
     ),
     AuditedRequest(
@@ -373,19 +342,16 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         archive = "main.zip",
         ArchiveParams(path = Chunk("src", "docs/readme.md"))
       ),
-      noBodyLifecyclePost = false,
       expectedQueryParams = Seq("path" -> "src", "path" -> "docs/readme.md")
     )
   )
 
   private val releaseAssetRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoReleaseAssets(config, "owner", "repo", releaseId = 77),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoReleaseAssets(config, "owner", "repo", releaseId = 77)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoReleaseAsset(config, "owner", "repo", releaseId = 77, attachmentId = 901),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoReleaseAsset(config, "owner", "repo", releaseId = 77, attachmentId = 901)
     )
   )
 
@@ -396,16 +362,13 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "owner",
         "repo",
         ReleaseListParams(draft = Some(true), preRelease = Some(false), page = Some(2), limit = Some(25))
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
-      request = GiteaRequests.repoRelease(config, "owner", "repo", id = 77),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoRelease(config, "owner", "repo", id = 77)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoLatestRelease(config, "owner", "repo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoLatestRelease(config, "owner", "repo")
     )
   )
 
@@ -414,15 +377,13 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private val releaseByTagRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoReleaseByTag(config, "owner", "repo", tag = "release/candidate"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoReleaseByTag(config, "owner", "repo", tag = "release/candidate")
     )
   )
 
   private val repoTagRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoTag(config, "owner", "repo", tag = "release/candidate"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoTag(config, "owner", "repo", tag = "release/candidate")
     )
   )
 
@@ -432,30 +393,25 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private val repositorySigningKeyRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoSigningKey(config, "owner", "repo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoSigningKey(config, "owner", "repo")
     )
   )
 
   private val repositoryAssigneeRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoAssignees(config, "owner", "repo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoAssignees(config, "owner", "repo")
     )
   )
 
   private val repositorySocialMetadataRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoReviewers(config, "owner", "repo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoReviewers(config, "owner", "repo")
     ),
     AuditedRequest(
-      request = GiteaRequests.repoStargazers(config, "owner", "repo", page = 2),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoStargazers(config, "owner", "repo", page = 2)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoSubscribers(config, "owner", "repo", page = 2),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoSubscribers(config, "owner", "repo", page = 2)
     )
   )
 
@@ -466,47 +422,39 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private val branchProtectionRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoBranchProtections(config, "owner", "repo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoBranchProtections(config, "owner", "repo")
     ),
     AuditedRequest(
-      request = GiteaRequests.repoBranchProtection(config, "owner", "repo", name = "release/2026"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoBranchProtection(config, "owner", "repo", name = "release/2026")
     )
   )
 
   private val collaboratorRequests = List(
     AuditedRequest(
-      request = GiteaRequests.repoCollaborators(config, "owner", "repo", page = 2),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoCollaborators(config, "owner", "repo", page = 2)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoCheckCollaborator(config, "owner", "repo", collaborator = "octo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoCheckCollaborator(config, "owner", "repo", collaborator = "octo")
     ),
     AuditedRequest(
-      request = GiteaRequests.repoCollaboratorPermission(config, "owner", "repo", collaborator = "octo"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoCollaboratorPermission(config, "owner", "repo", collaborator = "octo")
     )
   )
 
   private val repositoryTeamRequests = List(
     AuditedRequest(
       request = GiteaRequests.repoTeams(config, "owner", "repo", page = 2),
-      noBodyLifecyclePost = false,
       expectedQueryParams = Seq("page" -> "2", "limit" -> config.pageSize.toString)
     ),
     AuditedRequest(
-      request = GiteaRequests.repoTeam(config, "owner", "repo", team = "space team/slash"),
-      noBodyLifecyclePost = false
+      request = GiteaRequests.repoTeam(config, "owner", "repo", team = "space team/slash")
     )
   )
 
   private val commitDiffOrPatchRequests = List(
     AuditedRequest(
       request =
-        GiteaRequests.repoCommitDiffOrPatch(config, "owner", "repo", sha = "abc123", diffType = CommitDiffType.diff),
-      noBodyLifecyclePost = false
+        GiteaRequests.repoCommitDiffOrPatch(config, "owner", "repo", sha = "abc123", diffType = CommitDiffType.diff)
     )
   )
 
@@ -531,18 +479,17 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         index = 12,
         MergePullRequestOption(mergeMethod = MergePullRequestMethod.Merge)
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
-      request = GiteaRequests.cancelScheduledAutoMerge(config, "owner", "repo", index = 12),
-      noBodyLifecyclePost = false
-    ),
-    AuditedRequest(
-      request = GiteaRequests.updatePullRequest(config, "owner", "repo", index = 12, PullRequestUpdateStyle.Rebase),
-      noBodyLifecyclePost = true
+      request = GiteaRequests.cancelScheduledAutoMerge(config, "owner", "repo", index = 12)
     )
   )
+
+  private val pullRequestUpdate =
+    AuditedRequest(
+      request = GiteaRequests.updatePullRequest(config, "owner", "repo", index = 12, PullRequestUpdateStyle.Rebase)
+    )
 
   private val pullRequestCreateEditRequests = List(
     AuditedRequest(
@@ -555,8 +502,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
           head = Some("feature"),
           title = Some("Add feature")
         )
-      ),
-      noBodyLifecyclePost = false
+      )
     ),
     AuditedRequest(
       request = GiteaRequests.editPullRequest(
@@ -565,8 +511,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         "repo",
         index = 12,
         EditPullRequestOption(title = Some("Update title"))
-      ),
-      noBodyLifecyclePost = false
+      )
     )
   )
 
@@ -1033,7 +978,9 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       },
       test("pull-review lifecycle metadata matches gitea-v1.27.3.yaml") {
         val swagger = SwaggerAudit.load()
-        val failures = pullReviewLifecycleRequests.flatMap(audit(swagger, _))
+        val failures =
+          pullReviewLifecycleRequests.flatMap(audit(swagger, _)) ++
+            pullReviewNoBodyLifecyclePosts.flatMap(auditNoBodyLifecyclePost(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
@@ -1183,7 +1130,9 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       },
       test("pull-request merge/update metadata matches gitea-v1.27.3.yaml") {
         val swagger = SwaggerAudit.load()
-        val failures = pullRequestMergeUpdateRequests.flatMap(audit(swagger, _))
+        val failures =
+          pullRequestMergeUpdateRequests.flatMap(audit(swagger, _)) ++
+            auditNoBodyLifecyclePost(swagger, pullRequestUpdate)
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
@@ -1349,7 +1298,33 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
           compare("retryable", GiteaRequest.isReadOnly(endpoint), expectedRetryable)
         ).flatten.map(message => s"${endpoint.operationId}: $message")
 
+  private def auditNoBodyLifecyclePost(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
+    val operationId = audited.request.endpoint.operationId
+    val httpRequest = audited.request.request
+    val bodyFailure =
+      Option.when(httpRequest.body != NoBody)(s"$operationId: no-body lifecycle POST emitted a request body")
+    val contentTypeFailure =
+      Option.when(httpRequest.header("Content-Type").nonEmpty)(
+        s"$operationId: no-body lifecycle POST emitted Content-Type"
+      )
+
+    audit(swagger, audited) ++ List(bodyFailure, contentTypeFailure).flatten
+
   private def audit(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
+    auditMetadata(swagger, audited) { operation =>
+      List(
+        compare(
+          "success response labels",
+          List(audited.request.endpoint.response),
+          operation.successResponseLabels.distinct
+        )
+      )
+    }
+
+  private def auditMetadata(
+      swagger: SwaggerAudit,
+      audited: AuditedRequest
+  )(extraComparisons: SwaggerOperation => List[Option[String]]): List[String] =
     val endpoint = audited.request.endpoint
     val expectedNonSuccessResponses = expectedNonSuccessResponseLabels.get(endpoint.operationId)
     swagger.operation(endpoint.path, endpoint.method) match
@@ -1366,27 +1341,25 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         val endpointHasBody = endpoint.parameters.exists(_.in == "body")
         val requestHasBody = audited.request.request.body != NoBody
         val expectedRetryable = endpoint.method.equalsIgnoreCase("GET") || endpoint.method.equalsIgnoreCase("HEAD")
-
-        List(
-          compare("operationId", endpoint.operationId, operation.operationId),
-          compare("method", endpoint.method.toUpperCase, operation.method),
-          compare("path", endpoint.path, operation.path),
-          compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
-          compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters),
-          compare("success response labels", List(endpoint.response), operation.successResponseLabels.distinct),
-          expectedNonSuccessResponses.fold(
-            Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
-          )(expected => compare("non-2xx response labels", expected, operation.nonSuccessResponses)),
-          compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
-          compare("request body presence", requestHasBody, operation.hasRequestBody),
-          compare("retryable", audited.request.retryable, expectedRetryable),
-          compare("request method", audited.request.request.method.method, endpoint.method.toUpperCase),
-          pathShapeFailure(endpoint, audited.request.request.uri),
-          Option.when(audited.noBodyLifecyclePost && requestHasBody)("no-body lifecycle POST emitted a request body"),
-          Option.when(audited.noBodyLifecyclePost && audited.request.request.header("Content-Type").nonEmpty)(
-            "no-body lifecycle POST emitted Content-Type"
+        val comparisons =
+          List(
+            compare("operationId", endpoint.operationId, operation.operationId),
+            compare("method", endpoint.method.toUpperCase, operation.method),
+            compare("path", endpoint.path, operation.path),
+            compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
+            compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters)
+          ) ++ extraComparisons(operation) ++ List(
+            expectedNonSuccessResponses.fold(
+              Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
+            )(expected => compare("non-2xx response labels", expected, operation.nonSuccessResponses)),
+            compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
+            compare("request body presence", requestHasBody, operation.hasRequestBody),
+            compare("retryable", audited.request.retryable, expectedRetryable),
+            compare("request method", audited.request.request.method.method, endpoint.method.toUpperCase),
+            pathShapeFailure(endpoint, audited.request.request.uri)
           )
-        ).flatten.map(message => s"${endpoint.operationId}: $message")
+
+        comparisons.flatten.map(message => s"${endpoint.operationId}: $message")
 
   private def auditRawFile(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
     val endpoint = audited.request.endpoint
@@ -1420,39 +1393,14 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private def auditTextPlainString(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
     val endpoint = audited.request.endpoint
-    val expectedNonSuccessResponses = expectedNonSuccessResponseLabels.get(endpoint.operationId)
-    swagger.operation(endpoint.path, endpoint.method) match
-      case Left(message) => List(s"${endpoint.operationId}: $message")
-      case Right(operation) =>
-        val requiredPathParameterNames =
-          endpoint.parameters.collect {
-            case GiteaParameter(name, "path", true) => name
-          }
-        val optionalQueryParameterNames =
-          endpoint.parameters.collect {
-            case GiteaParameter(name, "query", false) => name
-          }
-        val endpointHasBody = endpoint.parameters.exists(_.in == "body")
-        val requestHasBody = audited.request.request.body != NoBody
-        val expectedRetryable = endpoint.method.equalsIgnoreCase("GET") || endpoint.method.equalsIgnoreCase("HEAD")
-
-        List(
-          compare("operationId", endpoint.operationId, operation.operationId),
-          compare("method", endpoint.method.toUpperCase, operation.method),
-          compare("path", endpoint.path, operation.path),
-          compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
-          compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters),
-          compare("success response", operation.successResponses, List(GiteaResponseLabel("200", "type:string"))),
-          compare("endpoint success response label", endpoint.response, "#/responses/string"),
-          expectedNonSuccessResponses.fold(
-            Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
-          )(expected => compare("non-2xx response labels", expected, operation.nonSuccessResponses)),
-          compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
-          compare("request body presence", requestHasBody, operation.hasRequestBody),
-          compare("produces", operation.produces, List("text/plain")),
-          compare("request Accept", audited.request.request.header("Accept"), Some("text/plain")),
-          compare("retryable", audited.request.retryable, expectedRetryable)
-        ).flatten.map(message => s"${endpoint.operationId}: $message")
+    auditMetadata(swagger, audited) { operation =>
+      List(
+        compare("success response", operation.successResponses, List(GiteaResponseLabel("200", "type:string"))),
+        compare("endpoint success response label", endpoint.response, "#/responses/string"),
+        compare("produces", operation.produces, List("text/plain")),
+        compare("request Accept", audited.request.request.header("Accept"), Some("text/plain"))
+      )
+    }
 
   private def auditRelease(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
     val endpoint = audited.request.endpoint
@@ -1555,7 +1503,6 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private final case class AuditedRequest(
       request: GiteaRequest[?],
-      noBodyLifecyclePost: Boolean,
       expectedQueryParams: Seq[(String, String)] = Nil
   )
 

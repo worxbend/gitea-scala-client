@@ -8,7 +8,7 @@ import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StreamBackendStub}
 import sttp.model.StatusCode
-import zio.{Chunk, Ref, Task, ZIO, durationInt}
+import zio.{Chunk, Promise, Ref, Task, ZIO, durationInt}
 import zio.stream.ZStream
 import zio.test.*
 
@@ -54,6 +54,37 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .runCollect
           .either
           .map(result => assertTrue(result == Left(GiteaError.TransportError(cause))))
+      },
+      test("releases the response body when interrupted after the response and before the body starts") {
+        // sttp cancels an unsafe JDK publisher only when send ends abnormally. ZStream.unwrap
+        // yields between that successful send and the body channel, so a pending interrupt
+        // in the gap never installs the body finalizer.
+        def untilInterrupted: ZIO[Any, Nothing, Unit] =
+          ZIO.descriptor.flatMap { descriptor =>
+            if descriptor.interrupters.nonEmpty then ZIO.unit
+            else ZIO.yieldNow *> untilInterrupted
+          }
+
+        for
+          released <- Ref.make(0)
+          responseReady <- Promise.make[Nothing, Unit]
+          body = ZStream.unwrapScoped {
+            ZIO.acquireRelease(ZIO.unit)(_ => released.update(_ + 1)).as(ZStream.never)
+          }
+          backend =
+            StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
+              .thenRespondF { _ =>
+                ZIO.uninterruptible {
+                  responseReady.succeed(()) *> untilInterrupted.as(ResponseStub.adjust(body))
+                }
+              }
+          fiber <-
+            ZioGiteaDownloads(config, backend).rawFile("alice", "api", "README.md").runDrain.fork
+          _ <- responseReady.await
+          _ <- fiber.interruptFork
+          exit <- fiber.await
+          releaseCount <- released.get
+        yield assertTrue(exit.isInterrupted, releaseCount == 1)
       },
       test("releases the response body when the stream is consumed only partially") {
         for
@@ -109,5 +140,33 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
             case Left(GiteaError.NotFound(message, body)) => assertTrue(body == errorBody, message.nonEmpty)
             case other => assertNever(s"expected a GiteaError.NotFound, got $other")
           }
+      },
+      test("does not follow redirects when a one-time password is set") {
+        // sttp strips Authorization on a redirect but forwards X-Gitea-OTP.
+        // The buffered builders already refuse; this path sends basicRequest itself.
+        def observed(downloadConfig: GiteaConfig): ZIO[Any, GiteaError, (Option[Boolean], Option[String])] =
+          val body: ZStream[Any, Throwable, Byte] = ZStream.empty
+          for
+            followRedirects <- Ref.make(Option.empty[Boolean])
+            otpHeader <- Ref.make(Option.empty[String])
+            backend =
+              StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
+                .thenRespondF { request =>
+                  followRedirects.set(Some(request.options.followRedirects)) *>
+                    otpHeader.set(request.header("X-Gitea-OTP")) *>
+                    ZIO.succeed(ResponseStub.adjust(body))
+                }
+            _ <- ZioGiteaDownloads(downloadConfig, backend).rawFile("alice", "api", "README.md").runDrain
+            followed <- followRedirects.get
+            sentOtp <- otpHeader.get
+          yield (followed, sentOtp)
+
+        for
+          withOtp <- observed(config.copy(otp = Some("123456")))
+          withoutOtp <- observed(config)
+        yield assertTrue(
+          withOtp == (Some(false), Some("123456")),
+          withoutOtp == (Some(true), None)
+        )
       }
     )

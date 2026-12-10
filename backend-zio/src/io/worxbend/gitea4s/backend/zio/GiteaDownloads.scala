@@ -5,7 +5,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ArchiveParams, ContentsParams, GiteaDownloadRequest, GiteaRequests, GiteaResponseMapper}
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
-import zio.{Duration, Task, durationInt}
+import zio.{Chunk, Duration, Exit, Fiber, Task, Unsafe, ZIO, durationInt}
 import zio.stream.ZStream
 
 import java.util.concurrent.TimeoutException
@@ -98,13 +98,67 @@ final class ZioGiteaDownloads private (
   private type DownloadBody = Either[String, ZStream[Any, Throwable, Byte]]
 
   private def stream(descriptor: GiteaDownloadRequest): ZStream[Any, GiteaError, Byte] =
-    ZStream.unwrap(fetch(descriptor).map(responseStream))
+    // sttp cancels the JDK publisher only when send ends abnormally. unwrap would
+    // yield between that success and the body channel, so a pending interrupt in
+    // the gap never installs the subscription finalizer. Fetch and the first pull
+    // stay in one uninterruptible region until that finalizer is on the scope.
+    ZStream.unwrapScoped[Any] {
+      ZIO.uninterruptible {
+        fetch(descriptor).flatMap(openResponse)
+      }
+    }
+
+  private def openResponse(
+      response: Response[DownloadBody]
+  ): ZIO[zio.Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
+    response.body match
+      case Left(errorBody) =>
+        ZIO.succeed(ZStream.fail(GiteaResponseMapper.toError(response.copy(body = errorBody))))
+      case Right(bytes) =>
+        bytes.mapError(GiteaError.TransportError.apply).toPull.flatMap(armPull).map(protectBody)
+
+  private def armPull(
+      pull: ZIO[Any, Option[GiteaError], Chunk[Byte]]
+  ): ZIO[zio.Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
+    ZIO.runtime[Any].flatMap { runtime =>
+      // toPull only registers executor close. The subscription finalizer is
+      // created when the pull runs, which suspends at the first unread byte.
+      // The pull must be interruptible: this region is not, and a child that
+      // copied that flag would ignore the scope's fiber.interrupt.
+      Unsafe.unsafe { implicit unsafe =>
+        runtime.unsafe.runOrFork(pull.interruptible)
+      } match
+        case Right(exit) => streamFromExit(pull, exit)
+        case Left(fiber) => ZIO.addFinalizer(fiber.interrupt).as(streamFromFiber(pull, fiber))
+    }
+
+  private def streamFromFiber(
+      pull: ZIO[Any, Option[GiteaError], Chunk[Byte]],
+      fiber: Fiber.Runtime[Option[GiteaError], Chunk[Byte]]
+  ): ZStream[Any, GiteaError, Byte] =
+    ZStream.unwrap(fiber.await.flatMap(streamFromExit(pull, _)))
+
+  private def streamFromExit(
+      pull: ZIO[Any, Option[GiteaError], Chunk[Byte]],
+      exit: Exit[Option[GiteaError], Chunk[Byte]]
+  ): ZIO[Any, GiteaError, ZStream[Any, GiteaError, Byte]] =
+    exit match
+      case Exit.Success(chunk) =>
+        ZIO.succeed(ZStream.fromChunk(chunk) ++ ZStream.repeatZIOChunkOption(pull))
+      case Exit.Failure(cause) =>
+        cause.failureOrCause match
+          case Left(Some(error)) => ZIO.fail(error)
+          case Left(None)        => ZIO.succeed(ZStream.empty)
+          case Right(other)      => ZIO.failCause(other)
 
   private def fetch(descriptor: GiteaDownloadRequest): zio.IO[GiteaError, Response[DownloadBody]] =
     // The unsafe response description transfers the open body to the returned stream.
     // Safe variants close it when their callback returns; non-2xx bodies are still
     // read fully as strings before the response is returned.
-    basicRequest
+    // sttp forwards X-Gitea-OTP on a Location; decline redirects only when one is set.
+    val request =
+      if config.otp.isDefined then basicRequest.followRedirects(false) else basicRequest
+    request
       .get(descriptor.uri)
       .headers(descriptor.headers)
       .readTimeout(descriptor.timeout)
@@ -112,17 +166,12 @@ final class ZioGiteaDownloads private (
       .send(backend)
       .mapError(GiteaError.TransportError.apply)
 
-  private def responseStream(response: Response[DownloadBody]): ZStream[Any, GiteaError, Byte] =
-    response.body match
-      case Right(bytes) => protectBody(bytes)
-      case Left(errorBody) => ZStream.fail(GiteaResponseMapper.toError(response.copy(body = errorBody)))
-
-  private def protectBody(bytes: ZStream[Any, Throwable, Byte]): ZStream[Any, GiteaError, Byte] =
+  private def protectBody(bytes: ZStream[Any, GiteaError, Byte]): ZStream[Any, GiteaError, Byte] =
     // The JDK request timeout stops applying once headers arrive. Bound each
     // subsequent pull so stalled bodies fail without limiting total download time.
-    bytes
-      .mapError(GiteaError.TransportError.apply)
-      .timeoutFail(ZioGiteaDownloads.stalled(stallTimeout))(stallTimeout)
+    // Timeout stays outside the armed pull: its race suspends before the body
+    // subscription exists, which would leave that subscription unguarded.
+    bytes.timeoutFail(ZioGiteaDownloads.stalled(stallTimeout))(stallTimeout)
 
 object ZioGiteaDownloads:
   /** How long a running download may go without producing a single byte.

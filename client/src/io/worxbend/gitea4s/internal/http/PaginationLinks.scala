@@ -21,28 +21,38 @@ private[gitea4s] object PaginationLinks:
     else if value.nonEmpty && !value.exists(_.isWhitespace) && !value.contains('"') then List(value)
     else Nil
 
+  private enum ScanMode:
+    case Outside
+    case Target
+    case Quoted
+    case Escaped
+
+  private final case class LinkScan(position: Int, parts: List[String], mode: ScanMode)
+
   // Commas and semicolons inside URI targets or quoted parameters are data,
   // not separators. A quoted-pair also prevents its quote from ending a value.
   private def splitOutsideValues(value: String, separator: Char): List[String] =
-    var parts = List.empty[String]
-    var start = 0
-    var quoted = false
-    var escaped = false
-    var target = false
-    var index = 0
-
-    while index < value.length do
-      val character = value.charAt(index)
-      if escaped then escaped = false
-      else if quoted && character == '\\' then escaped = true
-      else if !target && character == '"' then quoted = !quoted
-      else if !quoted then
-        if character == '<' then target = true
-        else if character == '>' then target = false
-        else if !target && character == separator then
-          parts = value.substring(start, index).trim :: parts
-          start = index + 1
-      index += 1
-
-    if quoted || target || escaped then Nil
-    else (value.substring(start).trim :: parts).reverse
+    val scan =
+      value.zipWithIndex.foldLeft(LinkScan(0, List.empty[String], ScanMode.Outside)):
+        (scan, characterAt) =>
+          val (character, index) = characterAt
+          scan.mode match
+            case ScanMode.Escaped =>
+              scan.copy(mode = ScanMode.Quoted)
+            case ScanMode.Quoted =>
+              character match
+                case '\\' => scan.copy(mode = ScanMode.Escaped)
+                case '"'  => scan.copy(mode = ScanMode.Outside)
+                case _    => scan
+            case ScanMode.Target =>
+              if character == '>' then scan.copy(mode = ScanMode.Outside) else scan
+            case ScanMode.Outside =>
+              character match
+                case '"' => scan.copy(mode = ScanMode.Quoted)
+                case '<' => scan.copy(mode = ScanMode.Target)
+                case _ if character == separator =>
+                  val segment = value.substring(scan.position, index).trim
+                  scan.copy(position = index + 1, parts = segment :: scan.parts)
+                case _ => scan
+    if scan.mode == ScanMode.Outside then (value.substring(scan.position).trim :: scan.parts).reverse
+    else Nil

@@ -923,6 +923,7 @@ public final class io.worxbend.gitea4s.model.AddTimeOption implements scala.Prod
   public long time();
   public scala.Option<java.time.Instant> created();
   public scala.Option<java.lang.String> userName();
+  public long seconds();
   public io.worxbend.gitea4s.model.AddTimeOption copy(long, scala.Option<java.time.Instant>, scala.Option<java.lang.String>);
   public long copy$default$1();
   public scala.Option<java.time.Instant> copy$default$2();
@@ -945,6 +946,7 @@ public final class io.worxbend.gitea4s.model.AddTimeOption$ implements scala.der
   public io.worxbend.gitea4s.model.AddTimeOption unapply(io.worxbend.gitea4s.model.AddTimeOption);
   public scala.Option<java.time.Instant> $lessinit$greater$default$2();
   public scala.Option<java.lang.String> $lessinit$greater$default$3();
+  public io.worxbend.gitea4s.model.AddTimeOption seconds(long);
   public final zio.json.JsonCodec<io.worxbend.gitea4s.model.AddTimeOption> given_JsonCodec_AddTimeOption();
   public io.worxbend.gitea4s.model.AddTimeOption fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
@@ -7902,6 +7904,7 @@ public final class io.worxbend.gitea4s.model.TrackedTime implements scala.Produc
   public scala.Option<java.lang.Object> time();
   public scala.Option<java.lang.Object> userId();
   public scala.Option<java.lang.String> userName();
+  public scala.Option<java.lang.Object> seconds();
   public io.worxbend.gitea4s.model.TrackedTime copy(scala.Option<java.time.Instant>, scala.Option<java.lang.Object>, scala.Option<io.worxbend.gitea4s.model.Issue>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.String>);
   public scala.Option<java.time.Instant> copy$default$1();
   public scala.Option<java.lang.Object> copy$default$2();

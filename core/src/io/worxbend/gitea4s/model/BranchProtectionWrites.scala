@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s.model
 
 import zio.json.*
+import zio.json.ast.Json
 
 /** Fields shared by the create and edit contracts; absent values are omitted on the wire. */
 final case class BranchProtectionSettings(
@@ -48,9 +49,13 @@ final case class CreateBranchProtectionOption(
     ruleName: Option[String] = None
 ):
   def toJsonBody: String =
-    val fields = List(branchName.map(value => "\"branch_name\":" + value.toJson), ruleName.map(value => "\"rule_name\":" + value.toJson)).flatten
-    val shared = settings.toJson.dropRight(1).drop(1)
-    "{" + (if shared.isEmpty then fields else shared :: fields).mkString(",") + "}"
+    val nameFields = List(
+      branchName.map(value => "branch_name" -> Json.Str(value)),
+      ruleName.map(value => "rule_name" -> Json.Str(value))
+    ).flatten
+    settings.toJsonAST match
+      case Right(Json.Obj(fields)) => Json.Obj(fields ++ nameFields).toJson
+      case other => throw IllegalStateException(s"branch protection settings did not encode as an object: $other")
 
 final case class EditBranchProtectionOption(settings: BranchProtectionSettings = BranchProtectionSettings()):
   def toJsonBody: String = settings.toJson

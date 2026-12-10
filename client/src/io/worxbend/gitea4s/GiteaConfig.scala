@@ -290,7 +290,7 @@ object GiteaConfig:
   val typesafeLayer: ZLayer[Any, GiteaConfigError, GiteaConfig] =
     ZLayer.fromZIO(
       ZIO
-        .attempt(ConfigFactory.load().resolve())
+        .attemptBlocking(ConfigFactory.load().resolve())
         .mapError(error => GiteaConfigError.ConfigUnavailable(parseFailureMessage(error)))
         .flatMap(config => ZIO.fromEither(fromTypesafeConfig(config)))
     )
@@ -348,13 +348,10 @@ object GiteaConfig:
     nonBlank(env, name) match
       case None => Right(defaultValue)
       case Some(raw) =>
-        Try(Duration(raw.trim)).toEither
-          .left
-          .map(_ => GiteaConfigError.InvalidEnv(name, durationRequirement))
-          .flatMap {
-            case duration: FiniteDuration if duration > Duration.Zero => Right(duration)
-            case _ => Left(GiteaConfigError.InvalidEnv(name, durationRequirement))
-          }
+        val invalid = GiteaConfigError.InvalidEnv(name, durationRequirement)
+        Try(Duration(raw.trim)).toEither.left
+          .map(_ => invalid)
+          .flatMap(parsed => positiveFinite(parsed, invalid))
 
   private def nonNegativeIntFromEnv(
       env: Map[String, String],
@@ -490,11 +487,9 @@ object GiteaConfig:
     else if isUnitlessDuration(config, localPath) then
       Left(GiteaConfigError.InvalidConfig(path, durationRequirement))
     else
-      try
-        config.getDuration(localPath).toScala match
-          case duration: FiniteDuration if duration > Duration.Zero => Right(duration)
-          case _ => Left(GiteaConfigError.InvalidConfig(path, durationRequirement))
-      catch case _: ConfigException => Left(GiteaConfigError.InvalidConfig(path, durationRequirement))
+      val invalid = GiteaConfigError.InvalidConfig(path, durationRequirement)
+      try positiveFinite(config.getDuration(localPath).toScala, invalid)
+      catch case _: ConfigException => Left(invalid)
 
   /** Whether a HOCON duration was written without a unit.
     *
@@ -520,6 +515,14 @@ object GiteaConfig:
       case ConfigValueType.NUMBER => true
       case ConfigValueType.STRING => !config.getString(localPath).trim.lastOption.exists(_.isLetter)
       case _ => false
+
+  private def positiveFinite(
+      duration: Duration,
+      invalid: GiteaConfigError
+  ): Either[GiteaConfigError, FiniteDuration] =
+    duration match
+      case finite: FiniteDuration if finite > Duration.Zero => Right(finite)
+      case _ => Left(invalid)
 
   private val durationRequirement: String = "must be a positive finite duration such as 30s"
 

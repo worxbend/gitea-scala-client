@@ -264,9 +264,13 @@ final case class AddTimeOption(
     time: Long,
     created: Option[Instant] = None,
     @jsonField("user_name") userName: Option[String] = None
-)
+):
+  def seconds: Long = time
 
 object AddTimeOption:
+  def seconds(seconds: Long): AddTimeOption =
+    AddTimeOption(time = seconds)
+
   given JsonCodec[AddTimeOption] = DeriveJsonCodec.gen[AddTimeOption]
 
 final case class TrackedTime(
@@ -277,7 +281,8 @@ final case class TrackedTime(
     time: Option[Long] = None,
     @jsonField("user_id") userId: Option[Long] = None,
     @jsonField("user_name") userName: Option[String] = None
-)
+):
+  def seconds: Option[Long] = time
 
 object TrackedTime:
   given JsonCodec[TrackedTime] = DeriveJsonCodec.gen[TrackedTime]

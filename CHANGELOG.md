@@ -9,6 +9,8 @@ release; version 2.0.0 communicates this breaking change. The
 
 ## Unreleased
 
+- `AddTimeOption.seconds` and `TrackedTime.seconds` name a duration whose JSON field stays `time`.
+
 ## 2.0.0 — 2026-10-15
 
 ### Breaking changes

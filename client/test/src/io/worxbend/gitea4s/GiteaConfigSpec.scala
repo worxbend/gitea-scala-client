@@ -322,6 +322,26 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           spaced.map(_.timeout) == Right(2.minutes)
         )
       },
+      test("rejects a timeout that is not a positive finite duration") {
+        val reason = "must be a positive finite duration such as 30s"
+        val envZero = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "0s"))
+        val envNegative = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "-1s"))
+        val envInfinite = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "Inf"))
+        val hoconZero = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "t", timeout = 0s }"""
+        )
+        val hoconNegative = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "t", timeout = -1s }"""
+        )
+
+        assertTrue(
+          envZero == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, reason)),
+          envNegative == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, reason)),
+          envInfinite == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, reason)),
+          hoconZero == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", reason)),
+          hoconNegative == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", reason))
+        )
+      },
       test("rejects a setting spelled the way the environment spells it") {
         // `maxRetries` is simply a different key from `max-retries`, so it used
         // to be read by nobody: the config loaded and the setting did nothing.

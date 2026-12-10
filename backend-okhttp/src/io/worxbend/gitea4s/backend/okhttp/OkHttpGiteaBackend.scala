@@ -206,7 +206,7 @@ object OkHttpGiteaBackend:
     * published Scala API.
     */
   private[okhttp] def scopedOwnedClient(config: GiteaConfig): ZIO[Scope, Throwable, OkHttpClient] =
-    ZIO.acquireRelease(ZIO.attempt(ownedClient(config)))(client => ZIO.succeed(shutdown(client)))
+    ZIO.acquireRelease(ZIO.attempt(ownedClient(config)))(client => ZIO.attemptBlocking(shutdown(client)).orDie)
 
   /** OkHttp's documented shutdown, for a client nobody outside this layer holds.
     *
