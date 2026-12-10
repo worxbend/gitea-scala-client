@@ -1,21 +1,17 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.GiteaConfig
-import io.worxbend.gitea4s.model.Auth
-import sttp.client4.*
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import zio.Chunk
 import zio.test.*
 
 object GiteaDownloadRequestsSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret"))
-
   def spec =
     suite("GiteaRequests download descriptors")(
       test("rawFileDownload encodes a slash filepath as one segment, sends ref, advertises octet-stream") {
         val req = GiteaRequests.rawFileDownload(config, "alice", "api", "docs/readme.md", ContentsParams(ref = Some("main")))
         assertTrue(
           req.endpoint == GiteaEndpoints.repoGetRawFile,
-          req.uri.toString.contains("/api/v1/repos/alice/api/raw/docs%2Freadme.md"),
+          req.uri.toString == "https://gitea.example/root/api/v1/repos/alice/api/raw/docs%2Freadme.md?ref=main",
           req.uri.params.get("ref").contains("main"),
           req.headers.get("Accept").contains("application/octet-stream"),
           req.headers.get("Authorization").contains("token secret")
@@ -25,7 +21,7 @@ object GiteaDownloadRequestsSpec extends ZIOSpecDefault:
         val req = GiteaRequests.mediaFileDownload(config, "alice", "api", "logo.png")
         assertTrue(
           req.endpoint == GiteaEndpoints.repoGetRawFileOrLFS,
-          req.uri.toString.contains("/api/v1/repos/alice/api/media/logo.png"),
+          req.uri.toString == "https://gitea.example/root/api/v1/repos/alice/api/media/logo.png",
           req.uri.params.get("ref").isEmpty,
           req.headers.get("Accept").contains("application/octet-stream")
         )
@@ -59,16 +55,13 @@ object GiteaDownloadRequestsSpec extends ZIOSpecDefault:
         )
         assertTrue(
           req.endpoint == GiteaEndpoints.repoGetArchive,
-          req.uri.toString.contains("/api/v1/repos/alice/api/archive/main.zip"),
+          req.uri.toString ==
+            "https://gitea.example/root/api/v1/repos/alice/api/archive/main.zip?path=src&path=docs/readme.md",
           req.uri.params.getMulti("path").contains(Seq("src", "docs/readme.md"))
         )
-      }
-      ,
+      },
       test("each streaming download targets exactly what its buffered twin does") {
-        // The two builders for each binary endpoint used to restate the same
-        // endpoint, path and query, under a comment claiming they mirrored one
-        // another. Nothing checked it, and this spec could not have: it asserts
-        // only the streaming URI, so the buffered side could drift freely.
+        // Each binary endpoint has a buffered and a streaming builder, and nothing else keeps their targets in step.
         val pairs = List(
           (
             GiteaRequests.repoRawFile(config, "alice", "api", "docs/read me.md"),

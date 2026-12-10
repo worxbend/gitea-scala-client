@@ -1,0 +1,109 @@
+package io.worxbend.gitea4s
+
+import io.worxbend.gitea4s.model.Auth
+import sttp.model.Uri
+
+import scala.concurrent.duration.*
+
+/** Validation shared by the environment and HOCON readers of [[GiteaConfig]]. */
+private[gitea4s] object GiteaConfigParsing:
+
+  /** Every setting a reader produces, before defaults are applied.
+    *
+    * Both readers build their config here, so they share one set of defaults.
+    */
+  final case class ParsedSettings(
+      baseUrl: Uri,
+      auth: Auth,
+      timeout: FiniteDuration,
+      pageSize: Int,
+      maxRetries: Int,
+      userAgent: Option[String],
+      otp: Option[String]
+  ):
+    def toConfig: GiteaConfig =
+      val baseConfig = GiteaConfig.default(baseUrl, auth)
+      baseConfig.copy(
+        timeout = timeout,
+        pageSize = pageSize,
+        maxRetries = maxRetries,
+        userAgent = userAgent.orElse(baseConfig.userAgent),
+        otp = otp
+      )
+
+  /** A credential label for each setting, as the reader names it in errors. */
+  final case class CredentialLabels(token: String, username: String, password: String)
+
+  val durationRequirement: String = "must be a positive finite duration such as 30s"
+
+  def credentials(
+      token: Option[String],
+      username: Option[String],
+      password: Option[String],
+      labels: CredentialLabels
+  ): Either[GiteaConfigError, Auth] =
+    token match
+      case Some(value) => Right(Auth.Token(value))
+      case None =>
+        (username, password) match
+          case (Some(user), Some(secret)) => Right(Auth.Basic(user, secret))
+          case (None, None) => Right(Auth.Anonymous)
+          case _ =>
+            Left(
+              GiteaConfigError.InvalidCredentialEnv(
+                s"${labels.username} and ${labels.password} must be set together when ${labels.token} is absent"
+              )
+            )
+
+  def positiveFinite(duration: Duration, invalid: GiteaConfigError): Either[GiteaConfigError, FiniteDuration] =
+    duration match
+      case finite: FiniteDuration if finite > Duration.Zero => Right(finite)
+      case _ => Left(invalid)
+
+  def parseBaseUrl(raw: String, invalid: GiteaConfigError): Either[GiteaConfigError, Uri] =
+    Uri.parse(raw.trim)
+      .left
+      .map(_ => invalid)
+      .flatMap { uri =>
+        val validScheme = uri.scheme.exists(s => s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"))
+        if uri.isAbsolute && uri.host.exists(_.nonEmpty) && validScheme then Right(stripUserInfo(uri))
+        else Left(invalid)
+      }
+
+  /** Rejects a value that cannot legally become an HTTP header.
+    *
+    * Trimming only strips the ends. A CR or LF in the *middle* of a token would
+    * otherwise fail later as an untyped `IllegalArgumentException` from the JDK
+    * that quotes the credential back, after the request had been retried. On a
+    * backend that does not validate, an embedded newline is header injection
+    * rather than a crash.
+    *
+    * Checking at parse time turns that into one typed error, raised where the
+    * setting is named. It covers the values that become header content: the
+    * credentials, the user agent, and the one-time password.
+    *
+    * Scope limit: `GiteaConfig.withToken` and `Auth.Token(...)` are public and
+    * construct a config without going through here, so this hardens the two
+    * parsing entry points, not every way to build a `GiteaConfig`.
+    */
+  def headerSafe(
+      value: Option[String],
+      invalid: String => GiteaConfigError
+  ): Either[GiteaConfigError, Option[String]] =
+    value match
+      case Some(raw) if raw.exists(_.isControl) =>
+        // Names the setting, never the value: this runs on secrets.
+        Left(invalid("must not contain control characters"))
+      case other => Right(other)
+
+  def safeMessage(error: Throwable): String =
+    Option(error.getMessage).getOrElse(error.getClass.getName)
+
+  // Neither the JDK client nor OkHttp transmits URI userinfo, and Gitea's REST
+  // API does not honour it, but sttp renders the authority into every exception
+  // message, so a connect failure would surface the password inside a
+  // TransportError. Stripping rather than rejecting keeps such a URL working.
+  private def stripUserInfo(uri: Uri): Uri =
+    uri.authority.flatMap(_.userInfo) match
+      case None => uri
+      case Some(_) => uri.copy(authority = uri.authority.map(_.userInfo(None)))

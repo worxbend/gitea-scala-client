@@ -68,7 +68,7 @@ object RequestEvent:
   * non-blocking.
   *
   * A callback that has not finished within one second is abandoned and its
-  * event dropped, so an observer can no longer withhold a completed result
+  * event dropped, so an observer cannot withhold a completed result
   * indefinitely. Note the limit: that frees the caller, not the thread. An
   * observer that blocks its carrier thread inside `ZIO.succeed` still ties up
   * that thread, because nothing can interrupt code that never yields.
@@ -112,12 +112,9 @@ object GiteaObserver:
 
   /** Names a failure precisely enough to act on, and nothing more.
     *
-    * `getClass.getSimpleName` collapsed every network problem into the single
-    * word `TransportError`: DNS failure, connection refused, a TLS handshake
-    * error, a read timeout and the executor's own exhausted attempt budget all
-    * logged identically, which is no help at 3am. `ServerError` was equally
-    * mute about *which* 5xx, while `RequestEvent.status` was carried and never
-    * logged at all.
+    * A bare class name would collapse every network problem into the single
+    * word `TransportError` and hide which 5xx a `ServerError` carried, so the
+    * transport cause type and the status code are included.
     *
     * Unwraps exactly one level. Only type names and a status code are
     * produced, so the guarantee above — never response bodies, never
@@ -132,13 +129,9 @@ object GiteaObserver:
 
   /** Latency buckets, in milliseconds.
     *
-    * The previous `exponential(1.0, 2.0, 13)` topped out at 4096 ms while the
-    * default request timeout is 30 s and retry backoff can add several seconds
-    * more, so every timed-out, retried or rate-limited call fell into the
-    * overflow bucket and `histogram_quantile` reported p95 and p99 as 4096 ms
-    * whether the truth was five seconds or thirty. Its bottom buckets — 1, 2, 4
-    * and 8 ms — were below the floor of any real network round trip. These
-    * span the range a Gitea call actually occupies.
+    * Buckets span 5 ms to 60 s to cover the default 30 s timeout and retry
+    * backoff, so `histogram_quantile` stays meaningful for slow and retried
+    * calls; nothing below 5 ms, which no real network round trip reaches.
     */
   private val durationBoundaries: MetricKeyType.Histogram.Boundaries =
     MetricKeyType.Histogram.Boundaries.fromChunk(

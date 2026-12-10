@@ -715,7 +715,17 @@ object CoreModelsSpec extends ZIOSpecDefault:
         assertTrue(
           """{"Scala":1.5}""".fromJson[LanguageStatistics].isLeft,
           """{"Scala":9223372036854775808}""".fromJson[LanguageStatistics].isLeft,
-          """{"Scala":-9223372036854775809}""".fromJson[LanguageStatistics].isLeft
+          """{"Scala":-9223372036854775809}""".fromJson[LanguageStatistics].isLeft,
+          """{"Scala":1e999999999}""".fromJson[LanguageStatistics].isLeft,
+          """{"Scala":9223372036854775808}""".fromJson[LanguageStatistics].left.exists(
+            _.contains("language byte count for 'Scala' must fit in a 64-bit integer")
+          )
+        )
+      },
+      test("accepts integral language byte counts written with a fraction or exponent") {
+        assertTrue(
+          """{"Scala":2.0,"Java":1e3,"Go":0.0}""".fromJson[LanguageStatistics] ==
+            Right(LanguageStatistics(Map("Scala" -> 2L, "Java" -> 1000L, "Go" -> 0L)))
         )
       },
       test("reports the first invalid language byte count") {

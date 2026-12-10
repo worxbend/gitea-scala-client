@@ -1,12 +1,13 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.ActionsOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{WorkflowAttemptJobsParams, WorkflowRunsParams}
 import io.worxbend.gitea4s.model.{ActionWorkflowJobsResponse, ActionWorkflowRun, ActionWorkflowRunsResponse}
 import zio.IO
 
 /** Action workflow operations; list responses expose their total count and one requested page. */
-trait ActionsApi extends io.worxbend.gitea4s.api.generated.ActionsOperations:
+trait ActionsApi extends ActionsOperations:
   def downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, zio.Chunk[Byte]]
   def workflowRuns(
       owner: String,

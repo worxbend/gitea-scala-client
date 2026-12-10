@@ -1,7 +1,7 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
@@ -10,22 +10,18 @@ import zio.Task
 import zio.test.*
 
 object CurrentTokenSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret"))
-
   def spec =
     suite("current token operations")(
       test("builds an authenticated metadata request and decodes the response") {
         val built = GiteaRequests.currentToken(config)
         val request = built.request
-        val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"id":42,"name":"automation","user":{"login":"alice"}}""")
-        )
+        val backend = respond("""{"id":42,"name":"automation","user":{"login":"alice"}}""")
         val result = built.decode(request.send(backend))
 
         assertTrue(
           built.endpoint == GiteaEndpoints.getCurrentToken,
           request.method == Method.GET,
-          request.uri.toString == "https://gitea.example/api/v1/token",
+          request.uri.toString == "https://gitea.example/root/api/v1/token",
           request.header("Authorization").contains("token secret"),
           built.retryable,
           result.map(_.name) == Right(Some("automation"))
@@ -34,11 +30,9 @@ object CurrentTokenSpec extends ZIOSpecDefault:
       test("revokes the token only on successful responses") {
         val built = GiteaRequests.deleteCurrentToken(config)
         val request = built.request
-        val success = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
-        val failure = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"forbidden"}""", StatusCode.Forbidden)
-        )
-        val loginPage = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("<html>login</html>"))
+        val success = respond("", StatusCode.NoContent)
+        val failure = respond("""{"message":"forbidden"}""", StatusCode.Forbidden)
+        val loginPage = respond("<html>login</html>")
         val successResult = built.decode(request.send(success))
         val failureResult = built.decode(request.send(failure))
         val loginResult = built.decode(request.send(loginPage))
@@ -46,7 +40,7 @@ object CurrentTokenSpec extends ZIOSpecDefault:
         assertTrue(
           built.endpoint == GiteaEndpoints.deleteCurrentToken,
           request.method == Method.DELETE,
-          request.uri.toString == "https://gitea.example/api/v1/token",
+          request.uri.toString == "https://gitea.example/root/api/v1/token",
           request.header("Authorization").contains("token secret"),
           !built.retryable,
           successResult == Right(()),

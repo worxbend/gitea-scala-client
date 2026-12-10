@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.{Auth, BranchProtectionSettings, CreateBranchProtectionOption, EditBranchProtectionOption, UpdateBranchProtectionPriorities}
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
+import io.worxbend.gitea4s.model.{BranchProtectionSettings, CreateBranchProtectionOption, EditBranchProtectionOption, UpdateBranchProtectionPriorities}
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
@@ -11,16 +12,6 @@ import zio.Task
 import zio.test.*
 
 object BranchProtectionSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
-  private def respond(body: String, code: StatusCode = StatusCode.Ok) =
-    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, code))
-
-  private def stringBody(request: Request[?]): String =
-    request.body match
-      case StringBody(value, _, _) => value
-      case other => other.toString
-
   def spec =
     suite("branch protection")(
       test("creates a rule with flattened typed settings and decodes new response fields") {

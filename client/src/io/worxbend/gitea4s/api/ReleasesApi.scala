@@ -1,15 +1,32 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.ReleasesOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.ReleaseListParams
-import io.worxbend.gitea4s.model.{Release, ReleaseAsset}
+import io.worxbend.gitea4s.model.{AttachmentUpload, Release, ReleaseAsset, contract}
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
-/** Release and release-asset operations, reached through `client.releases`. */
-trait ReleasesApi extends io.worxbend.gitea4s.api.generated.ReleasesOperations:
-  def createAttachment(owner: String, repo: String, id: Long, upload: io.worxbend.gitea4s.model.AttachmentUpload,
-      name: Option[String] = None): IO[GiteaError, io.worxbend.gitea4s.model.contract.Attachment]
+/** Release and release-asset operations, reached through `client.releases`.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
+  *
+  * Methods returning `Chunk` issue one request and return that single
+  * response; they do not follow further pages.
+  */
+trait ReleasesApi extends ReleasesOperations:
+  def createAttachment(
+      owner: String,
+      repo: String,
+      id: Long,
+      upload: AttachmentUpload,
+      name: Option[String] = None
+  ): IO[GiteaError, contract.Attachment]
+
   def list(
       owner: String,
       repo: String,

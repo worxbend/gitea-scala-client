@@ -1,7 +1,7 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
@@ -10,17 +10,15 @@ import zio.Task
 import zio.test.*
 
 object OrgDeleteReposSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
   def spec =
     suite("delete organization repositories")(
       test("accepts only the documented 202 and 204 statuses") {
         val built = GiteaRequests.orgDeleteRepos(config, "space org")
         val request = built.request
-        val accepted = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.Accepted))
-        val noContent = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
-        val loginPage = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("<html>login</html>"))
-        val denied = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.Forbidden))
+        val accepted = respond("", StatusCode.Accepted)
+        val noContent = respond("", StatusCode.NoContent)
+        val loginPage = respond("<html>login</html>")
+        val denied = respond("", StatusCode.Forbidden)
         val acceptedResult = built.decode(request.send(accepted))
         val noContentResult = built.decode(request.send(noContent))
         val loginResult = built.decode(request.send(loginPage))

@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.IssuesOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{
   IssueCommentListParams,
@@ -24,7 +25,8 @@ import io.worxbend.gitea4s.model.{
   Reaction,
   TrackedTime,
   User,
-  WatchInfo
+  WatchInfo,
+  contract
 }
 import zio.{Chunk, IO}
 import zio.stream.ZStream
@@ -32,12 +34,33 @@ import zio.stream.ZStream
 /** Issue operations, reached through `client.issues`: issues and their
   * comments, labels, reactions, subscriptions, dependencies, locking, deadlines,
   * tracked time, and stopwatches.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
+  *
+  * Methods returning `Chunk` issue one request and return that single
+  * response; they do not follow further pages.
   */
-trait IssuesApi extends io.worxbend.gitea4s.api.generated.IssuesOperations:
-  def createCommentAttachment(owner: String, repo: String, id: Long, upload: AttachmentUpload,
-      name: Option[String] = None): IO[GiteaError, io.worxbend.gitea4s.model.contract.Attachment]
-  def createIssueAttachment(owner: String, repo: String, index: Long, upload: AttachmentUpload,
-      name: Option[String] = None): IO[GiteaError, io.worxbend.gitea4s.model.contract.Attachment]
+trait IssuesApi extends IssuesOperations:
+  def createCommentAttachment(
+      owner: String,
+      repo: String,
+      id: Long,
+      upload: AttachmentUpload,
+      name: Option[String] = None
+  ): IO[GiteaError, contract.Attachment]
+
+  def createIssueAttachment(
+      owner: String,
+      repo: String,
+      index: Long,
+      upload: AttachmentUpload,
+      name: Option[String] = None
+  ): IO[GiteaError, contract.Attachment]
+
   def addAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue]
   def removeAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue]
   /** A 404 also occurs when an issue is inaccessible. */

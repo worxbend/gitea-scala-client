@@ -155,10 +155,7 @@ final class ZioGiteaDownloads private (
     // The unsafe response description transfers the open body to the returned stream.
     // Safe variants close it when their callback returns; non-2xx bodies are still
     // read fully as strings before the response is returned.
-    // sttp forwards X-Gitea-OTP on a Location; decline redirects only when one is set.
-    val request =
-      if config.otp.isDefined then basicRequest.followRedirects(false) else basicRequest
-    request
+    GiteaRequests.redirectPolicy(config, basicRequest)
       .get(descriptor.uri)
       .headers(descriptor.headers)
       .readTimeout(descriptor.timeout)

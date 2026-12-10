@@ -10,20 +10,9 @@ import java.time.Instant
   * the raw body; and `TransportError` preserves the underlying cause.
   */
 sealed trait GiteaError extends Product with Serializable:
-  /** What went wrong, in one line, for every case.
+  /** A one-line summary of what went wrong, defined for every case.
     *
-    * Nine of the thirteen cases already carried a `message`, but there was no
-    * way to ask a `GiteaError` for one without enumerating all thirteen — so
-    * the commonest thing a caller wants to do with an error, log it or show
-    * it, required a total match that has to be revisited whenever a case is
-    * added. The four that carry no message field derive one.
-    *
-    * Deliberately not a constructor parameter anywhere: adding a field to a
-    * published case class would rewrite its `apply`, `copy` and `unapply`.
-    * This adds a method and takes nothing away.
-    *
-    * For the full server response, match on the case and read `body`; this is
-    * the summary, not a replacement for it.
+    * It is not a replacement for the server response: match on the case and read `body`.
     */
   def message: String
 

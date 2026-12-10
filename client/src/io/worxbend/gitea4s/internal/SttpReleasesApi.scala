@@ -4,15 +4,19 @@ import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.api.ReleasesApi
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{GiteaRequests, ReleaseListParams}
-import io.worxbend.gitea4s.model.{Release, ReleaseAsset}
+import io.worxbend.gitea4s.model.{AttachmentUpload, Release, ReleaseAsset, contract}
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
 private[gitea4s] final class SttpReleasesApi(protected val config: GiteaConfig, protected val executor: GiteaRequestExecutor)
     extends ReleasesApi with generated.LiveReleasesOperations:
-  override def createAttachment(owner: String, repo: String, id: Long,
-      upload: io.worxbend.gitea4s.model.AttachmentUpload, name: Option[String]
-  ): IO[GiteaError, io.worxbend.gitea4s.model.contract.Attachment] =
+  override def createAttachment(
+      owner: String,
+      repo: String,
+      id: Long,
+      upload: AttachmentUpload,
+      name: Option[String]
+  ): IO[GiteaError, contract.Attachment] =
     executor.send(GiteaRequests.repoCreateReleaseAttachment(config, owner, repo, id, upload, name))
 
   override def list(
@@ -20,8 +24,8 @@ private[gitea4s] final class SttpReleasesApi(protected val config: GiteaConfig, 
       repo: String,
       params: ReleaseListParams
   ): ZStream[Any, GiteaError, Release] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoReleases(config, owner, repo, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoReleases(config, owner, repo, params.copy(page = Some(page)))
     }
 
   override def get(owner: String, repo: String, id: Long): IO[GiteaError, Release] =

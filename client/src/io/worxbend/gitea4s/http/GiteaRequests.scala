@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
 import io.worxbend.gitea4s.model.{
   ActionWorkflowJobsResponse,
   ActionWorkflowRun,
@@ -146,15 +147,7 @@ object GiteaRequests:
       contentType: MediaType = MediaType.ApplicationJson,
       accept: Accept = Accept.Json
   ): GiteaRequest[A] =
-    val uri = apiUri(config.baseUrl, path, query)
-    val base = jsonRequest(config)
-    val request = endpoint.method match
-      case "GET"    => base.get(uri)
-      case "POST"   => base.post(uri)
-      case "PUT"    => base.put(uri)
-      case "PATCH"  => base.patch(uri)
-      case "DELETE" => base.delete(uri)
-      case other     => throw new IllegalArgumentException(s"Unsupported Gitea method: $other")
+    val request = jsonRequest(config).method(endpoint.httpMethod, apiUri(config.baseUrl, path, query))
     jsonCall(config, endpoint, body.fold(request)(json => request.body(json).contentType(contentType)), decode, accept)
 
   def generalAPISettings(config: GiteaConfig): GiteaRequest[GeneralAPISettings] =
@@ -1934,7 +1927,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueStartStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "start"),
-      decodeCreated
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
     )
 
   def stopIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1942,7 +1935,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueStopStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "stop"),
-      decodeCreated
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
     )
 
   def deleteIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1952,10 +1945,6 @@ object GiteaRequests:
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "delete"),
       GiteaResponseMapper.decodeNoContent
     )
-
-  /** A 200 login page is not a started or stopped stopwatch. */
-  private def decodeCreated(response: Response[String]): Either[GiteaError, Unit] =
-    if response.code == StatusCode.Created then Right(()) else Left(GiteaResponseMapper.toError(response))
 
   def notifications(config: GiteaConfig, params: NotificationListParams = NotificationListParams.default)
       : GiteaRequest[Page[NotificationThread]] =
@@ -2029,11 +2018,11 @@ object GiteaRequests:
     * once decoded, which is why the number is a safety ceiling rather than a
     * tight bound.
     */
-  private val jsonBodyLimit: Long = 32L * 1024 * 1024
+  private val jsonBodyLimitBytes: Long = 32L * 1024 * 1024
 
   /** The base request for a JSON endpoint, carrying the body-size ceiling. */
   private def jsonRequest(config: GiteaConfig): PartialRequest[Either[String, String]] =
-    redirectPolicy(config, basicRequest.maxResponseBodyLength(jsonBodyLimit))
+    redirectPolicy(config, basicRequest.maxResponseBodyLength(jsonBodyLimitBytes))
 
   /** The base request for a binary endpoint.
     *
@@ -2058,20 +2047,12 @@ object GiteaRequests:
     * all is the containment that works, and it only applies to configs that
     * actually set an OTP.
     */
-  private def redirectPolicy(
-      config: GiteaConfig,
-      request: PartialRequest[Either[String, String]]
-  ): PartialRequest[Either[String, String]] =
+  private[gitea4s] def redirectPolicy[T](config: GiteaConfig, request: PartialRequest[T]): PartialRequest[T] =
     if config.otp.isDefined then request.followRedirects(false) else request
 
-  /** Finishes a JSON request with the four things every endpoint shares: the
-    * string response, the read timeout, the common headers, and the retry
-    * policy implied by the verb.
-    *
-    * These four lines were repeated verbatim in all nine verb helpers below,
-    * which meant a change to any of them had to be made nine times to take
-    * effect everywhere. The read timeout was the exposed one — nothing asserts
-    * it, so an omission would not have shown up as a failing test.
+  /** Finishes a JSON request with what every endpoint shares: the string
+    * response, the read timeout, the common headers, and the retry policy
+    * implied by the verb.
     */
   private def jsonCall[A](
       config: GiteaConfig,
@@ -2107,16 +2088,8 @@ object GiteaRequests:
   ): GiteaRequest[A] =
     jsonCall(config, endpoint, jsonRequest(config).get(apiUri(config.baseUrl, path, query)), decode, accept)
 
-  /** Where one binary endpoint lives, named once.
-    *
-    * The buffered and streaming builders for raw files, media files and
-    * archives are the same request differing only in response handling, so each
-    * pair restated the same endpoint, path segments and query. A comment above
-    * the streaming three asserted they mirrored the buffered three — an
-    * invariant nothing enforced, and one this repo's tests could not have
-    * caught either, since `GiteaDownloadRequestsSpec` asserted only the
-    * streaming URI. Naming the target makes the two provably the same rather
-    * than reportedly so.
+  /** Where one binary endpoint lives, named once so the buffered and
+    * streaming builders for the same file or archive address the same request.
     */
   private final case class BinaryTarget(
       endpoint: GiteaEndpoint,
@@ -2254,18 +2227,17 @@ object GiteaRequests:
     config.headersAccepting(accept)
 
   private def issueQuery(params: IssueListParams, page: Int, pageSize: Int): List[(String, String)] =
-    List(
+    (List(
       params.state.map(state => "state" -> state.jsonValue),
       nonEmptyCsv("labels", params.labels),
       params.q.map("q" -> _),
       params.issueType.map(issueType => "type" -> issueType.queryValue),
-      nonEmptyCsv("milestones", params.milestones),
-      params.since.map(value => "since" -> value.toString),
-      params.before.map(value => "before" -> value.toString),
+      nonEmptyCsv("milestones", params.milestones)
+    ) ++ sinceBefore(params.since, params.before) ++ List(
       params.createdBy.map("created_by" -> _),
       params.assignedBy.map("assigned_by" -> _),
-      params.mentionedBy.map("mentioned_by" -> _),
-    ).flatten ++ pageQuery(page, pageSize)
+      params.mentionedBy.map("mentioned_by" -> _)
+    )).flatten ++ pageQuery(page, pageSize)
 
   private def userSearchQuery(params: UserSearchParams, page: Int, pageSize: Int): List[(String, String)] =
     List(
@@ -2284,8 +2256,8 @@ object GiteaRequests:
 
   private def releaseQuery(params: ReleaseListParams, page: Int, pageSize: Int): List[(String, String)] =
     List(
-      params.draft.map(value => "draft" -> value.toString),
-      params.preRelease.map(value => "pre-release" -> value.toString),
+      optionalParam("draft", params.draft),
+      optionalParam("pre-release", params.preRelease),
     ).flatten ++ pageQuery(page, pageSize)
 
   private def pullRequestFilesQuery(
@@ -2304,8 +2276,8 @@ object GiteaRequests:
       pageSize: Int
   ): List[(String, String)] =
     pageQuery(page, pageSize) ++ List(
-      params.verification.map(value => "verification" -> value.toString),
-      params.files.map(value => "files" -> value.toString)
+      optionalParam("verification", params.verification),
+      optionalParam("files", params.files)
     ).flatten
 
   private def commitStatusQuery(
@@ -2320,22 +2292,22 @@ object GiteaRequests:
 
   private def singleCommitQuery(params: SingleCommitParams): List[(String, String)] =
     List(
-      params.stat.map(value => "stat" -> value.toString),
-      params.verification.map(value => "verification" -> value.toString),
-      params.files.map(value => "files" -> value.toString)
+      optionalParam("stat", params.stat),
+      optionalParam("verification", params.verification),
+      optionalParam("files", params.files)
     ).flatten
 
   private def commitNoteQuery(params: CommitNoteParams): List[(String, String)] =
     List(
-      params.verification.map(value => "verification" -> value.toString),
-      params.files.map(value => "files" -> value.toString)
+      optionalParam("verification", params.verification),
+      optionalParam("files", params.files)
     ).flatten
 
   private def gitTreeQuery(params: GitTreeParams): List[(String, String)] =
     List(
-      params.recursive.map(value => "recursive" -> value.toString),
-      params.page.map(value => "page" -> value.toString),
-      params.perPage.map(value => "per_page" -> value.toString)
+      optionalParam("recursive", params.recursive),
+      optionalParam("page", params.page),
+      optionalParam("per_page", params.perPage)
     ).flatten
 
   private def contentsQuery(params: ContentsParams): List[(String, String)] =
@@ -2345,53 +2317,37 @@ object GiteaRequests:
     params.path.map(value => "path" -> value).toList
 
   private def notificationQuery(params: NotificationListParams, page: Int, pageSize: Int): List[(String, String)] =
-    List(
-      params.all.map(value => "all" -> value.toString),
-      params.since.map(value => "since" -> value.toString),
-      params.before.map(value => "before" -> value.toString),
-    ).flatten ++ pageQuery(page, pageSize) ++
+    (optionalParam("all", params.all) :: sinceBefore(params.since, params.before)).flatten ++ pageQuery(page, pageSize) ++
       params.statusTypes.map(statusType => "status-types" -> statusType.queryValue) ++
       params.subjectTypes.map(subjectType => "subject-type" -> subjectType.queryValue)
 
   private def issueCommentQuery(params: IssueCommentListParams): List[(String, String)] =
-    List(
-      params.since.map(value => "since" -> value.toString),
-      params.before.map(value => "before" -> value.toString)
-    ).flatten
+    sinceBefore(params.since, params.before).flatten
 
   private def repositoryCommentQuery(
       params: RepositoryCommentListParams,
       page: Int,
       pageSize: Int
   ): List[(String, String)] =
-    List(
-      params.since.map(value => "since" -> value.toString),
-      params.before.map(value => "before" -> value.toString),
-    ).flatten ++ pageQuery(page, pageSize)
+    sinceBefore(params.since, params.before).flatten ++ pageQuery(page, pageSize)
 
   private def trackedTimeQuery(
       params: IssueTrackedTimeListParams,
       page: Int,
       pageSize: Int
   ): List[(String, String)] =
-    List(
-      params.user.map("user" -> _),
-      params.since.map(value => "since" -> value.toString),
-      params.before.map(value => "before" -> value.toString),
-    ).flatten ++ pageQuery(page, pageSize)
+    (params.user.map("user" -> _) :: sinceBefore(params.since, params.before)).flatten ++ pageQuery(page, pageSize)
+
+  private def optionalParam[A](name: String, value: Option[A]): Option[(String, String)] =
+    value.map(present => name -> present.toString)
+
+  private def sinceBefore[S, B](since: Option[S], before: Option[B]): List[Option[(String, String)]] =
+    List(optionalParam("since", since), optionalParam("before", before))
 
   private def nonEmptyCsv(name: String, values: Chunk[String]): Option[(String, String)] =
     Option.when(values.nonEmpty)(name -> values.mkString(","))
 
-  /** A plain paged GET: one whose only query parameters are `page` and `limit`.
-    *
-    * This was `paginatedUsers`, fixed to `Page[User]` even though nothing in
-    * its body depended on the element type — `GiteaResponseMapper.decodePage`
-    * is already generic. Every other paged endpoint therefore repeated the
-    * same six lines, differing only in the type argument, and each copy
-    * restated the `page`/`pageSize` correspondence that has to hold between
-    * the query sent and the `Page` returned.
-    */
+  /** A plain paged GET: one whose only query parameters are `page` and `limit`. */
   private def paginated[A: JsonDecoder](
       config: GiteaConfig,
       endpoint: GiteaEndpoint,
@@ -2402,14 +2358,8 @@ object GiteaRequests:
 
   /** A paged GET whose window comes from a caller's `*Params`.
     *
-    * The two numbers have to reach two places — the query that is sent and the
-    * `Page` that is built from the reply — and `Page.page` is only meaningful
-    * if they agree. Fourteen builders resolved them by hand and then passed
-    * them to both, so a stale one produced a `Page` that misreported which page
-    * it was, with nothing to catch it: the types are the same and no test
-    * compares them.
-    *
-    * Resolving once, here, is what makes them impossible to disagree.
+    * The page and size are resolved once and fed to both the query sent and
+    * the `Page` built from the reply, so the two cannot disagree.
     */
   private def paginatedWindow[A: JsonDecoder](
       config: GiteaConfig,

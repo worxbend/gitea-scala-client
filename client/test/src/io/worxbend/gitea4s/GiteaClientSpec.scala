@@ -62,7 +62,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Header, Method, RequestMetadata, StatusCode}
 import sttp.monad.MonadError
-import zio.{Chunk, Ref, Task, ZIO}
+import zio.{Chunk, Ref, Task, UIO, ZIO}
 import zio.test.*
 
 import java.time.{Duration, Instant}
@@ -92,11 +92,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
       request = RequestMetadata(Method.GET, uri"https://gitea.example/api/v1/user", Nil)
     )
 
-  private final class ScriptedBackend[B](responses: Ref[List[Task[Response[B]]]]) extends Backend[Task]:
+  private final class ScriptedBackend[B](
+      responses: Ref[List[Task[Response[B]]]],
+      inspect: GenericRequest[?, ?] => Task[Unit] = (_: GenericRequest[?, ?]) => ZIO.unit
+  ) extends Backend[Task]:
     private val taskMonad = new RIOMonadAsyncError[Any]
 
     override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-      responses.modify {
+      inspect(request) *> responses.modify {
         case next :: rest =>
           (next.map(_.asInstanceOf[Response[T]]), rest)
         case Nil =>
@@ -108,6 +111,18 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
     override def monad: MonadError[Task] =
       taskMonad
+
+  private def scriptedResponses(responses: Response[String]*): UIO[Ref[List[Task[Response[String]]]]] =
+    Ref.make(responses.toList.map(ZIO.succeed(_)))
+
+  /** Rejects anything but a GET to `path` and records the query parameters of every accepted request. */
+  private def recordGetQueries(
+      path: List[String],
+      seenQueries: Ref[Vector[Map[String, String]]]
+  )(request: GenericRequest[?, ?]): Task[Unit] =
+    ZIO.unless(request.method == Method.GET && request.uri.path.endsWith(path))(
+      ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}"))
+    ) *> seenQueries.update(_ :+ request.uri.paramsMap)
 
   def spec =
     suite("GiteaClient")(
@@ -2225,34 +2240,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- Ref.make(
-            List[Response[String]](
-              stringResponse("""[{"id":42,"login":"octo"}]""", StatusCode.Ok, twoPageHeaders),
-              stringResponse("""[{"id":43,"login":"mona"}]""", StatusCode.Ok, twoPageHeaders)
-            )
+          responses <- scriptedResponses(
+            stringResponse("""[{"id":42,"login":"octo"}]""", StatusCode.Ok, twoPageHeaders),
+            stringResponse("""[{"id":43,"login":"mona"}]""", StatusCode.Ok, twoPageHeaders)
           )
-          backend = new Backend[Task]:
-            private val taskMonad = new RIOMonadAsyncError[Any]
-
-            override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-              for
-                _ <- ZIO
-                  .unless(
-                    request.method == Method.GET &&
-                      request.uri.path.endsWith(List("repos", "alice", "api", "stargazers"))
-                  )(ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}")))
-                _ <- seenQueries.update(_ :+ request.uri.paramsMap)
-                response <- responses.modify {
-                  case next :: rest => (ZIO.succeed(next.asInstanceOf[Response[T]]), rest)
-                  case Nil          => (ZIO.fail(IllegalStateException("no stargazer response left")), Nil)
-                }.flatten
-              yield response
-
-            override def close(): Task[Unit] =
-              ZIO.unit
-
-            override def monad: MonadError[Task] =
-              taskMonad
+          backend = ScriptedBackend(
+            responses,
+            recordGetQueries(List("repos", "alice", "api", "stargazers"), seenQueries)
+          )
           client = GiteaClient.fromBackend(config, backend)
           stargazers <- client.repos.stargazers("alice", "api").runCollect
           queries <- seenQueries.get
@@ -2267,34 +2262,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- Ref.make(
-            List[Response[String]](
-              stringResponse("""[{"id":44,"login":"watcher-a"}]""", StatusCode.Ok, twoPageHeaders),
-              stringResponse("""[{"id":45,"login":"watcher-b"}]""", StatusCode.Ok, twoPageHeaders)
-            )
+          responses <- scriptedResponses(
+            stringResponse("""[{"id":44,"login":"watcher-a"}]""", StatusCode.Ok, twoPageHeaders),
+            stringResponse("""[{"id":45,"login":"watcher-b"}]""", StatusCode.Ok, twoPageHeaders)
           )
-          backend = new Backend[Task]:
-            private val taskMonad = new RIOMonadAsyncError[Any]
-
-            override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-              for
-                _ <- ZIO
-                  .unless(
-                    request.method == Method.GET &&
-                      request.uri.path.endsWith(List("repos", "alice", "api", "subscribers"))
-                  )(ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}")))
-                _ <- seenQueries.update(_ :+ request.uri.paramsMap)
-                response <- responses.modify {
-                  case next :: rest => (ZIO.succeed(next.asInstanceOf[Response[T]]), rest)
-                  case Nil          => (ZIO.fail(IllegalStateException("no watcher response left")), Nil)
-                }.flatten
-              yield response
-
-            override def close(): Task[Unit] =
-              ZIO.unit
-
-            override def monad: MonadError[Task] =
-              taskMonad
+          backend = ScriptedBackend(
+            responses,
+            recordGetQueries(List("repos", "alice", "api", "subscribers"), seenQueries)
+          )
           client = GiteaClient.fromBackend(config, backend)
           watchers <- client.repos.watchers("alice", "api").runCollect
           queries <- seenQueries.get
@@ -2775,12 +2750,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("propagates commit status decode and transport errors through the facade") {
+        val decodeBody = """{"sha":{"not":"a string"}}"""
         val decodeBackend =
           // A type the model cannot accept, rather than an unknown enum value:
           // optional enum fields now decode an unrecognised value as `None`
           // instead of failing, so that no longer produces a DecodeError. This
           // test is about the facade propagating one, not about how it arises.
-          taskStub.whenAnyRequest.thenRespond(ResponseStub.adjust("""{"sha":{"not":"a string"}}"""))
+          taskStub.whenAnyRequest.thenRespond(ResponseStub.adjust(decodeBody))
         val failure = RuntimeException("connection refused")
         val transportBackend = taskStub.whenAnyRequest.thenThrow(failure)
         val decodeClient = GiteaClient.fromBackend(config, decodeBackend)
@@ -2790,7 +2766,10 @@ object GiteaClientSpec extends ZIOSpecDefault:
           decodeResult <- decodeClient.repos.combinedStatusByRef("alice", "api", "main").either
           transportResult <- transportClient.repos.statusesByRef("alice", "api", "main").runCollect.either
         yield assertTrue(
-          decodeResult.left.exists(_.isInstanceOf[GiteaError.DecodeError]),
+          decodeResult.left.exists {
+            case GiteaError.DecodeError(_, body) => body == decodeBody
+            case _ => false
+          },
           transportResult.left.exists {
             case GiteaError.TransportError(cause) => cause eq failure
             case _ => false
@@ -2856,35 +2835,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- Ref.make(
-            List[Response[String]](
-              stringResponse("""[{"id":10,"tag_name":"v2.0.0-rc1"}]""", StatusCode.Ok, twoPageHeaders),
-              stringResponse("""[{"id":11,"tag_name":"v2.0.0-rc2"}]""", StatusCode.Ok, twoPageHeaders),
-              stringResponse("""[]""", StatusCode.Ok, twoPageHeaders)
-            )
+          responses <- scriptedResponses(
+            stringResponse("""[{"id":10,"tag_name":"v2.0.0-rc1"}]""", StatusCode.Ok, twoPageHeaders),
+            stringResponse("""[{"id":11,"tag_name":"v2.0.0-rc2"}]""", StatusCode.Ok, twoPageHeaders),
+            stringResponse("""[]""", StatusCode.Ok, twoPageHeaders)
           )
-          backend = new Backend[Task]:
-            private val taskMonad = new RIOMonadAsyncError[Any]
-
-            override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-              for
-                _ <- ZIO
-                  .unless(
-                    request.method == Method.GET &&
-                      request.uri.path.endsWith(List("repos", "alice", "api", "releases"))
-                  )(ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}")))
-                _ <- seenQueries.update(_ :+ request.uri.paramsMap)
-                response <- responses.modify {
-                  case next :: rest => (ZIO.succeed(next.asInstanceOf[Response[T]]), rest)
-                  case Nil => (ZIO.fail(IllegalStateException("no release-list response left")), Nil)
-                }.flatten
-              yield response
-
-            override def close(): Task[Unit] =
-              ZIO.unit
-
-            override def monad: MonadError[Task] =
-              taskMonad
+          backend = ScriptedBackend(
+            responses,
+            recordGetQueries(List("repos", "alice", "api", "releases"), seenQueries)
+          )
           client = GiteaClient.fromBackend(config, backend)
           releases <- client.releases.list("alice", "api", params).runCollect
           queries <- seenQueries.get
@@ -3134,34 +3093,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- Ref.make(
-            List[Response[String]](
-              stringResponse("""[{"id":42,"login":"octo"}]""", StatusCode.Ok, twoPageHeaders),
-              stringResponse("""[{"id":43,"login":"mona"}]""", StatusCode.Ok, twoPageHeaders)
-            )
+          responses <- scriptedResponses(
+            stringResponse("""[{"id":42,"login":"octo"}]""", StatusCode.Ok, twoPageHeaders),
+            stringResponse("""[{"id":43,"login":"mona"}]""", StatusCode.Ok, twoPageHeaders)
           )
-          backend = new Backend[Task]:
-            private val taskMonad = new RIOMonadAsyncError[Any]
-
-            override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-              for
-                _ <- ZIO
-                  .unless(
-                    request.method == Method.GET &&
-                      request.uri.path.endsWith(List("repos", "alice", "api", "collaborators"))
-                  )(ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}")))
-                _ <- seenQueries.update(_ :+ request.uri.paramsMap)
-                response <- responses.modify {
-                  case next :: rest => (ZIO.succeed(next.asInstanceOf[Response[T]]), rest)
-                  case Nil          => (ZIO.fail(IllegalStateException("no collaborator response left")), Nil)
-                }.flatten
-              yield response
-
-            override def close(): Task[Unit] =
-              ZIO.unit
-
-            override def monad: MonadError[Task] =
-              taskMonad
+          backend = ScriptedBackend(
+            responses,
+            recordGetQueries(List("repos", "alice", "api", "collaborators"), seenQueries)
+          )
           client = GiteaClient.fromBackend(config, backend)
           collaborators <- client.repos.collaborators("alice", "api").runCollect
           queries <- seenQueries.get
@@ -3289,34 +3228,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- Ref.make(
-            List[Response[String]](
-              stringResponse("""[{"id":12,"name":"reviewers","permission":"read"}]""", StatusCode.Ok, twoPageHeaders),
-              stringResponse("""[{"id":13,"name":"maintainers","permission":"write"}]""", StatusCode.Ok, twoPageHeaders)
-            )
+          responses <- scriptedResponses(
+            stringResponse("""[{"id":12,"name":"reviewers","permission":"read"}]""", StatusCode.Ok, twoPageHeaders),
+            stringResponse("""[{"id":13,"name":"maintainers","permission":"write"}]""", StatusCode.Ok, twoPageHeaders)
           )
-          backend = new Backend[Task]:
-            private val taskMonad = new RIOMonadAsyncError[Any]
-
-            override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-              for
-                _ <- ZIO
-                  .unless(
-                    request.method == Method.GET &&
-                      request.uri.path.endsWith(List("repos", "alice", "api", "teams"))
-                  )(ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}")))
-                _ <- seenQueries.update(_ :+ request.uri.paramsMap)
-                response <- responses.modify {
-                  case next :: rest => (ZIO.succeed(next.asInstanceOf[Response[T]]), rest)
-                  case Nil          => (ZIO.fail(IllegalStateException("no team response left")), Nil)
-                }.flatten
-              yield response
-
-            override def close(): Task[Unit] =
-              ZIO.unit
-
-            override def monad: MonadError[Task] =
-              taskMonad
+          backend = ScriptedBackend(
+            responses,
+            recordGetQueries(List("repos", "alice", "api", "teams"), seenQueries)
+          )
           client = GiteaClient.fromBackend(config, backend)
           teams <- client.repos.teams("alice", "api").runCollect
           queries <- seenQueries.get
@@ -3853,14 +3772,24 @@ object GiteaClientSpec extends ZIOSpecDefault:
           editStale <- client.pulls.edit("alice", "api", 5, editBody).either
           editInvalid <- client.pulls.edit("alice", "api", 6, editBody).either
         yield assertTrue(
-          createForbidden.left.exists(_.isInstanceOf[GiteaError.Forbidden]),
-          createNotFound.left.exists(_.isInstanceOf[GiteaError.NotFound]),
-          createConflict.left.exists(_.isInstanceOf[GiteaError.Conflict]),
+          createForbidden == Left(GiteaError.Forbidden("create forbidden", """{"message":"create forbidden"}""")),
+          createNotFound == Left(GiteaError.NotFound("repository not found", """{"message":"repository not found"}""")),
+          createConflict == Left(
+            GiteaError.Conflict(
+              "pull request already exists",
+              """{"message":"pull request already exists"}"""
+            )
+          ),
           createInvalid == Left(GiteaError.UnprocessableEntity("invalid pull request", """{"message":"invalid pull request"}""")),
           createLocked == Left(GiteaError.Locked("repository is archived", """{"message":"repository is archived"}""")),
-          editForbidden.left.exists(_.isInstanceOf[GiteaError.Forbidden]),
-          editNotFound.left.exists(_.isInstanceOf[GiteaError.NotFound]),
-          editConflict.left.exists(_.isInstanceOf[GiteaError.Conflict]),
+          editForbidden == Left(GiteaError.Forbidden("edit forbidden", """{"message":"edit forbidden"}""")),
+          editNotFound == Left(
+            GiteaError.NotFound(
+              "pull request not found",
+              """{"message":"pull request not found"}"""
+            )
+          ),
+          editConflict == Left(GiteaError.Conflict("edit conflict", """{"message":"edit conflict"}""")),
           editStale == Left(GiteaError.PreconditionFailed("stale content", """{"message":"stale content"}""")),
           editInvalid == Left(GiteaError.UnprocessableEntity("invalid edit", """{"message":"invalid edit"}"""))
         )
@@ -3908,9 +3837,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .either
           locked <- client.pulls.update("alice", "api", 6, PullRequestUpdateStyle.Rebase).either
         yield assertTrue(
-          forbidden.left.exists(_.isInstanceOf[GiteaError.Forbidden]),
-          notFound.left.exists(_.isInstanceOf[GiteaError.NotFound]),
-          conflict.left.exists(_.isInstanceOf[GiteaError.Conflict]),
+          forbidden == Left(GiteaError.Forbidden("merge forbidden", """{"message":"merge forbidden"}""")),
+          notFound == Left(GiteaError.NotFound("pull request not found", """{"message":"pull request not found"}""")),
+          conflict == Left(
+            GiteaError.Conflict(
+              "pull request has conflicts",
+              """{"message":"pull request has conflicts"}"""
+            )
+          ),
           methodNotAllowed == Left(
             GiteaError.MethodNotAllowed(
               "merge method is not allowed",

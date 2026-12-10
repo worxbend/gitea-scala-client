@@ -27,7 +27,7 @@ object EnumDriftSpec extends ZIOSpecDefault:
           case Right(threads) =>
             assertTrue(
               threads.size == 2,
-              threads.head.subject.flatMap(_.state).contains(NotificationSubjectState.Open),
+              threads.headOption.flatMap(_.subject).flatMap(_.state).contains(NotificationSubjectState.Open),
               // Unreadable, so absent — never a wrong value, and never fatal.
               threads(1).subject.flatMap(_.state).isEmpty,
               // Everything the client *can* read is still read.

@@ -2,6 +2,10 @@ package io.worxbend.gitea4s.internal.http
 
 /** Reads pagination relations from RFC 8288 Link fields without interpreting targets. */
 private[gitea4s] object PaginationLinks:
+  private object Patterns:
+    val QuotedPair: scala.util.matching.Regex = """\\(.)""".r
+    val Spaces: scala.util.matching.Regex = " +".r
+
   def hasNext(headers: Iterable[String]): Boolean =
     headers.iterator.flatMap(splitOutsideValues(_, ',')).exists(hasNextRelation)
 
@@ -17,7 +21,7 @@ private[gitea4s] object PaginationLinks:
 
   private def relationTypes(value: String): List[String] =
     if value.startsWith("\"") && value.endsWith("\"") && value.length >= 2 then
-      value.substring(1, value.length - 1).replaceAll("\\\\(.)", "$1").split(" +").toList
+      Patterns.Spaces.split(Patterns.QuotedPair.replaceAllIn(value.substring(1, value.length - 1), "$1")).toList
     else if value.nonEmpty && !value.exists(_.isWhitespace) && !value.contains('"') then List(value)
     else Nil
 
@@ -33,9 +37,9 @@ private[gitea4s] object PaginationLinks:
   // not separators. A quoted-pair also prevents its quote from ending a value.
   private def splitOutsideValues(value: String, separator: Char): List[String] =
     val scan =
-      value.zipWithIndex.foldLeft(LinkScan(0, List.empty[String], ScanMode.Outside)):
-        (scan, characterAt) =>
-          val (character, index) = characterAt
+      value.indices.foldLeft(LinkScan(0, List.empty[String], ScanMode.Outside)):
+        (scan, index) =>
+          val character = value.charAt(index)
           scan.mode match
             case ScanMode.Escaped =>
               scan.copy(mode = ScanMode.Quoted)

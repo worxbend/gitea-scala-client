@@ -17,21 +17,21 @@ private[gitea4s] final class SttpUsersApi(protected val config: GiteaConfig, pro
     executor.send(GiteaRequests.user(config, username))
 
   override def followers(username: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.userFollowers(config, username, page))
+    executor.stream { page =>
+      GiteaRequests.userFollowers(config, username, page)
     }
 
   override def following(username: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.userFollowing(config, username, page))
+    executor.stream { page =>
+      GiteaRequests.userFollowing(config, username, page)
     }
 
   override def search(params: UserSearchParams): ZStream[Any, GiteaError, User] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.userSearch(config, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.userSearch(config, params.copy(page = Some(page)))
     }
 
   override def stopwatches: ZStream[Any, GiteaError, StopWatch] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.userStopwatches(config, page))
+    executor.stream { page =>
+      GiteaRequests.userStopwatches(config, page)
     }

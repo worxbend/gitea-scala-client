@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.ReposOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{
   ArchiveParams,
@@ -54,8 +55,17 @@ import zio.stream.ZStream
 /** Repository operations, reached through `client.repos`: repository metadata,
   * Git data (commits, trees, blobs, refs, tags), file contents and downloads,
   * collaborators and teams, branch/tag protections, and commit statuses.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
+  *
+  * Methods returning `Chunk` issue one request and return that single
+  * response; they do not follow further pages.
   */
-trait ReposApi extends io.worxbend.gitea4s.api.generated.ReposOperations:
+trait ReposApi extends ReposOperations:
   def createForCurrentUser(body: CreateRepoOption): IO[GiteaError, Repository]
   def edit(owner: String, repo: String, body: EditRepoOption): IO[GiteaError, Repository]
   /** Permanently deletes the named repository. */

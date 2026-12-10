@@ -13,7 +13,8 @@ final case class Hook(
     @jsonField("name") name: Option[String] = None,
     @jsonField("type") `type`: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[java.time.Instant] = None
-)
+):
+  override def toString: String = "Hook(<redacted>)"
 
 object Hook:
   given JsonCodec[Hook] = DeriveJsonCodec.gen[Hook]

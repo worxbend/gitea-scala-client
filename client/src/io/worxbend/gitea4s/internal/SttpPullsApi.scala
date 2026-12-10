@@ -43,8 +43,8 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
       repo: String,
       params: PullRequestListParams
   ): ZStream[Any, GiteaError, PullRequest] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoPullRequests(config, owner, repo, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoPullRequests(config, owner, repo, params.copy(page = Some(page)))
     }
 
   override def pinned(owner: String, repo: String): IO[GiteaError, Chunk[PullRequest]] =
@@ -118,8 +118,8 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
     executor.send(GiteaRequests.deletePullReviewRequests(config, owner, repo, index, body))
 
   override def reviews(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, PullReview] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoPullReviews(config, owner, repo, index, page))
+    executor.stream { page =>
+      GiteaRequests.repoPullReviews(config, owner, repo, index, page)
     }
 
   override def createReview(
@@ -191,8 +191,8 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
       index: Long,
       params: PullRequestFilesParams
   ): ZStream[Any, GiteaError, ChangedFile] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoPullRequestFiles(config, owner, repo, index, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoPullRequestFiles(config, owner, repo, index, params.copy(page = Some(page)))
     }
 
   override def commits(
@@ -201,6 +201,6 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
       index: Long,
       params: PullRequestCommitsParams
   ): ZStream[Any, GiteaError, Commit] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoPullRequestCommits(config, owner, repo, index, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoPullRequestCommits(config, owner, repo, index, params.copy(page = Some(page)))
     }

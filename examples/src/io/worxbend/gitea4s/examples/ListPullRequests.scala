@@ -1,38 +1,30 @@
 package io.worxbend.gitea4s.examples
 
+import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, ownerEnv, repoEnv, sampleSize}
 import io.worxbend.gitea4s.http.{PullRequestListParams, PullRequestListState}
 import zio.ZIO
 
 object ListPullRequests extends ExampleApp:
-  private val ownerEnv = "GITEA_OWNER"
-  private val repoEnv = "GITEA_REPO"
-
   private val params =
     PullRequestListParams(
       state = Some(PullRequestListState.All),
-      limit = Some(25)
+      limit = Some(sampleSize)
     )
 
-  def run =
+  def run: ZIO[Any, ExampleFailure, Unit] =
     ExampleSupport.runExample("Listing pull requests", repositoryHint) { client =>
-      repositoryFromEnv match
+      ExampleSupport.repositoryFromEnv match
         case None => ZIO.succeed(Seq(repositoryHint))
-        case Some((owner, repo)) =>
+        case Some(repository @ RepositoryRef(owner, repo)) =>
           client.pulls
             .list(owner, repo, params)
-            .take(25)
+            .take(sampleSize)
             .runCollect
             .map { pullRequests =>
-              s"Pull requests for $owner/$repo: ${pullRequests.size}" +:
+              s"Pull requests for ${repository.fullName}: ${pullRequests.size}" +:
                 pullRequests.map(pullRequest => s"- ${ExampleSupport.pullRequestSummary(pullRequest)}")
             }
     }
-
-  private def repositoryFromEnv: Option[(String, String)] =
-    for
-      owner <- ExampleSupport.optionalEnv(ownerEnv)
-      repo <- ExampleSupport.optionalEnv(repoEnv)
-    yield (owner, repo)
 
   private def repositoryHint: String =
     s"Set $ownerEnv and $repoEnv to list repository pull requests."

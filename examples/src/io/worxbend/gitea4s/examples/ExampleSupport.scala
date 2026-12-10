@@ -6,7 +6,20 @@ import io.worxbend.gitea4s.model.{ApiReference, Branch, NotificationThread, Pull
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig, GiteaConfigError}
 import zio.{Console, ZIO}
 
+/** Owner and name of the repository an example reads, taken from the environment. */
+private[examples] final case class RepositoryRef(owner: String, repo: String):
+  def fullName: String = s"$owner/$repo"
+
 private[examples] object ExampleSupport:
+  /** Every way an example can fail: bad config, a Gitea call, or backend start-up. */
+  type ExampleFailure = GiteaConfigError | GiteaError | Throwable
+
+  /** Items an example lists from a paged endpoint. */
+  val sampleSize: Int = 25
+
+  val ownerEnv: String = "GITEA_OWNER"
+  val repoEnv: String = "GITEA_REPO"
+
   val referenceLine: String = s"gitea4s targets Gitea API ${ApiReference.gitea1273.version}"
 
   val credentialsHint: String =
@@ -20,7 +33,7 @@ private[examples] object ExampleSupport:
     */
   def runExample(failureLabel: String, hints: String*)(
       use: GiteaClient => ZIO[Any, GiteaError, Seq[String]]
-  ): ZIO[Any, Any, Unit] =
+  ): ZIO[Any, ExampleFailure, Unit] =
     liveConfigFromEnv match
       case Right(None) =>
         printLines(referenceLine +: hints.prepended(credentialsHint))
@@ -44,6 +57,13 @@ private[examples] object ExampleSupport:
   /** Reads an environment variable that an example needs, ignoring blanks. */
   def optionalEnv(name: String): Option[String] =
     nonBlank(sys.env.toMap, name)
+
+  /** The repository named by `GITEA_OWNER` and `GITEA_REPO`, when both are set. */
+  def repositoryFromEnv: Option[RepositoryRef] =
+    for
+      owner <- optionalEnv(ownerEnv)
+      repo <- optionalEnv(repoEnv)
+    yield RepositoryRef(owner, repo)
 
   private def printLines(lines: Seq[String]): ZIO[Any, Nothing, Unit] =
     ZIO.foreachDiscard(lines)(line => Console.printLine(line).orDie)

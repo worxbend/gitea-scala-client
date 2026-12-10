@@ -8351,7 +8351,6 @@ public final class io.worxbend.gitea4s.model.contract.AccessToken implements sca
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
@@ -8364,6 +8363,7 @@ public final class io.worxbend.gitea4s.model.contract.AccessToken implements sca
   public scala.Option<scala.collection.immutable.List<java.lang.String>> scopes();
   public scala.Option<java.lang.String> sha1();
   public scala.Option<java.lang.String> tokenLastEight();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.contract.AccessToken copy(scala.Option<java.time.Instant>, scala.Option<java.lang.Object>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<scala.collection.immutable.List<java.lang.String>>, scala.Option<java.lang.String>, scala.Option<java.lang.String>);
   public scala.Option<java.time.Instant> copy$default$1();
   public scala.Option<java.lang.Object> copy$default$2();
@@ -11634,7 +11634,6 @@ public final class io.worxbend.gitea4s.model.contract.CreateHookOption implement
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
@@ -11647,6 +11646,7 @@ public final class io.worxbend.gitea4s.model.contract.CreateHookOption implement
   public scala.Option<scala.collection.immutable.List<java.lang.String>> events();
   public scala.Option<java.lang.String> name();
   public java.lang.String type();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.contract.CreateHookOption copy(scala.Option<java.lang.Object>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, io.worxbend.gitea4s.model.contract.CreateHookOptionConfig, scala.Option<scala.collection.immutable.List<java.lang.String>>, scala.Option<java.lang.String>, java.lang.String);
   public scala.Option<java.lang.Object> copy$default$1();
   public scala.Option<java.lang.String> copy$default$2();
@@ -11695,13 +11695,13 @@ public final class io.worxbend.gitea4s.model.contract.CreateHookOptionConfig imp
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
   public java.lang.Object productElement(int);
   public java.lang.String productElementName(int);
   public scala.collection.immutable.Map<java.lang.String, java.lang.String> value();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.contract.CreateHookOptionConfig copy(scala.collection.immutable.Map<java.lang.String, java.lang.String>);
   public scala.collection.immutable.Map<java.lang.String, java.lang.String> copy$default$1();
   public scala.collection.immutable.Map<java.lang.String, java.lang.String> _1();
@@ -12031,7 +12031,6 @@ public final class io.worxbend.gitea4s.model.contract.CreateOrUpdateSecretOption
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
@@ -12039,6 +12038,7 @@ public final class io.worxbend.gitea4s.model.contract.CreateOrUpdateSecretOption
   public java.lang.String productElementName(int);
   public java.lang.String data();
   public scala.Option<java.lang.String> description();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.contract.CreateOrUpdateSecretOption copy(java.lang.String, scala.Option<java.lang.String>);
   public java.lang.String copy$default$1();
   public scala.Option<java.lang.String> copy$default$2();
@@ -13602,7 +13602,6 @@ public final class io.worxbend.gitea4s.model.contract.EditHookOption implements 
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
@@ -13614,6 +13613,7 @@ public final class io.worxbend.gitea4s.model.contract.EditHookOption implements 
   public scala.Option<scala.collection.immutable.Map<java.lang.String, java.lang.String>> config();
   public scala.Option<scala.collection.immutable.List<java.lang.String>> events();
   public scala.Option<java.lang.String> name();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.contract.EditHookOption copy(scala.Option<java.lang.Object>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<scala.collection.immutable.Map<java.lang.String, java.lang.String>>, scala.Option<scala.collection.immutable.List<java.lang.String>>, scala.Option<java.lang.String>);
   public scala.Option<java.lang.Object> copy$default$1();
   public scala.Option<java.lang.String> copy$default$2();
@@ -15762,7 +15762,6 @@ public final class io.worxbend.gitea4s.model.contract.Hook implements scala.Prod
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
@@ -15778,6 +15777,7 @@ public final class io.worxbend.gitea4s.model.contract.Hook implements scala.Prod
   public scala.Option<java.lang.String> name();
   public scala.Option<java.lang.String> type();
   public scala.Option<java.time.Instant> updatedAt();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.contract.Hook copy(scala.Option<java.lang.Object>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<scala.collection.immutable.Map<java.lang.String, java.lang.String>>, scala.Option<java.time.Instant>, scala.Option<scala.collection.immutable.List<java.lang.String>>, scala.Option<java.lang.Object>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.time.Instant>);
   public scala.Option<java.lang.Object> copy$default$1();
   public scala.Option<java.lang.String> copy$default$2();

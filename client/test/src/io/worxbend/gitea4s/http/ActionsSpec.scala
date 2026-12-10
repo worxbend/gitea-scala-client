@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.Auth
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
@@ -80,7 +81,7 @@ object ActionsSpec extends ZIOSpecDefault:
         val client = GiteaClient.fromBackend(config, backend)
 
         client.actions.runAttempt("owner", "repo", 17, 2).either.map { result =>
-          assertTrue(result.isLeft)
+          assertTrue(result == Left(GiteaError.NotFound("Not Found", "")))
         }
       }
     )

@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.{Auth, EditGitHookOption, RenameBranchRepoOption, UpdateBranchRepoOption}
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
+import io.worxbend.gitea4s.model.{EditGitHookOption, RenameBranchRepoOption, UpdateBranchRepoOption}
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
@@ -11,16 +12,6 @@ import zio.Task
 import zio.test.*
 
 object BranchAndGitHookSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
-  private def respond(body: String, code: StatusCode = StatusCode.Ok) =
-    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, code))
-
-  private def stringBody(request: Request[?]): String =
-    request.body match
-      case StringBody(value, _, _) => value
-      case other => other.toString
-
   def spec =
     suite("branch and Git hook operations")(
       test("gets one escaped branch and maps not found") {
@@ -86,7 +77,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           hooksRequest.method == Method.GET,
           hooksRequest.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/hooks/git",
           hookRequest.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/hooks/git/pre%2Freceive",
-          listed.map(_.head.isActive) == Right(Some(false)),
+          listed.map(_.headOption.flatMap(_.isActive)) == Right(Some(false)),
           found.map(_.content) == Right(Some("script")),
           missing.left.exists(_.isInstanceOf[GiteaError.NotFound])
         )
@@ -125,6 +116,6 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
         for
           branch <- client.repos.getBranch("owner", "repo", "main")
           hooks <- client.repos.gitHooks("owner", "repo")
-        yield assertTrue(branch.name.contains("main"), hooks.head.name.contains("pre-receive"))
+        yield assertTrue(branch.name.contains("main"), hooks.headOption.flatMap(_.name).contains("pre-receive"))
       }
     )

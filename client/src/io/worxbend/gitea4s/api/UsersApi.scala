@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.UsersOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.UserSearchParams
 import io.worxbend.gitea4s.model.{StopWatch, User}
@@ -8,8 +9,14 @@ import zio.stream.ZStream
 
 /** User operations, reached through `client.users`: the authenticated user
   * ([[me]]), user lookup and search, followers/following, and active stopwatches.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
   */
-trait UsersApi extends io.worxbend.gitea4s.api.generated.UsersOperations:
+trait UsersApi extends UsersOperations:
   def me: IO[GiteaError, User]
 
   def get(username: String): IO[GiteaError, User]

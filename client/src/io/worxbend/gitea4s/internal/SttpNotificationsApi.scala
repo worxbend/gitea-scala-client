@@ -13,8 +13,8 @@ private[gitea4s] final class SttpNotificationsApi(protected val config: GiteaCon
   override def list(
       params: NotificationListParams
   ): ZStream[Any, GiteaError, NotificationThread] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.notifications(config, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.notifications(config, params.copy(page = Some(page)))
     }
 
   override def unreadCount: IO[GiteaError, NotificationCount] =

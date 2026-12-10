@@ -9,7 +9,8 @@ final case class EditHookOption(
     @jsonField("config") config: Option[Map[String, String]] = None,
     @jsonField("events") events: Option[List[String]] = None,
     @jsonField("name") name: Option[String] = None
-)
+):
+  override def toString: String = "EditHookOption(<redacted>)"
 
 object EditHookOption:
   given JsonCodec[EditHookOption] = DeriveJsonCodec.gen[EditHookOption]

@@ -1,13 +1,21 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.NotificationsOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.NotificationListParams
 import io.worxbend.gitea4s.model.{NotificationCount, NotificationThread}
 import zio.IO
 import zio.stream.ZStream
 
-/** Notification operations, reached through `client.notifications`. */
-trait NotificationsApi extends io.worxbend.gitea4s.api.generated.NotificationsOperations:
+/** Notification operations, reached through `client.notifications`.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
+  */
+trait NotificationsApi extends NotificationsOperations:
   def list(
       params: NotificationListParams = NotificationListParams.default
   ): ZStream[Any, GiteaError, NotificationThread]

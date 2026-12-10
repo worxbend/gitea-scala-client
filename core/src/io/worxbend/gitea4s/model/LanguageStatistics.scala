@@ -27,12 +27,21 @@ object LanguageStatistics:
 
   private def byteCount(language: String, value: Json): Either[String, Long] =
     value match
-      case Json.Num(number) =>
-        try Right(number.longValueExact())
-        catch case _: ArithmeticException =>
-          Left(s"language byte count for '$language' must fit in a 64-bit integer")
+      case Json.Num(number) if fitsInLong(number) =>
+        Right(number.longValue)
+      case Json.Num(_) =>
+        Left(s"language byte count for '$language' must fit in a 64-bit integer")
       case _ =>
         Left(s"language byte count for '$language' must be a JSON integer")
+
+  private val MaxLongDigits = 19
+
+  // The digit-count guard keeps huge exponents such as 1e999999999 from expanding into a BigInteger.
+  private def fitsInLong(number: java.math.BigDecimal): Boolean =
+    val canonical = number.stripTrailingZeros
+    val isIntegral = canonical.scale <= 0
+    val integerDigits = canonical.precision - canonical.scale
+    isIntegral && integerDigits <= MaxLongDigits && canonical.toBigInteger.bitLength < java.lang.Long.SIZE
 
   given JsonCodec[LanguageStatistics] =
     JsonCodec(encoder, decoder)

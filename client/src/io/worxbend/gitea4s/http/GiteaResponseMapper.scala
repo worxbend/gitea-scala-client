@@ -25,7 +25,13 @@ object GiteaResponseMapper:
     * lifted out of it. Capping only the body would leave the ceiling defeated
     * by moving the payload inside the JSON.
     */
-  private val errorBodyLimit: Int = 8 * 1024
+  private val errorBodyLimitChars: Int = 8 * 1024
+
+  /** How much of a binary error body is decoded before `errorBodyLimitChars` applies.
+    *
+    * UTF-8 never yields more chars than bytes, so this many bytes always covers the kept text.
+    */
+  private val errorBodyLimitBytes: Int = 8 * 1024
 
   def decodeJson[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
     if response.isSuccess then
@@ -41,11 +47,18 @@ object GiteaResponseMapper:
 
   /** Destructive endpoints must not accept an unrelated 200 login page as success. */
   def decodeNoContent(response: Response[String]): Either[GiteaError, Unit] =
-    if response.code == StatusCode.NoContent then Right(()) else Left(toError(response))
+    decodeUnitAt(response, Set(StatusCode.NoContent))
 
   def decodeAcceptedOrNoContent(response: Response[String]): Either[GiteaError, Unit] =
-    if response.code == StatusCode.Accepted || response.code == StatusCode.NoContent then Right(())
-    else Left(toError(response))
+    decodeUnitAt(response, Set(StatusCode.Accepted, StatusCode.NoContent))
+
+  /** Succeeds only with one of the statuses the endpoint promises; any other status is an error. */
+  private[gitea4s] def decodeUnitAt(response: Response[String], accepted: Set[StatusCode]): Either[GiteaError, Unit] =
+    if accepted.contains(response.code) then Right(()) else Left(toError(response))
+
+  /** The raw body, only when the response carries exactly `status`. */
+  private[gitea4s] def decodeStringAt(response: Response[String], status: StatusCode): Either[GiteaError, String] =
+    if response.code == status then Right(response.body) else Left(toError(response))
 
   def decodeString(response: Response[String]): Either[GiteaError, String] =
     if response.isSuccess then Right(response.body) else Left(toError(response))
@@ -56,11 +69,8 @@ object GiteaResponseMapper:
 
   /** Answers a 204/404 membership question, and nothing else.
     *
-    * Only 204 means yes and only 404 means no. An unexpected 2xx used to be
-    * read as yes, which is the wrong direction to fail for a question callers
-    * use as a permission gate: an identity-aware proxy whose session has
-    * lapsed answers `200 OK` with an HTML login page, and that must not read as
-    * "yes, this user is a collaborator".
+    * Only 204 is yes and only 404 is no; any other status, including 2xx, is
+    * an error, because a lapsed proxy session answers `200 OK` with a login page.
     *
     * The remaining ambiguity is upstream's and cannot be resolved here: Gitea
     * returns 404 both for "not a collaborator" and for "repository not visible
@@ -107,13 +117,9 @@ object GiteaResponseMapper:
 
   /** Assembles the `Page` around whatever the decoder extracted.
     *
-    * The three page decoders differ only in how they get from the body to a
-    * `Chunk`; each then read `x-total-count` and hand-built the same five
-    * fields. Taking the values here rather than a count is the point: the
-    * received size is derived once, next to the header it is compared against,
-    * so no call site can pass `pageSize` where the number of items received is
-    * required — which is exactly the bug `hasNextPage` documents at length
-    * below.
+    * Taking the values rather than a count derives the received size here, so
+    * no call site can pass `pageSize` where `hasNextPage` needs the number of
+    * items received.
     */
   private def toPage[A](
       response: Response[String],
@@ -131,6 +137,10 @@ object GiteaResponseMapper:
     )
 
   def toError(response: Response[String]): GiteaError =
+    toError(response, Instant.now())
+
+  /** Maps a failed response, anchoring any relative `Retry-After` delay to `now`. */
+  private[gitea4s] def toError(response: Response[String], now: Instant): GiteaError =
     val body = truncate(response.body)
     val message = errorMessage(response)
 
@@ -144,10 +154,8 @@ object GiteaResponseMapper:
       case 412 => GiteaError.PreconditionFailed(message, body)
       case 422 => GiteaError.UnprocessableEntity(message, body)
       case 423 => GiteaError.Locked(message, body)
-      case 429 => GiteaError.RateLimited(retryAt(response), body)
-      // Every status without a dedicated case above lands here, not only 5xx.
-      // The previous `case status if status >= 500` arm was followed by an
-      // identical unguarded arm, so it never changed the outcome.
+      case 429 => GiteaError.RateLimited(retryAt(response, now), body)
+      // Every status without a dedicated case maps to ServerError.
       case status => GiteaError.ServerError(status, body)
 
   /** When the server says it will accept another request, if it says at all.
@@ -160,34 +168,36 @@ object GiteaResponseMapper:
     * The value is reported exactly as the server gave it, including one that is
     * implausibly far ahead — a proxy reporting the reset in milliseconds sends
     * something that is a valid epoch *second* thousands of years out. Deciding
-    * how long to actually wait is the executor's job, and it caps the wait; a
-    * decoder has no clock to reason about "how far ahead" with.
+    * how long to actually wait is the executor's job, and it caps the wait.
+    * A delay-seconds value is anchored to `Instant.now()`; use the overload
+    * taking `now` to supply the instant explicitly.
     */
   private[gitea4s] def retryAt(response: Response[String]): Option[Instant] =
-    retryAfter(response).orElse(rateLimitReset(response))
+    retryAt(response, Instant.now())
 
-  private def retryAfter(response: Response[String]): Option[Instant] =
+  /** `retryAt`, with a relative `Retry-After` delay counted from `now`. */
+  private[gitea4s] def retryAt(response: Response[String], now: Instant): Option[Instant] =
+    retryAfter(response, now).orElse(rateLimitReset(response))
+
+  private def retryAfter(response: Response[String], now: Instant): Option[Instant] =
     response.header("retry-after").flatMap { raw =>
       val value = raw.trim
-      retryAfterDelay(value).orElse(parseHttpDate(value))
+      retryAfterDelay(value, now).orElse(parseHttpDate(value))
     }
 
-  private def retryAfterDelay(value: String): Option[Instant] =
+  private def retryAfterDelay(value: String, now: Instant): Option[Instant] =
     // RFC 9110's delay-seconds is one or more decimal digits, without a sign.
-    // Anchor the delay to the wall clock; the executor caps the actual wait.
     Option.when(value.nonEmpty && value.forall(character => character >= '0' && character <= '9'))(value)
       .flatMap(_.toLongOption)
-      .flatMap(seconds => Try(Instant.now().plusSeconds(seconds)).toOption)
+      .flatMap(seconds => Try(now.plusSeconds(seconds)).toOption)
 
   private def parseHttpDate(value: String): Option[Instant] =
     Try(ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant).toOption
 
   /** The server's explanation of a failure, bounded like the body it came from.
     *
-    * Every source here is server-controlled, so all three go through
-    * `truncate`. Capping only the body left the ceiling trivially defeated: a
-    * response of `{"message": "<4 MB>"}` put the whole payload on
-    * `GiteaError.message` while `body` was dutifully clipped to 8 KiB.
+    * Every source here is server-controlled, so the result is truncated too;
+    * otherwise a huge JSON `message` would bypass the body ceiling.
     */
   private def errorMessage(response: Response[String]): String =
     truncate(
@@ -197,25 +207,21 @@ object GiteaResponseMapper:
     )
 
   private def truncate(body: String): String =
-    if body.length <= errorBodyLimit then body else body.take(errorBodyLimit)
+    if body.length <= errorBodyLimitChars then body else body.take(errorBodyLimitChars)
 
   private def bytesResponseAsString(response: Response[Array[Byte]]): Response[String] =
-    // Decode only as much of a binary error body as will be kept. Without the
-    // cap a failed archive download materialised a second full copy of the
-    // payload as a UTF-16 String purely to read a status and a short message.
+    // Decode only as much of a binary error body as will be kept, so a failed
+    // archive download does not materialise a second full copy as a String.
     val bytes = response.body
-    val kept = if bytes.length <= errorBodyLimit then bytes else bytes.take(errorBodyLimit)
+    val kept = if bytes.length <= errorBodyLimitBytes then bytes else bytes.take(errorBodyLimitBytes)
     response.copy(body = String(kept, StandardCharsets.UTF_8))
 
   /** Whether another page exists, judged from what actually arrived.
     *
     * The count that matters is the number of items received, not the number
-    * requested. Gitea clamps `limit` to its `MAX_RESPONSE_ITEMS` setting
-    * (default 50), so asking for 100 and comparing `page * 100` against a total
-    * of 200 concluded "no more pages" after two pages of 50 — silently dropping
-    * half the collection with no error. Endpoints that send a `Link` header
-    * were protected by the first disjunct; the ones that do not, such as issue
-    * comments and repository topics, were not.
+    * requested: Gitea clamps `limit` to its `MAX_RESPONSE_ITEMS` setting
+    * (default 50), so the requested size would overstate progress and end the
+    * stream early on endpoints without a `Link` header.
     *
     * `page * received` is a deliberate under-estimate of how much has been
     * seen: it assumes every earlier page was as small as this one. On a final
@@ -239,7 +245,7 @@ object GiteaResponseMapper:
       received: Int,
       totalCount: Option[Long]
   ): Boolean =
-    PaginationLinks.hasNext(response.headers.iterator.filter(_.name.equalsIgnoreCase("link")).map(_.value).toList) ||
+    PaginationLinks.hasNext(response.headers("link")) ||
       (received > 0 && totalCount.exists(total => page.toLong * received.toLong < total))
 
   private def rateLimitReset(response: Response[String]): Option[Instant] =

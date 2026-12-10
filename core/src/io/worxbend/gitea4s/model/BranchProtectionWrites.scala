@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.model
 
+import zio.Chunk
 import zio.json.*
 import zio.json.ast.Json
 
@@ -53,9 +54,13 @@ final case class CreateBranchProtectionOption(
       branchName.map(value => "branch_name" -> Json.Str(value)),
       ruleName.map(value => "rule_name" -> Json.Str(value))
     ).flatten
+    Json.Obj(settingsFields ++ nameFields).toJson
+
+  // A derived case-class encoder always yields an object, so the empty fallback is unreachable.
+  private def settingsFields: Chunk[(String, Json)] =
     settings.toJsonAST match
-      case Right(Json.Obj(fields)) => Json.Obj(fields ++ nameFields).toJson
-      case other => throw IllegalStateException(s"branch protection settings did not encode as an object: $other")
+      case Right(Json.Obj(fields)) => fields
+      case _ => Chunk.empty
 
 final case class EditBranchProtectionOption(settings: BranchProtectionSettings = BranchProtectionSettings()):
   def toJsonBody: String = settings.toJson

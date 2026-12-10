@@ -10,6 +10,10 @@ release; version 2.0.0 communicates this breaking change. The
 ## Unreleased
 
 - `AddTimeOption.seconds` and `TrackedTime.seconds` name a duration whose JSON field stays `time`.
+- Internal `GiteaResponseMapper` helpers `decodeUnitAt`, `decodeStringAt`, and `toError`/`retryAt` overloads taking an explicit `Instant`; `GiteaRequests.redirectPolicy` is shared with `backend-zio` downloads. All are `private[gitea4s]`.
+- Internal `CredentialHeaders`, `GiteaConfigParsing`, `GiteaConfigEnvReader`, and `GiteaConfigTypesafeReader` split the config readers out of `GiteaConfig`; `Accept` and `GiteaConfigError` move to their own files unchanged. All new objects are `private[gitea4s]`.
+- Contract models `AccessToken`, `CreateOrUpdateSecretOption`, `CreateHookOption`, `EditHookOption`, `Hook`, and `CreateHookOptionConfig` render as `Name(<redacted>)` in `toString`, so tokens, secret values, and hook authorization headers stay out of logs. JSON, `copy`, and equality are unchanged; the API snapshot only reorders their `toString` member.
+- Generated `*Operations` trait methods carry one-line Scaladoc from the Gitea spec summary.
 
 ## 2.0.0 — 2026-10-15
 

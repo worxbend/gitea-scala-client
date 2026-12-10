@@ -25,7 +25,17 @@ import io.worxbend.gitea4s.model.{
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
-/** Pull-request operations, reached through `client.pulls`. */
+/** Pull-request operations, reached through `client.pulls`.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
+  *
+  * Methods returning `Chunk` issue one request and return that single
+  * response; they do not follow further pages.
+  */
 trait PullRequestsApi:
   def replyToReviewComment(
       owner: String,

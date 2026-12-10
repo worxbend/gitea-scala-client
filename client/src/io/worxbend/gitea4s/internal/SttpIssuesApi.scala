@@ -12,6 +12,7 @@ import io.worxbend.gitea4s.http.{
 }
 import io.worxbend.gitea4s.model.{
   AddTimeOption,
+  AttachmentUpload,
   Comment,
   CreateIssue,
   CreateIssueComment,
@@ -30,21 +31,30 @@ import io.worxbend.gitea4s.model.{
   Reaction,
   TrackedTime,
   User,
-  WatchInfo
+  WatchInfo,
+  contract
 }
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
 private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, protected val executor: GiteaRequestExecutor)
     extends IssuesApi with generated.LiveIssuesOperations:
-  override def createCommentAttachment(owner: String, repo: String, id: Long,
-      upload: io.worxbend.gitea4s.model.AttachmentUpload, name: Option[String]
-  ): IO[GiteaError, io.worxbend.gitea4s.model.contract.Attachment] =
+  override def createCommentAttachment(
+      owner: String,
+      repo: String,
+      id: Long,
+      upload: AttachmentUpload,
+      name: Option[String]
+  ): IO[GiteaError, contract.Attachment] =
     executor.send(GiteaRequests.issueCreateIssueCommentAttachment(config, owner, repo, id, upload, name))
 
-  override def createIssueAttachment(owner: String, repo: String, index: Long,
-      upload: io.worxbend.gitea4s.model.AttachmentUpload, name: Option[String]
-  ): IO[GiteaError, io.worxbend.gitea4s.model.contract.Attachment] =
+  override def createIssueAttachment(
+      owner: String,
+      repo: String,
+      index: Long,
+      upload: AttachmentUpload,
+      name: Option[String]
+  ): IO[GiteaError, contract.Attachment] =
     executor.send(GiteaRequests.issueCreateIssueAttachment(config, owner, repo, index, upload, name))
 
   override def addAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue] =
@@ -64,8 +74,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
       repo: String,
       params: IssueListParams
   ): ZStream[Any, GiteaError, Issue] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.issues(config, owner, repo, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.issues(config, owner, repo, params.copy(page = Some(page)))
     }
 
   override def pinned(owner: String, repo: String): IO[GiteaError, Chunk[Issue]] =
@@ -147,8 +157,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
       repo: String,
       params: RepositoryCommentListParams
   ): ZStream[Any, GiteaError, Comment] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoIssueComments(config, owner, repo, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoIssueComments(config, owner, repo, params.copy(page = Some(page)))
     }
 
   override def comment(owner: String, repo: String, id: Long): IO[GiteaError, Comment] =
@@ -180,8 +190,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
     executor.send(GiteaRequests.deleteIssueCommentReaction(config, owner, repo, id, body))
 
   override def blocks(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, Issue] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.issueBlocks(config, owner, repo, index, page))
+    executor.stream { page =>
+      GiteaRequests.issueBlocks(config, owner, repo, index, page)
     }
 
   override def block(owner: String, repo: String, index: Long, blockedIssue: IssueMeta): IO[GiteaError, Issue] =
@@ -191,8 +201,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
     executor.send(GiteaRequests.removeIssueBlocking(config, owner, repo, index, blockedIssue))
 
   override def dependencies(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, Issue] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.issueDependencies(config, owner, repo, index, page))
+    executor.stream { page =>
+      GiteaRequests.issueDependencies(config, owner, repo, index, page)
     }
 
   override def addDependency(
@@ -212,8 +222,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
     executor.send(GiteaRequests.removeIssueDependency(config, owner, repo, index, dependency))
 
   override def reactions(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, Reaction] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.issueReactions(config, owner, repo, index, page))
+    executor.stream { page =>
+      GiteaRequests.issueReactions(config, owner, repo, index, page)
     }
 
   override def react(
@@ -233,8 +243,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
     executor.send(GiteaRequests.deleteIssueReaction(config, owner, repo, index, body))
 
   override def subscribers(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.issueSubscriptions(config, owner, repo, index, page))
+    executor.stream { page =>
+      GiteaRequests.issueSubscriptions(config, owner, repo, index, page)
     }
 
   override def subscription(owner: String, repo: String, index: Long): IO[GiteaError, WatchInfo] =
@@ -252,8 +262,8 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
       index: Long,
       params: IssueTrackedTimeListParams
   ): ZStream[Any, GiteaError, TrackedTime] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.issueTrackedTimes(config, owner, repo, index, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.issueTrackedTimes(config, owner, repo, index, params.copy(page = Some(page)))
     }
 
   override def addTrackedTime(

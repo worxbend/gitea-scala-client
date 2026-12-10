@@ -1,34 +1,62 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.GiteaConfig
+import io.worxbend.gitea4s.model.Auth
 import sttp.client4.*
+import zio.*
 import zio.test.*
 
 import java.util.Locale
 import scala.concurrent.duration.*
 
 object GiteaDownloadRequestRedactionSpec extends ZIOSpecDefault:
+  private val baseUrl = uri"https://gitea.example"
+  private val nonCredentialHeaders = Set("Accept", "User-Agent")
+
+  private def downloadOf(headers: Map[String, String]): GiteaDownloadRequest =
+    GiteaDownloadRequest(
+      GiteaEndpoints.repoGetRawFile,
+      uri"https://gitea.example/api/v1/repos/alice/api/raw/README.md",
+      headers,
+      30.seconds
+    )
+
+  private def withDefaultLocale[A](locale: Locale)(effect: UIO[A]): UIO[A] =
+    ZIO.acquireReleaseWith(ZIO.succeed(Locale.getDefault).tap(_ => ZIO.succeed(Locale.setDefault(locale))))(
+      original => ZIO.succeed(Locale.setDefault(original))
+    )(_ => effect)
+
   def spec =
     suite("download request redaction")(
       test("redacts uppercase credential headers independently of the default locale") {
-        val request = GiteaDownloadRequest(
-          GiteaEndpoints.repoGetRawFile,
-          uri"https://gitea.example/api/v1/repos/alice/api/raw/README.md",
-          Map("AUTHORIZATION" -> "token secret", "X-GITEA-OTP" -> "123456", "Accept" -> "application/octet-stream"),
-          30.seconds
+        val request = downloadOf(
+          Map("AUTHORIZATION" -> "token secret", "X-GITEA-OTP" -> "123456", "Accept" -> "application/octet-stream")
         )
-        val originalLocale = Locale.getDefault
-        val rendered =
-          try
-            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
-            request.toString
-          finally Locale.setDefault(originalLocale)
-
-        assertTrue(
+        for rendered <- withDefaultLocale(Locale.forLanguageTag("tr-TR"))(ZIO.succeed(request.toString))
+        yield assertTrue(
           rendered.contains("AUTHORIZATION -> ***"),
           rendered.contains("X-GITEA-OTP -> ***"),
           rendered.contains("Accept -> application/octet-stream"),
           !rendered.contains("secret"),
           !rendered.contains("123456")
         )
+      },
+      test("redacts every credential header a config can emit") {
+        val configs = List(
+          GiteaConfig.withToken(baseUrl, "token-secret"),
+          GiteaConfig.default(baseUrl, Auth.OAuth2("oauth-secret")),
+          GiteaConfig.withBasic(baseUrl, "alice", "basic-secret")
+        ).map(_.withOtp(Some("otp-secret")))
+
+        val unredacted = for
+          config <- configs
+          headers = config.octetStreamHeaders
+          rendered = downloadOf(headers).toString
+          (name, value) <- headers
+          if !nonCredentialHeaders.contains(name)
+          if !rendered.contains(s"$name -> ***") || rendered.contains(value)
+        yield name
+
+        assertTrue(unredacted.isEmpty)
       }
-    )
+    ) @@ TestAspect.sequential

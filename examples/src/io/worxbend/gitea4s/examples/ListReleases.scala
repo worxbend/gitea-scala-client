@@ -1,31 +1,23 @@
 package io.worxbend.gitea4s.examples
 
+import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, ownerEnv, repoEnv, sampleSize}
 import zio.ZIO
 
 object ListReleases extends ExampleApp:
-  private val ownerEnv = "GITEA_OWNER"
-  private val repoEnv = "GITEA_REPO"
-
-  def run =
+  def run: ZIO[Any, ExampleFailure, Unit] =
     ExampleSupport.runExample("Listing releases", repositoryHint) { client =>
-      repositoryFromEnv match
+      ExampleSupport.repositoryFromEnv match
         case None => ZIO.succeed(Seq(repositoryHint))
-        case Some((owner, repo)) =>
+        case Some(repository @ RepositoryRef(owner, repo)) =>
           client.releases
             .list(owner, repo)
-            .take(25)
+            .take(sampleSize)
             .runCollect
             .map { releases =>
-              s"Releases for $owner/$repo: ${releases.size}" +:
+              s"Releases for ${repository.fullName}: ${releases.size}" +:
                 releases.map(release => s"- ${ExampleSupport.releaseSummary(release)}")
             }
     }
-
-  private def repositoryFromEnv: Option[(String, String)] =
-    for
-      owner <- ExampleSupport.optionalEnv(ownerEnv)
-      repo <- ExampleSupport.optionalEnv(repoEnv)
-    yield (owner, repo)
 
   private def repositoryHint: String =
     s"Set $ownerEnv and $repoEnv to list repository releases."

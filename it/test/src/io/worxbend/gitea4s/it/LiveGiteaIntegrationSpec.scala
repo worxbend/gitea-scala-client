@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s.it
 
 import io.worxbend.gitea4s.backend.zio.ZioGiteaBackend
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ArchiveParams, ContentsParams, RepoListParams}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig, GiteaConfigError}
 import zio.{Chunk, ZIO}
@@ -22,7 +23,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             user <- client.users.me
             username <- ZIO.fromOption(user.login).orElseFail("GET /user response did not include login")
             repos <- client.repos.list(username, RepoListParams(limit = Some(1))).take(1).runCollect
-          yield assertTrue(repos.length <= 1)
+          yield assertTrue(repos.forall(_.owner.flatMap(_.login).contains(username)))
         }
       },
       test("loads a slash-containing Git ref through the live backend") {
@@ -60,7 +61,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             repo <- liveEnv(Env.repo)
             filepath <- liveEnv(Env.contentsFilepath)
             contents <- client.repos.contents(owner, repo, filepath, params)
-          yield assertTrue(contents != null)
+          yield assertTrue(contents.path.contains(filepath.stripPrefix("/")))
         }
       } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
         TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
@@ -170,8 +171,8 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       ifLiveCredentials
 
   private def withLiveClient(
-      run: GiteaClient => ZIO[Any, Any, TestResult]
-  ): ZIO[Any, Any, TestResult] =
+      run: GiteaClient => ZIO[Any, LiveFailure, TestResult]
+  ): ZIO[Any, LiveFailure, TestResult] =
     liveConfig match
       // Unreachable today: the suite carries `ifEnv` aspects on GITEA_URL and
       // GITEA_TOKEN, so an unconfigured run reports every test as *ignored*
@@ -185,6 +186,9 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       case Left(error) => ZIO.fail(error.message)
       case Right(Some(config)) =>
         ZIO.serviceWithZIO[GiteaClient](run).provideLayer(ZioGiteaBackend.configured(config))
+
+  /** A missing or malformed live setting, a Gitea call failure, or backend start-up failure. */
+  private type LiveFailure = String | GiteaError | Throwable
 
   private def liveConfig: Either[GiteaConfigError, Option[GiteaConfig]] =
     val env = sys.env.toMap

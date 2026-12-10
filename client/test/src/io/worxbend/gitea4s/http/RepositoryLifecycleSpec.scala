@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.{Auth, CreateBranchRepoOption, CreateForkOption, CreateRepoOption, EditRepoOption, TransferRepoOption}
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
+import io.worxbend.gitea4s.model.{CreateBranchRepoOption, CreateForkOption, CreateRepoOption, EditRepoOption, TransferRepoOption}
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
@@ -11,25 +12,15 @@ import zio.{Chunk, Task}
 import zio.test.*
 
 object RepositoryLifecycleSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
   private val createBody = CreateRepoOption("new-repo", autoInit = Some(true))
-
-  private def stringBody(request: Request[?]): String =
-    request.body match
-      case StringBody(value, _, _) => value
-      case other => other.toString
 
   def spec =
     suite("repository lifecycle")(
       test("creates a current-user repository with a schema-typed body") {
         val built = GiteaRequests.createCurrentUserRepo(config, createBody)
         val request = built.request
-        val created = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"new-repo"}""", StatusCode.Created)
-        )
-        val conflict = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"already exists"}""", StatusCode.Conflict)
-        )
+        val created = respond("""{"name":"new-repo"}""", StatusCode.Created)
+        val conflict = respond("""{"message":"already exists"}""", StatusCode.Conflict)
         val createdResult = built.decode(request.send(created))
         val conflictResult = built.decode(request.send(conflict))
 
@@ -50,9 +41,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
         val legacy = GiteaRequests.createOrgRepoDeprecated(config, "org/name", createBody)
         val modernRequest = modern.request
         val legacyRequest = legacy.request
-        val created = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"new-repo"}""", StatusCode.Created)
-        )
+        val created = respond("""{"name":"new-repo"}""", StatusCode.Created)
         val modernResult = modern.decode(modernRequest.send(created))
         val legacyResult = legacy.decode(legacyRequest.send(created))
 
@@ -72,10 +61,8 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           EditRepoOption(hasIssues = Some(false), mirrorToken = Some("write-only-secret"))
         )
         val request = built.request
-        val ok = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("""{"name":"repo/one"}"""))
-        val wrongStatus = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"repo/one"}""", StatusCode.Created)
-        )
+        val ok = respond("""{"name":"repo/one"}""")
+        val wrongStatus = respond("""{"name":"repo/one"}""", StatusCode.Created)
         val successResult = built.decode(request.send(ok))
         val wrongResult = built.decode(request.send(wrongStatus))
 
@@ -91,9 +78,9 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
       test("deletes a repository only on the documented 204") {
         val built = GiteaRequests.deleteRepository(config, "a b", "repo/one")
         val request = built.request
-        val noContent = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
-        val login = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("<html>login</html>"))
-        val missing = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NotFound))
+        val noContent = respond("", StatusCode.NoContent)
+        val login = respond("<html>login</html>")
+        val missing = respond("", StatusCode.NotFound)
         val successResult = built.decode(request.send(noContent))
         val loginResult = built.decode(request.send(login))
         val missingResult = built.decode(request.send(missing))
@@ -111,12 +98,8 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
       test("forks a repository using the organization option and 202 response") {
         val built = GiteaRequests.createFork(config, "owner", "repo", CreateForkOption(organization = Some("org/name")))
         val request = built.request
-        val accepted = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted)
-        )
-        val conflict = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"exists"}""", StatusCode.Conflict)
-        )
+        val accepted = respond("""{"name":"repo"}""", StatusCode.Accepted)
+        val conflict = respond("""{"message":"exists"}""", StatusCode.Conflict)
         val result = built.decode(request.send(accepted))
         val conflictResult = built.decode(request.send(conflict))
 
@@ -135,18 +118,10 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
         val deleted = GiteaRequests.deleteBranch(config, "owner", "repo", "release/next")
         val createRequest = created.request
         val deleteRequest = deleted.request
-        val createdBackend = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"release/next"}""", StatusCode.Created)
-        )
-        val deletedBackend = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("", StatusCode.NoContent)
-        )
-        val conflictBackend = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"branch exists"}""", StatusCode.Conflict)
-        )
-        val archivedBackend = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"archived"}""", StatusCode.Locked)
-        )
+        val createdBackend = respond("""{"name":"release/next"}""", StatusCode.Created)
+        val deletedBackend = respond("", StatusCode.NoContent)
+        val conflictBackend = respond("""{"message":"branch exists"}""", StatusCode.Conflict)
+        val archivedBackend = respond("""{"message":"archived"}""", StatusCode.Locked)
         val createResult = created.decode(createRequest.send(createdBackend))
         val deleteResult = deleted.decode(deleteRequest.send(deletedBackend))
         val conflictResult = created.decode(createRequest.send(conflictBackend))
@@ -170,12 +145,8 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           config, "a b", "repo/one", TransferRepoOption("new-owner", Some(Chunk(3L, 5L)))
         )
         val request = built.request
-        val accepted = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"repo/one"}""", StatusCode.Accepted)
-        )
-        val denied = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"forbidden"}""", StatusCode.Forbidden)
-        )
+        val accepted = respond("""{"name":"repo/one"}""", StatusCode.Accepted)
+        val denied = respond("""{"message":"forbidden"}""", StatusCode.Forbidden)
         val successResult = built.decode(request.send(accepted))
         val deniedResult = built.decode(request.send(denied))
 
@@ -193,10 +164,8 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
         val rejected = GiteaRequests.rejectRepositoryTransfer(config, "owner", "repo")
         val acceptRequest = accepted.request
         val rejectRequest = rejected.request
-        val pending = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted)
-        )
-        val ok = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("""{"name":"repo"}"""))
+        val pending = respond("""{"name":"repo"}""", StatusCode.Accepted)
+        val ok = respond("""{"name":"repo"}""")
         val acceptedResult = accepted.decode(acceptRequest.send(pending))
         val rejectedResult = rejected.decode(rejectRequest.send(ok))
         val wrongStatus = rejected.decode(rejectRequest.send(pending))

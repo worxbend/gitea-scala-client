@@ -2,9 +2,11 @@ package io.worxbend.gitea4s.internal
 
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GiteaRequest
+import io.worxbend.gitea4s.model.Page
 import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent, RequestOutcome}
 import sttp.client4.Backend
 import zio.{Clock, Exit, IO, Random, Task, UIO, ZIO}
+import zio.stream.ZStream
 
 import java.time.{Duration, Instant}
 import java.util.concurrent.TimeoutException
@@ -17,15 +19,31 @@ final class GiteaRequestExecutor(
 ):
   def send[A](request: GiteaRequest[A]): IO[GiteaError, A] =
     val retries = math.max(0, maxRetries)
-    if observer eq GiteaObserver.noop then core(request, retries, GiteaRequestExecutor.AttemptRecorder.discarding)
+    if observer eq GiteaObserver.noop then
+      sendWithRetryPolicy(request, retries, GiteaRequestExecutor.AttemptRecorder.discarding)
     else
       // The telemetry holder is allocated only when somebody is listening, so
       // the default configuration keeps the zero-overhead path it documents.
       ZIO.succeed(new GiteaRequestExecutor.Telemetry).flatMap { telemetry =>
-        observed(request, telemetry, core(request, retries, telemetry))
+        observed(request, telemetry, sendWithRetryPolicy(request, retries, telemetry))
       }
 
-  private def core[A](
+  /** Streams every item of a paginated listing, one lazy request per page.
+    *
+    * Starts at `startPage` (the first page when absent) and stops on an empty
+    * page or when the server reports no next page; see
+    * [[Pagination.paginatedFrom]].
+    */
+  private[gitea4s] def stream[A](startPage: Option[Int])(
+      pageRequest: Int => GiteaRequest[Page[A]]
+  ): ZStream[Any, GiteaError, A] =
+    Pagination.paginatedFrom(startPage.getOrElse(1))(page => send(pageRequest(page)))
+
+  /** Streams every item of a paginated listing from the first page. */
+  private[gitea4s] def stream[A](pageRequest: Int => GiteaRequest[Page[A]]): ZStream[Any, GiteaError, A] =
+    stream(None)(pageRequest)
+
+  private def sendWithRetryPolicy[A](
       request: GiteaRequest[A],
       retries: Int,
       recorder: GiteaRequestExecutor.AttemptRecorder
@@ -37,50 +55,40 @@ final class GiteaRequestExecutor(
   private def observed[A](
       request: GiteaRequest[A],
       telemetry: GiteaRequestExecutor.Telemetry,
-      core: IO[GiteaError, A]
+      call: IO[GiteaError, A]
   ): IO[GiteaError, A] =
     for
       start <- Clock.nanoTime
-      exit <- core.exit
+      exit <- call.exit
       stop <- Clock.nanoTime
-      outcome = exit match
-        case Exit.Success(_) => Some(RequestOutcome.Success)
-        case Exit.Failure(cause) =>
-          // A defect used to produce no event at all: `failureOption` finds
-          // only typed failures, so the observer was skipped and the operator's
-          // success and failure counts stopped summing to the request count.
-          // Interruption still yields `None` on purpose — the fiber is going
-          // away and the runtime skips this handler entirely.
-          cause.failureOption
-            .map(RequestOutcome.Failure.apply)
-            .orElse(cause.dieOption.map(defect => RequestOutcome.Failure(GiteaError.TransportError(defect))))
-      _ <- ZIO.foreachDiscard(outcome) { result =>
-        observer
-          .onComplete(
-            RequestEvent(
-              endpoint = request.endpoint,
-              duration = Duration.ofNanos(stop - start),
-              outcome = result,
-              status = telemetry.lastStatus,
-              attempts = telemetry.attempts
-            )
+      _ <- ZIO.foreachDiscard(GiteaRequestExecutor.outcomeOf(exit)) { outcome =>
+        notifyObserver(
+          RequestEvent(
+            endpoint = request.endpoint,
+            duration = Duration.ofNanos(stop - start),
+            outcome = outcome,
+            status = telemetry.lastStatus,
+            attempts = telemetry.attempts
           )
-          // `catchAllCause` covers an observer that *fails*; it does nothing
-          // about one that never finishes. The scaladoc asks observers not to
-          // block, and then recommends offering to a `Queue` — which is exactly
-          // what suspends forever once that queue is full. Until this bound
-          // existed, such an observer withheld a result the client had already
-          // computed, indefinitely.
-          //
-          // `disconnect` puts the callback on its own fiber so the timeout can
-          // actually interrupt it rather than waiting for the next yield.
-          .disconnect
-          .timeout(GiteaRequestExecutor.observerBudget)
-          .catchAllCause(_ => ZIO.unit)
-          .unit
+        )
       }
       value <- exit
     yield value
+
+  /** The observer runs disconnected under `observerBudget` so a slow or
+    * blocked callback cannot delay the result. `catchAllCause` covers an
+    * observer that fails; the budget covers one that never finishes, such as
+    * an offer to a full `Queue`. `disconnect` puts the callback on its own
+    * fiber so the timeout can interrupt it rather than wait for the next yield.
+    * Observer failures are swallowed: telemetry must not change the result.
+    */
+  private def notifyObserver(event: RequestEvent): UIO[Unit] =
+    observer
+      .onComplete(event)
+      .disconnect
+      .timeout(GiteaRequestExecutor.observerBudget)
+      .catchAllCause(_ => ZIO.unit)
+      .unit
 
   private def sendWithRetries[A](
       request: GiteaRequest[A],
@@ -118,26 +126,25 @@ final class GiteaRequestExecutor(
   private def retryDelay(error: GiteaError, attempt: Int): UIO[Option[Duration]] =
     error match
       // Checked ahead of the general transport case, which would otherwise
-      // catch it. An exhausted attempt budget means the connection stalled
-      // mid-body for minutes; that is the most expensive failure the client
-      // can have, and the condition least likely to have cleared by the time a
-      // retry re-runs it. Retrying turned a five-minute stall into twenty.
+      // catch it. An exhausted attempt budget is not retried: a stalled body
+      // is unlikely to recover.
       case GiteaError.TransportError(_: GiteaRequestExecutor.AttemptBudgetExhausted) =>
         ZIO.succeed(None)
-      case GiteaError.TransportError(_) =>
-        jitteredBackoff(attempt).map(Some(_))
       case GiteaError.RateLimited(Some(resetAt), _) =>
         Clock.instant.map(now => Some(boundedDelay(now, resetAt)))
-      case GiteaError.RateLimited(None, _) =>
+      case GiteaError.TransportError(_) | GiteaError.RateLimited(None, _) =>
         jitteredBackoff(attempt).map(Some(_))
-      case GiteaError.ServerError(status, _) if retryableServerStatuses.contains(status) =>
+      case GiteaError.ServerError(status, _) if GiteaRequestExecutor.retryableServerStatuses.contains(status) =>
         jitteredBackoff(attempt).map(Some(_))
-      case _ =>
+      case _: (GiteaError.BadRequest | GiteaError.Unauthorized | GiteaError.Forbidden | GiteaError.NotFound |
+            GiteaError.MethodNotAllowed | GiteaError.Conflict | GiteaError.PreconditionFailed |
+            GiteaError.UnprocessableEntity | GiteaError.Locked | GiteaError.DecodeError | GiteaError.ServerError) =>
         ZIO.succeed(None)
 
   private def jitteredBackoff(attempt: Int): UIO[Duration] =
     val multiplier = 1L << math.min(math.max(attempt - 1, 0), 10)
-    val baseMillis = math.min(baseBackoff.toMillis * multiplier, maxBackoff.toMillis)
+    val baseMillis =
+      math.min(GiteaRequestExecutor.baseBackoff.toMillis * multiplier, GiteaRequestExecutor.maxBackoff.toMillis)
 
     Random.nextDoubleBetween(0.8, 1.2).map { jitter =>
       Duration.ofMillis(math.max(1L, math.round(baseMillis.toDouble * jitter)))
@@ -154,20 +161,8 @@ final class GiteaRequestExecutor(
   private def boundedDelay(now: Instant, retryAt: Instant): Duration =
     val delay = Duration.between(now, retryAt)
     if delay.isNegative then Duration.ZERO
-    else if delay.compareTo(maxRateLimitWait) > 0 then maxRateLimitWait
+    else if delay.compareTo(GiteaRequestExecutor.maxRateLimitWait) > 0 then GiteaRequestExecutor.maxRateLimitWait
     else delay
-
-  private val retryableServerStatuses: Set[Int] =
-    Set(500, 502, 503, 504)
-
-  private val baseBackoff: Duration =
-    Duration.ofMillis(100)
-
-  private val maxBackoff: Duration =
-    Duration.ofSeconds(5)
-
-  private val maxRateLimitWait: Duration =
-    Duration.ofSeconds(60)
 
 object GiteaRequestExecutor:
   /** Ceiling on one attempt, end to end.
@@ -213,6 +208,27 @@ object GiteaRequestExecutor:
     */
   private val observerBudget: Duration = Duration.ofSeconds(1)
 
+  private val retryableServerStatuses: Set[Int] = Set(500, 502, 503, 504)
+
+  private val baseBackoff: Duration = Duration.ofMillis(100)
+
+  private val maxBackoff: Duration = Duration.ofSeconds(5)
+
+  private val maxRateLimitWait: Duration = Duration.ofSeconds(60)
+
+  /** Classifies a finished call for the observer.
+    *
+    * Defects are reported as `TransportError` so success and failure counts
+    * sum to the request count; interruption is not reported.
+    */
+  private def outcomeOf(exit: Exit[GiteaError, ?]): Option[RequestOutcome] =
+    exit match
+      case Exit.Success(_) => Some(RequestOutcome.Success)
+      case Exit.Failure(cause) =>
+        cause.failureOption
+          .map(RequestOutcome.Failure.apply)
+          .orElse(cause.dieOption.map(defect => RequestOutcome.Failure(GiteaError.TransportError(defect))))
+
   private def attemptBudgetExhausted(after: Duration): GiteaError =
     GiteaError.TransportError(new AttemptBudgetExhausted(s"Gitea request attempt exceeded its time budget of $after"))
 
@@ -238,15 +254,15 @@ object GiteaRequestExecutor:
     * the fiber between threads in between.
     */
   private final class Telemetry extends AttemptRecorder:
-    @volatile private var status: Int = -1
+    @volatile private var status: Option[Int] = None
     @volatile private var count: Int = 0
 
     def startAttempt(): Unit =
       count += 1
 
     def recordStatus(code: Int): Unit =
-      status = code
+      status = Some(code)
 
-    def lastStatus: Option[Int] = if status < 0 then None else Some(status)
+    def lastStatus: Option[Int] = status
 
     def attempts: Int = count

@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.CredentialHeaders
 import sttp.model.Uri
 
 import java.util.Locale
@@ -33,4 +34,4 @@ final case class GiteaDownloadRequest(
     s"GiteaDownloadRequest($endpoint, $uri, Map(${safeHeaders.mkString(", ")}), $timeout)"
 
 object GiteaDownloadRequest:
-  private val redactedHeaders: Set[String] = Set("authorization", "x-gitea-otp")
+  private val redactedHeaders: Set[String] = CredentialHeaders.all.map(_.toLowerCase(Locale.ROOT))

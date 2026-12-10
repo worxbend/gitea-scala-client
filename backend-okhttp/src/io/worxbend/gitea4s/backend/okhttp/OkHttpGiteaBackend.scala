@@ -1,7 +1,6 @@
 package io.worxbend.gitea4s.backend.okhttp
 
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
-import io.worxbend.gitea4s.model.Auth
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import okhttp3.{Authenticator, Credentials, OkHttpClient, Request as OkHttpRequest, Response as OkHttpResponse, Route}
 import sttp.capabilities.Effect
@@ -52,52 +51,53 @@ import scala.concurrent.{ExecutionContext, Future}
   */
 object OkHttpGiteaBackend:
   val live: ZLayer[GiteaConfig, Throwable, GiteaClient] =
-    ZLayer.scoped {
-      for
-        config <- ZIO.service[GiteaConfig]
-        executionContext <- backendExecutionContext
-        client <- scopedOwnedClient(config)
-        backend <- scopedBackend(OkHttpFutureBackend.usingClient(client)(using executionContext))
-      yield GiteaClient.fromBackend(config, backend)
-    }
+    clientLayer(scopedOwnedClient)
 
   def configured(config: GiteaConfig): ZLayer[Any, Throwable, GiteaClient] =
     ZLayer.succeed(config) >>> live
 
   def withToken(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
-    configured(GiteaConfig.default(baseUrl, Auth.Token(token)))
+    configured(GiteaConfig.withToken(baseUrl, token))
 
   def withBasic(baseUrl: Uri, username: String, password: String): ZLayer[Any, Throwable, GiteaClient] =
-    configured(GiteaConfig.default(baseUrl, Auth.Basic(username, password)))
+    configured(GiteaConfig.withBasic(baseUrl, username, password))
 
   def anonymous(baseUrl: Uri): ZLayer[Any, Throwable, GiteaClient] =
-    configured(GiteaConfig.default(baseUrl, Auth.Anonymous))
+    configured(GiteaConfig.anonymous(baseUrl))
 
   def usingClient(okHttpClient: OkHttpClient): ZLayer[GiteaConfig, Nothing, GiteaClient] =
+    clientLayer(config => ZIO.succeed(withRequestReadTimeout(okHttpClient, config)))
+
+  def usingClient(config: GiteaConfig, okHttpClient: OkHttpClient): ZLayer[Any, Nothing, GiteaClient] =
+    ZLayer.succeed(config) >>> usingClient(okHttpClient)
+
+  /** Wires one acquired `OkHttpClient` into a [[GiteaClient]] for the layer's scope.
+    *
+    * `acquire` decides ownership: an owned client registers its own shutdown in
+    * the scope, a borrowed one does not.
+    */
+  private def clientLayer[E](acquire: GiteaConfig => ZIO[Scope, E, OkHttpClient]): ZLayer[GiteaConfig, E, GiteaClient] =
     ZLayer.scoped {
       for
         config <- ZIO.service[GiteaConfig]
         executionContext <- backendExecutionContext
-        client <- ZIO.succeed(withRequestReadTimeout(okHttpClient, config))
+        client <- acquire(config)
         backend <- scopedBackend(OkHttpFutureBackend.usingClient(client)(using executionContext))
       yield GiteaClient.fromBackend(config, backend)
     }
-
-  def usingClient(config: GiteaConfig, okHttpClient: OkHttpClient): ZLayer[Any, Nothing, GiteaClient] =
-    ZLayer.succeed(config) >>> usingClient(okHttpClient)
 
   /** The execution context handed to sttp's `Future` machinery.
     *
     * sttp runs the tail of every response description through
     * `FutureMonad.eval`, which is `Future(...)` on whatever `ExecutionContext`
     * is in scope — for a JSON response that is the UTF-8 decode of the body.
-    * Defaulting to `ExecutionContext.global` sent that work to the JVM-wide
-    * fork-join pool no matter what executor the caller had configured with
-    * `Runtime.setExecutor`. Taking the executor from ZIO instead keeps the work
-    * inside the runtime the caller set up. The amount of work is small — one
+    * `ExecutionContext.global` would send that work to the JVM-wide fork-join
+    * pool regardless of the executor the caller configured with
+    * `Runtime.setExecutor`. Taking the executor from ZIO keeps the work inside
+    * the runtime the caller set up. The amount of work is small — one
     * `new String(bytes, charset)` per response — so this is about isolation, not
-    * throughput: an application that deliberately confines gitea4s to a bounded
-    * pool now actually gets that.
+    * throughput: an application that confines gitea4s to a bounded pool gets
+    * that confinement.
     *
     * The executor is read once, when the layer is built, because that is when
     * sttp's backend (and the `FutureMonad` inside it) is constructed.
@@ -107,16 +107,14 @@ object OkHttpGiteaBackend:
 
   /** Builds the single `OkHttpClient` that a self-contained layer owns.
     *
-    * The previous code called `OkHttpFutureBackend()`, which builds its client
-    * with sttp's own one-minute default read timeout. Before every call sttp
-    * compares that against the request's read timeout in
-    * `OkHttpBackend.updateClientIfCustomReadTimeout` and, when they differ,
-    * rebuilds the client. Every gitea4s request carries `config.timeout`
-    * (30 seconds unless overridden), so the two never matched and each request
-    * allocated a fresh client — copying the interceptor lists and re-deriving
-    * the certificate pinner — before it could be sent. Giving the client the
-    * same read timeout the requests carry turns that comparison into an
-    * equality, and the copy stops happening.
+    * Before every call sttp compares the client's read timeout against the
+    * request's in `OkHttpBackend.updateClientIfCustomReadTimeout` and, when they
+    * differ, rebuilds the client — copying the interceptor lists and re-deriving
+    * the certificate pinner. Every gitea4s request carries `config.timeout`
+    * (30 seconds unless overridden), whereas `OkHttpFutureBackend()` builds its
+    * client with sttp's one-minute default, so that default would cost a client
+    * copy per request. Giving the client the same read timeout the requests
+    * carry makes the comparison an equality, and no copy happens.
     *
     * The rest mirrors sttp's `OkHttpBackend.defaultClient`, which cannot be
     * called from outside its own package. Redirects are handled by the
@@ -213,9 +211,9 @@ object OkHttpGiteaBackend:
     * sttp's `OkHttpBackend.close` only shuts the dispatcher's executor service
     * down. That stops new work from being scheduled but leaves every pooled
     * keep-alive socket open until OkHttp's own idle sweep reclaims it five
-    * minutes later — so a `ZIO.scoped` block that had exited was still holding
-    * sockets it was supposed to have released. Evicting the pool is the second
-    * half of the shutdown sequence OkHttp documents on `OkHttpClient`.
+    * minutes later, so an exited `ZIO.scoped` block would still hold sockets.
+    * Evicting the pool is the second half of the shutdown sequence OkHttp
+    * documents on `OkHttpClient`.
     */
   private def shutdown(client: OkHttpClient): Unit =
     client.dispatcher().executorService().shutdown()

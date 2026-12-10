@@ -221,18 +221,18 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
     executor.send(GiteaRequests.repoReviewers(config, owner, repo))
 
   override def stargazers(owner: String, repo: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoStargazers(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoStargazers(config, owner, repo, page)
     }
 
   override def watchers(owner: String, repo: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoSubscribers(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoSubscribers(config, owner, repo, page)
     }
 
   override def collaborators(owner: String, repo: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoCollaborators(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoCollaborators(config, owner, repo, page)
     }
 
   override def isCollaborator(owner: String, repo: String, collaborator: String): IO[GiteaError, Boolean] =
@@ -246,8 +246,8 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
     executor.send(GiteaRequests.repoCollaboratorPermission(config, owner, repo, collaborator))
 
   override def teams(owner: String, repo: String): ZStream[Any, GiteaError, Team] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoTeams(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoTeams(config, owner, repo, page)
     }
 
   override def team(owner: String, repo: String, team: String): IO[GiteaError, Team] =
@@ -257,31 +257,31 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
       owner: String,
       params: RepoListParams
   ): ZStream[Any, GiteaError, Repository] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.userRepos(config, owner, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.userRepos(config, owner, params.copy(page = Some(page)))
     }
 
   override def newIssuePinsAllowed(owner: String, repo: String): IO[GiteaError, NewIssuePinsAllowed] =
     executor.send(GiteaRequests.repoNewPinAllowed(config, owner, repo))
 
   override def topics(owner: String, repo: String): IO[GiteaError, Chunk[String]] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoTopics(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoTopics(config, owner, repo, page)
     }.runCollect
 
   override def branches(owner: String, repo: String): ZStream[Any, GiteaError, Branch] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoBranches(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoBranches(config, owner, repo, page)
     }
 
   override def branches(owner: String, repo: String, query: String): ZStream[Any, GiteaError, Branch] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoBranches(config, owner, repo, query, page))
+    executor.stream { page =>
+      GiteaRequests.repoBranches(config, owner, repo, query, page)
     }
 
   override def tags(owner: String, repo: String): ZStream[Any, GiteaError, Tag] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.repoTags(config, owner, repo, page))
+    executor.stream { page =>
+      GiteaRequests.repoTags(config, owner, repo, page)
     }
 
   override def languages(owner: String, repo: String): IO[GiteaError, LanguageStatistics] =
@@ -319,8 +319,8 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
       ref: String,
       params: CommitStatusListParams
   ): ZStream[Any, GiteaError, CommitStatus] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoStatusesByRef(config, owner, repo, ref, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoStatusesByRef(config, owner, repo, ref, params.copy(page = Some(page)))
     }
 
   override def statuses(
@@ -329,8 +329,8 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
       sha: String,
       params: CommitStatusListParams
   ): ZStream[Any, GiteaError, CommitStatus] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.repoStatuses(config, owner, repo, sha, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.repoStatuses(config, owner, repo, sha, params.copy(page = Some(page)))
     }
 
   override def createStatus(

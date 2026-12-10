@@ -23,16 +23,16 @@ private[gitea4s] final class SttpOrgsApi(protected val config: GiteaConfig, prot
     executor.send(GiteaRequests.organization(config, org))
 
   override def members(org: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.organizationMembers(config, org, page))
+    executor.stream { page =>
+      GiteaRequests.organizationMembers(config, org, page)
     }
 
   override def publicMembers(org: String): ZStream[Any, GiteaError, User] =
-    Pagination.paginated { page =>
-      executor.send(GiteaRequests.organizationPublicMembers(config, org, page))
+    executor.stream { page =>
+      GiteaRequests.organizationPublicMembers(config, org, page)
     }
 
   override def repos(org: String, params: RepoListParams): ZStream[Any, GiteaError, Repository] =
-    Pagination.paginatedFrom(params.page.getOrElse(1)) { page =>
-      executor.send(GiteaRequests.organizationRepos(config, org, params.copy(page = Some(page))))
+    executor.stream(params.page) { page =>
+      GiteaRequests.organizationRepos(config, org, params.copy(page = Some(page)))
     }

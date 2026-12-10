@@ -175,9 +175,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           assertTrue(results.forall(_.map(_.hasNext) == Right(false)))
         },
         test("keeps paging when the server returned fewer items than were requested") {
-          // Gitea clamps `limit` to MAX_RESPONSE_ITEMS (50 by default). Judging
-          // hasNext from the requested size concluded 2 * 100 >= 200 after two
-          // pages and silently dropped half the collection.
+          // Gitea clamps `limit` to MAX_RESPONSE_ITEMS (50 by default), so hasNext must follow the returned count.
           val page = decodeIntPage("[" + (1 to 50).mkString(",") + "]", Some(200), page = 2, pageSize = 100)
 
           assertTrue(page.map(_.hasNext) == Right(true))
@@ -221,45 +219,46 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
       ),
       suite("retry timing signals")(
         test("honours Retry-After given as a delay in seconds") {
-          val before = java.time.Instant.now()
-          val error = GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "60"))
+          val error =
+            GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "60"), fixedNow)
 
-          error match
-            case GiteaError.RateLimited(Some(at), _) =>
-              val delay = java.time.Duration.between(before, at).toSeconds
-              assertTrue(delay >= 55L, delay <= 65L)
-            case _ => assertTrue(false)
+          assertTrue(error == GiteaError.RateLimited(Some(fixedNow.plusSeconds(60)), ""))
         },
         test("honours Retry-After given as an HTTP date") {
-          val when = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusMinutes(2)
-          val header = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(when)
-          val error = GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> header))
+          val header = "Tue, 01 Jan 2030 00:02:00 GMT"
+          val expected = java.time.Instant.parse("2030-01-01T00:02:00Z")
+          val error =
+            GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> header), fixedNow)
 
-          error match
-            case GiteaError.RateLimited(Some(_), _) => assertTrue(true)
-            case _ => assertTrue(false)
+          assertTrue(error == GiteaError.RateLimited(Some(expected), ""))
         },
         test("prefers Retry-After over x-ratelimit-reset") {
-          val reset = java.time.Instant.now().plusSeconds(3600).getEpochSecond
+          val reset = fixedNow.plusSeconds(3600).getEpochSecond
           val error =
             GiteaResponseMapper.toError(
-              withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "30", "x-ratelimit-reset" -> reset.toString)
+              withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "30", "x-ratelimit-reset" -> reset.toString),
+              fixedNow
             )
 
-          error match
-            case GiteaError.RateLimited(Some(at), _) =>
-              assertTrue(java.time.Duration.between(java.time.Instant.now(), at).toSeconds <= 60L)
-            case _ => assertTrue(false)
+          assertTrue(error == GiteaError.RateLimited(Some(fixedNow.plusSeconds(30)), ""))
         },
         test("reports an implausibly distant reset instant rather than second-guessing it") {
-          // The decoder has no clock; GiteaRequestExecutorSpec covers the cap
-          // that stops this becoming an unbounded sleep.
+          // GiteaRequestExecutorSpec covers the cap that stops this becoming
+          // an unbounded sleep.
           val error =
             GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> "99999999999"))
 
-          error match
-            case GiteaError.RateLimited(Some(at), _) => assertTrue(at.getEpochSecond == 99999999999L)
-            case _ => assertTrue(false)
+          assertTrue(error == GiteaError.RateLimited(Some(java.time.Instant.ofEpochSecond(99999999999L)), ""))
+        },
+        test("anchors a delay to the wall clock through the public overload") {
+          val before = java.time.Instant.now()
+          val error = GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "60"))
+          val after = java.time.Instant.now()
+          val retryAt = error match
+            case GiteaError.RateLimited(at, _) => at
+            case _                             => None
+
+          assertTrue(retryAt.exists(at => !at.isBefore(before.plusSeconds(60)) && !at.isAfter(after.plusSeconds(60))))
         },
         test("ignores signed Retry-After delays and uses the reset fallback") {
           val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
@@ -321,7 +320,24 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           // collaborator" to a caller using this as a permission gate.
           val result = GiteaResponseMapper.decodeNoContentOrNotFoundBoolean(raw("<html>login</html>", StatusCode.Ok))
 
-          assertTrue(result.isLeft)
+          assertTrue(result == Left(GiteaError.ServerError(200, "<html>login</html>")))
+        }
+      ),
+      suite("status taxonomy")(
+        test("maps each status to its GiteaError, keeping message and body") {
+          val body = """{"message":"why"}"""
+          val expected = List(
+            400 -> GiteaError.BadRequest("why", body),
+            401 -> GiteaError.Unauthorized("why", body),
+            403 -> GiteaError.Forbidden("why", body),
+            409 -> GiteaError.Conflict("why", body),
+            422 -> GiteaError.UnprocessableEntity("why", body),
+            410 -> GiteaError.ServerError(410, body),
+            503 -> GiteaError.ServerError(503, body)
+          )
+          val actual = expected.map((status, _) => status -> GiteaResponseMapper.toError(raw(body, StatusCode(status))))
+
+          assertTrue(actual == expected)
         }
       ),
       suite("retained error bodies")(
@@ -349,23 +365,29 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val message = "y" * (100 * 1024)
           val error = GiteaResponseMapper.toError(raw(s"""{"message":"$message"}""", StatusCode.UnprocessableEntity))
 
-          assertTrue(error.asInstanceOf[GiteaError.UnprocessableEntity].message == "y" * 8192)
+          assertTrue(error == GiteaError.UnprocessableEntity("y" * 8192, s"""{"message":"$message"}""".take(8192)))
         },
         test("truncates an oversized message sent in the header fallback") {
           val error = GiteaResponseMapper.toError(
             withHeaders("not json", StatusCode.BadRequest, "message" -> "z" * (100 * 1024))
           )
 
-          assertTrue(error.asInstanceOf[GiteaError.BadRequest].message == "z" * 8192)
+          assertTrue(error == GiteaError.BadRequest("z" * 8192, "not json"))
         },
         test("truncates the body kept on a decode failure") {
           val body = "[" + ("\"not-an-int\"," * 5000).dropRight(1) + "]"
           val result = GiteaResponseMapper.decodeChunk[Int](ResponseStub(body, StatusCode.Ok))
 
-          assertTrue(result.left.map(_.asInstanceOf[GiteaError.DecodeError].body.length) == Left(8192))
+          val keptBody = result match
+            case Left(GiteaError.DecodeError(_, kept)) => Some(kept)
+            case _                                     => None
+
+          assertTrue(keptBody == Some(body.take(8192)))
         }
       )
     )
+
+  private val fixedNow: java.time.Instant = java.time.Instant.parse("2030-01-01T00:00:00Z")
 
   private def withHeaders(body: String, statusCode: StatusCode, headers: (String, String)*): Response[String] =
     ResponseStub(body, statusCode, headers.map(sttp.model.Header(_, _)))

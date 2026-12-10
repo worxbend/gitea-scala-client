@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.api
 
+import io.worxbend.gitea4s.api.generated.OrgsOperations
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.RepoListParams
 import io.worxbend.gitea4s.model.{CreateRepoOption, Organization, Repository, User}
@@ -8,8 +9,14 @@ import zio.stream.ZStream
 
 /** Organization operations, reached through `client.orgs`: organization
   * metadata, members and public members, and organization repositories.
+  *
+  * Methods returning `ZStream` page through the collection lazily: one request
+  * per page, starting at `params.page` (the first page when absent or when the
+  * method takes no params), stopping on an empty page or when the server
+  * reports no next page. Each page is a separate read of a live collection, so
+  * concurrent writes can make an item repeat or be skipped.
   */
-trait OrgsApi extends io.worxbend.gitea4s.api.generated.OrgsOperations:
+trait OrgsApi extends OrgsOperations:
   def createRepository(org: String, body: CreateRepoOption): IO[GiteaError, Repository]
   /** Legacy `/org/{org}/repos` route; prefer `createRepository`. */
   def createRepositoryLegacy(org: String, body: CreateRepoOption): IO[GiteaError, Repository]

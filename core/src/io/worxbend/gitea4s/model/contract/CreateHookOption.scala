@@ -10,7 +10,8 @@ final case class CreateHookOption(
     @jsonField("events") events: Option[List[String]] = None,
     @jsonField("name") name: Option[String] = None,
     @jsonField("type") `type`: String
-)
+):
+  override def toString: String = "CreateHookOption(<redacted>)"
 
 object CreateHookOption:
   given JsonCodec[CreateHookOption] = DeriveJsonCodec.gen[CreateHookOption]

@@ -1,15 +1,12 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.{Auth, EditReactionOption, LockIssueOption, PullReviewRequestOptions}
-import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
+import io.worxbend.gitea4s.model.{EditReactionOption, LockIssueOption, PullReviewRequestOptions}
 import sttp.model.StatusCode
 import zio.test.*
 
 object NoContentSuccessSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
   private val reviewers = PullReviewRequestOptions(reviewers = Some(List("alice")))
   private val reaction = EditReactionOption("+1")
   private val lock = LockIssueOption(lockReason = Some("off-topic"))
@@ -39,12 +36,8 @@ object NoContentSuccessSpec extends ZIOSpecDefault:
   def spec =
     suite("204-only writes")(
       test("a 200 login page is not success") {
-        val login = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("<html>login</html>", StatusCode.Ok)
-        )
-        val noContent = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("", StatusCode.NoContent)
-        )
+        val login = respond("<html>login</html>", StatusCode.Ok)
+        val noContent = respond("", StatusCode.NoContent)
         val acceptedLogin = calls.collect {
           case (name, built) if built.decode(built.request.send(login)).isRight => name
         }
@@ -56,7 +49,7 @@ object NoContentSuccessSpec extends ZIOSpecDefault:
       },
       test("a 200 HTML body on deleteIssue is an error and the body is kept") {
         val html = "<html>login</html>"
-        val login = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(html, StatusCode.Ok))
+        val login = respond(html, StatusCode.Ok)
         val built = GiteaRequests.deleteIssue(config, "owner", "repo", 7)
         val decoded = built.decode(built.request.send(login))
 

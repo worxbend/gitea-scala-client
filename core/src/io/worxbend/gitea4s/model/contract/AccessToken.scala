@@ -10,7 +10,8 @@ final case class AccessToken(
     @jsonField("scopes") scopes: Option[List[String]] = None,
     @jsonField("sha1") sha1: Option[String] = None,
     @jsonField("token_last_eight") tokenLastEight: Option[String] = None
-)
+):
+  override def toString: String = "AccessToken(<redacted>)"
 
 object AccessToken:
   given JsonCodec[AccessToken] = DeriveJsonCodec.gen[AccessToken]

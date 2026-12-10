@@ -52,6 +52,13 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
       }).unit
     }
 
+  private def awaitAttemptTimeout: UIO[Unit] =
+    TestClock.sleeps.repeatUntil(_.nonEmpty).unit
+
+  /** Lets `retries` jittered backoff sleeps elapse; each is at most a few hundred milliseconds. */
+  private def elapseRetrySleeps(retries: Int): UIO[Unit] =
+    (awaitRetrySleep *> TestClock.adjust(Duration.fromSeconds(1))).repeatN(retries - 1)
+
   def spec: Spec[Any, Any] = suite("GiteaRequestExecutor")(
     suite("retry delays")(
       test("caps the wait when the server names a reset instant in the far future") {
@@ -97,16 +104,14 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
       test("gives up once the retry budget is spent instead of retrying forever") {
         val backend = respondWith(rateLimited("retry-after" -> "0"))
 
-        // `result.isLeft` alone would hold with zero retries too — it passed
-        // when `sendWithRetries` was replaced by `sendOnce`. The attempt count
-        // is what actually says the budget was spent rather than skipped.
+        // The attempt count, not `result.isLeft`, shows the budget was spent.
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
           result <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get
-        yield assertTrue(result.isLeft, events.head.attempts == 3)
+        yield assertTrue(result.isLeft, events.headOption.map(_.attempts) == Some(3))
       } @@ TestAspect.withLiveClock,
       test("backs off further after each failed attempt") {
         // Wait for each retry sleep to be registered before advancing time.
@@ -152,7 +157,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get
-        yield assertTrue(events.size == 1, events.head.attempts == 1)
+        yield assertTrue(events.size == 1, events.headOption.map(_.attempts) == Some(1))
       },
       test("never retries a write, even when the failure would otherwise qualify") {
         // Retryability is decided from the HTTP method, so a POST that comes
@@ -165,7 +170,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           ref <- Ref.make(Chunk.empty[RequestEvent])
           _ <- GiteaRequestExecutor(backend, maxRetries = 3, recording(ref)).send(request).either
           events <- ref.get
-        yield assertTrue(!request.retryable, events.head.attempts == 1)
+        yield assertTrue(!request.retryable, events.headOption.map(_.attempts) == Some(1))
       }
     ),
     suite("attempt time budget")(
@@ -175,21 +180,21 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // body that never ends. This budget can.
         val backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest.thenRespondF(_ => ZIO.never)
 
-        GiteaRequestExecutor(backend, maxRetries = 0, attemptTimeout = Duration.fromMillis(200))
-          .send(GiteaRequests.currentUser(config))
-          .either
-          .map {
-            case Left(GiteaError.TransportError(cause)) =>
-              assertTrue(cause.isInstanceOf[java.util.concurrent.TimeoutException])
-            case _ => assertTrue(false)
-          }
-      } @@ TestAspect.withLiveClock,
+        for
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 0, attemptTimeout = Duration.fromMillis(200))
+            .send(GiteaRequests.currentUser(config))
+            .either
+            .fork
+          _ <- awaitAttemptTimeout
+          _ <- TestClock.adjust(Duration.fromMillis(200))
+          result <- fiber.join
+        yield result match
+          case Left(GiteaError.TransportError(cause)) =>
+            assertTrue(cause.isInstanceOf[java.util.concurrent.TimeoutException])
+          case _ => assertTrue(false)
+      },
       test("an exhausted budget is surfaced, not retried") {
-        // The budget is applied per attempt, so a retried stall used to be
-        // paid for `maxRetries + 1` times over: a five-minute stall against
-        // the default configuration hung the caller for twenty. A stalled
-        // connection is also the condition least likely to have cleared by
-        // the time the retry runs, so the attempts bought nothing.
+        // A stalled body is unlikely to recover, so an exhausted budget fails the call at once.
         val request = GiteaRequests.currentUser(config)
 
         for
@@ -198,11 +203,14 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           sent <- Ref.make(0)
           backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest
             .thenRespondF(_ => sent.update(_ + 1) *> ZIO.never)
-          result <- GiteaRequestExecutor(
+          fiber <- GiteaRequestExecutor(
             backend,
             maxRetries = 3,
             attemptTimeout = Duration.fromMillis(200)
-          ).send(request).either
+          ).send(request).either.fork
+          _ <- awaitAttemptTimeout
+          _ <- TestClock.adjust(Duration.fromMillis(200))
+          result <- fiber.join
           attempts <- sent.get
         yield assertTrue(
           // A retryable GET with three retries available: without the guard
@@ -211,7 +219,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result.isLeft,
           attempts == 1
         )
-      } @@ TestAspect.withLiveClock
+      }
     ),
     suite("telemetry")(
       test("reports the HTTP status of the response that arrived") {
@@ -221,7 +229,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           ref <- Ref.make(Chunk.empty[RequestEvent])
           _ <- GiteaRequestExecutor(backend, maxRetries = 0, recording(ref)).send(GiteaRequests.currentUser(config))
           events <- ref.get
-        yield assertTrue(events.head.status.contains(200), !events.head.retried)
+        yield assertTrue(events.headOption.flatMap(_.status) == Some(200), events.size == 1, !events.exists(_.retried))
       },
       test("counts every attempt a retried call made") {
         val backend = respondWith(rateLimited("retry-after" -> "0"), ok(user))
@@ -230,7 +238,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           ref <- Ref.make(Chunk.empty[RequestEvent])
           _ <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref)).send(GiteaRequests.currentUser(config))
           events <- ref.get
-        yield assertTrue(events.size == 1, events.head.attempts == 2, events.head.retried)
+        yield assertTrue(events.size == 1, events.headOption.map(_.attempts) == Some(2), events.exists(_.retried))
       } @@ TestAspect.withLiveClock,
       test("counts transport failures before a successful response") {
         for
@@ -242,37 +250,43 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
             }
           }
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          result <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
             .send(GiteaRequests.currentUser(config))
+            .fork
+          _ <- elapseRetrySleeps(2)
+          result <- fiber.join
           events <- ref.get
           issued <- sent.get
         yield assertTrue(
           result.login.contains("alice"),
           issued == 3,
           events.size == 1,
-          events.head.attempts == issued,
-          events.head.status.contains(200),
-          events.head.retried
+          events.headOption.map(_.attempts) == Some(issued),
+          events.headOption.flatMap(_.status) == Some(200),
+          events.exists(_.retried)
         )
-      } @@ TestAspect.withLiveClock,
+      },
       test("counts every failed transport attempt when no response arrives") {
         val backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest
           .thenRespondF(_ => ZIO.fail(new RuntimeException("connection refused")))
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          result <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
             .send(GiteaRequests.currentUser(config))
             .either
+            .fork
+          _ <- elapseRetrySleeps(2)
+          result <- fiber.join
           events <- ref.get
         yield assertTrue(
           result.isLeft,
           events.size == 1,
-          events.head.attempts == 3,
-          events.head.status.isEmpty,
-          events.head.retried
+          events.headOption.map(_.attempts) == Some(3),
+          events.forall(_.status.isEmpty),
+          events.exists(_.retried)
         )
-      } @@ TestAspect.withLiveClock,
+      },
       test("an observer that never finishes cannot withhold the result") {
         // `catchAllCause` handles an observer that fails, not one that hangs.
         // The recommended escape hatch in the scaladoc — offer to a `Queue` —
@@ -281,15 +295,17 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         val stalling = new GiteaObserver:
           def onComplete(event: RequestEvent): zio.UIO[Unit] = ZIO.never
 
-        GiteaRequestExecutor(respondWith(ok(user)), maxRetries = 0, stalling)
-          .send(GiteaRequests.currentUser(config))
-          .timeout(zio.Duration.fromSeconds(30))
-          .map(result => assertTrue(result.exists(_.login.contains("alice"))))
-      } @@ TestAspect.withLiveClock,
+        for
+          fiber <- GiteaRequestExecutor(respondWith(ok(user)), maxRetries = 0, stalling)
+            .send(GiteaRequests.currentUser(config))
+            .fork
+          _ <- awaitRetrySleep
+          _ <- TestClock.adjust(Duration.fromSeconds(1))
+          result <- fiber.join
+        yield assertTrue(result.login.contains("alice"))
+      },
       test("emits an event when the call dies with a defect") {
-        // `Cause.failureOption` sees only typed failures, so a defect used to
-        // produce no event at all and the success and failure counts stopped
-        // summing to the real request count.
+        // A defect is reported as a TransportError so success and failure counts sum to the request count.
         val backend = respondWith(ok(user))
         val exploding = GiteaRequest(
           endpoint = GiteaEndpoints.userGetCurrent,
@@ -305,9 +321,9 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         yield assertTrue(
           exit.isFailure,
           events.size == 1,
-          events.head.outcome match
+          events.headOption.exists(_.outcome match
             case RequestOutcome.Failure(GiteaError.TransportError(_)) => true
-            case _ => false
+            case _ => false)
         )
       },
       test("reports no status when no response ever arrived") {
@@ -321,7 +337,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get
-        yield assertTrue(events.head.status.isEmpty, events.head.attempts == 1)
+        yield assertTrue(events.size == 1, events.forall(_.status.isEmpty), events.headOption.map(_.attempts) == Some(1))
       }
     )
   )
