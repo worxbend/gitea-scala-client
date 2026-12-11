@@ -89,11 +89,6 @@ def query_enum(operation_id: str, parameter: str) -> str | None:
     return QUERY_ENUMS.get((operation_id, parameter))
 
 
-def query_enum_values(parameter: dict) -> list[str]:
-    """The allowed values of a QUERY_ENUMS parameter, whether scalar or multi-valued."""
-    return allowed_values(parameter)
-
-
 def enum_case_name(value: str) -> str:
     """The Scala enum case generated for one allowed query value, e.g. `pull-request` -> `PullRequest`."""
     return "".join(part.capitalize() for part in re.split(r"[-_]", value))
@@ -402,19 +397,18 @@ def is_sensitive_model(name: str, schema: dict) -> bool:
 
 def check_redaction_lists() -> None:
     """Fails when a redaction list names something the spec lacks, or a secret-looking field is unclassified."""
-    definitions = DEFINITIONS
-    properties = {(name, field) for name, schema in definitions.items() for field in schema.get("properties", {})}
+    properties = {(name, field) for name, schema in DEFINITIONS.items() for field in schema.get("properties", {})}
     field_names = {field for _, field in properties}
     stale = sorted(SENSITIVE_FIELD_NAMES - field_names)
     assert not stale, f"SENSITIVE_FIELD_NAMES entries no definition declares: {stale}"
     stale_pairs = sorted((SENSITIVE_MODEL_FIELDS | set(NOT_SENSITIVE_FIELDS)) - properties)
     assert not stale_pairs, f"SENSITIVE_MODEL_FIELDS or NOT_SENSITIVE_FIELDS pairs the spec lacks: {stale_pairs}"
-    stale_models = sorted(SENSITIVE_ALIAS_MODELS - set(definitions))
+    stale_models = sorted(SENSITIVE_ALIAS_MODELS - set(DEFINITIONS))
     assert not stale_models, f"SENSITIVE_ALIAS_MODELS names that are not definitions: {stale_models}"
     unclassified = sorted(
         (name, field) for name, field in properties
         if SECRET_LOOKING_FIELD.search(field)
-        and field not in sensitive_fields(name, definitions[name])
+        and field not in sensitive_fields(name, DEFINITIONS[name])
         and (name, field) not in NOT_SENSITIVE_FIELDS
     )
     assert not unclassified, (
@@ -519,7 +513,7 @@ def query_enum_doc(enum_name: str, operation_id: str, key: str) -> str:
 
 def query_enum_source(enum_name: str, operation_id: str, key: str) -> list[str]:
     """The Scala enum lines for one QUERY_ENUMS parameter, each case carrying its wire value."""
-    values = query_enum_values(query_parameter(operation_id, key))
+    values = allowed_values(query_parameter(operation_id, key))
     cases = [
         f"  case {name} extends {enum_name}({scala_literal(value)})"
         for value, name in zip(values, checked_case_names(enum_name, values))
@@ -1004,6 +998,7 @@ COMPARE_DECODER = lambda_block(
 # Every per-operation deviation from what the spec alone implies, in one place.
 #   result:      (Scala result type, decoder expression) replacing the spec-derived pair
 #   accept:      Accept expression replacing the one derived from `produces`
+#   expected_accept: Accept header the wire spec expects where `accept` is conditional on an argument
 #   binary:      the response body is raw bytes, sent through GiteaRequests.binaryFromContract
 #   raw_body:    the body parameter is sent verbatim as text/plain instead of JSON
 #   fixture:     success body used by the generated wire spec
@@ -1012,6 +1007,8 @@ OPERATION_OVERRIDES: dict[str, dict] = {
     "repoCompareDiff": {
         "result": ("Either[contract.Compare, String]", COMPARE_DECODER),
         "accept": "if output.isDefined then Accept.TextPlain else Accept.Json",
+        # The wire spec passes `output`, so the conditional above sends text/plain.
+        "expected_accept": "text/plain",
         "fixture": "diff --git a/file b/file\n",
         "expected": 'Right(Right("diff --git a/file b/file\\n"))',
     },
@@ -1075,42 +1072,82 @@ def check_success_schemas(operation: dict, typed: list[tuple[int, dict | None]])
         )
 
 
-def success(operation: dict) -> tuple[str, str]:
+@dataclass(frozen=True)
+class SuccessResult:
+    """The Scala result type of an operation and the decoder reading it.
+
+    `present_type` is the type wrapped in `Some` when the result is an `Option` (a 2xx without a body
+    gives `None`), and None otherwise.
+    """
+
+    scala_type: str
+    decoder: str | Call
+    present_type: str | None = None
+
+
+def success(operation: dict) -> SuccessResult:
+    """The result an operation's 2xx responses decode to; an OPERATION_OVERRIDES `result` replaces it."""
     forced = override(operation, "result")
     if forced is not None:
-        return forced
+        return SuccessResult(*forced)
     codes = success_responses(operation)
     typed = [(status, success_schema(response)) for status, response in codes]
     nonempty = [(status, schema) for status, schema in typed if schema is not None]
     if not nonempty:
-        with_headers = [status for status, response in codes if declared_headers(response)]
-        assert not with_headers, (
-            f"{operation['operationId']}: schema-less 2xx responses {with_headers} declare headers that `Unit` "
-            "would drop; add a result override to OPERATION_OVERRIDES"
-        )
-        return "Unit", unit_decoder([code for code, _ in codes])
+        return unit_result(operation, codes)
     check_success_schemas(operation, typed)
     code, schema = nonempty[0]
     if schema.get("type") == "string":
-        return "String", f"response => GiteaResponseMapper.decodeStringAt(response, {status_literal(code)})"
-    if schema.get("type") == "array":
-        tpe = f"Chunk[{scala_type(schema['items'], CONTRACT_QUALIFIER)}]"
-    else:
-        tpe = scala_type(schema, CONTRACT_QUALIFIER)
-    present = status_set(status for status, _ in nonempty)
+        decoder = f"response => GiteaResponseMapper.decodeStringAt(response, {status_literal(code)})"
+        return SuccessResult("String", decoder)
     if carries_secrets(schema):
-        assert len(typed) == 1, (
-            f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
-            f"but 2xx responses are {codes}; add a redacted decoder for that shape"
-        )
-        return tpe, f"response => GiteaResponseMapper.decodeJsonAtRedacted[{tpe}](response, {status_literal(code)})"
-    if len(typed) != len(nonempty):
+        return redacted_result(operation, typed, code, schema)
+    return json_result(typed, schema)
+
+
+def unit_result(operation: dict, codes: list[tuple[int, dict]]) -> SuccessResult:
+    """`Unit` for 2xx responses without a body; fails when one declares headers that `Unit` would drop."""
+    with_headers = [status for status, response in codes if declared_headers(response)]
+    assert not with_headers, (
+        f"{operation['operationId']}: schema-less 2xx responses {with_headers} declare headers that `Unit` "
+        "would drop; add a result override to OPERATION_OVERRIDES"
+    )
+    return SuccessResult("Unit", unit_decoder([code for code, _ in codes]))
+
+
+def body_type(schema: dict) -> str:
+    """The Scala type a JSON success body decodes to, with an array read as a `Chunk`."""
+    if schema.get("type") == "array":
+        return f"Chunk[{scala_type(schema['items'], CONTRACT_QUALIFIER)}]"
+    return scala_type(schema, CONTRACT_QUALIFIER)
+
+
+def redacted_result(operation: dict, typed: list[tuple[int, dict | None]], code: int, schema: dict) -> SuccessResult:
+    """A secret-bearing body, decoded so a failure never keeps the raw body; only one 2xx is supported."""
+    assert len(typed) == 1, (
+        f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
+        f"but 2xx responses are {[status for status, _ in typed]}; add a redacted decoder for that shape"
+    )
+    tpe = body_type(schema)
+    return SuccessResult(
+        tpe, f"response => GiteaResponseMapper.decodeJsonAtRedacted[{tpe}](response, {status_literal(code)})"
+    )
+
+
+def json_result(typed: list[tuple[int, dict | None]], schema: dict) -> SuccessResult:
+    """A JSON body: an `Option` when some 2xx has no body, else decoded at every status that has one."""
+    tpe = body_type(schema)
+    present_codes = [status for status, s in typed if s is not None]
+    present = status_set(present_codes)
+    if len(present_codes) != len(typed):
         absent = status_set(status for status, s in typed if s is None)
         decoder = Call(f"response => GiteaResponseMapper.decodeOptionalJsonAt[{tpe}]", ("response", present, absent))
-        return f"Option[{tpe}]", decoder
-    if len(nonempty) > 1:
-        return tpe, Call(f"response => GiteaResponseMapper.decodeJsonAt[{tpe}]", ("response", present))
-    return tpe, f"response => GiteaResponseMapper.decodeJsonAt[{tpe}](response, {status_literal(code)})"
+        return SuccessResult(f"Option[{tpe}]", decoder, present_type=tpe)
+    if len(present_codes) > 1:
+        return SuccessResult(tpe, Call(f"response => GiteaResponseMapper.decodeJsonAt[{tpe}]", ("response", present)))
+    return SuccessResult(
+        tpe, f"response => GiteaResponseMapper.decodeJsonAt[{tpe}](response, {status_literal(present_codes[0])})"
+    )
 
 
 def declared_headers(response: dict) -> dict:
@@ -1168,12 +1205,23 @@ def text_of(name: str, tpe: str) -> str:
     return name if tpe == "String" else f"{name}.toString"
 
 
-def path_expr(path: str, op: dict) -> Call:
-    types = {identifier(p["name"]): argument_type(p) for p in parameters(op)[0]}
-    values = []
-    for segment in path.lstrip("/").split("/"):
+def path_segments(path: str) -> list[str]:
+    return path.lstrip("/").split("/")
+
+
+def check_path_template(op: dict, path: str) -> None:
+    """Fails on a path segment that mixes a `{parameter}` template with literal text."""
+    for segment in path_segments(path):
         if "{" in segment or "}" in segment:
             assert TEMPLATED_SEGMENT.fullmatch(segment), f"{op['operationId']}: unsupported path segment {segment}"
+
+
+def path_expr(path: str, op: dict) -> Call:
+    check_path_template(op, path)
+    types = {identifier(p["name"]): argument_type(p) for p in parameters(op)[0]}
+    values = []
+    for segment in path_segments(path):
+        if TEMPLATED_SEGMENT.fullmatch(segment):
             name = identifier(segment[1:-1])
             values.append(text_of(name, types[name]))
         else:
@@ -1181,28 +1229,28 @@ def path_expr(path: str, op: dict) -> Call:
     return Call("List", tuple(values))
 
 
+def query_value_text(op: dict, query: dict, element_schema: dict) -> str:
+    """The wire text of one bound `value` of a query parameter: an enum's queryValue, else its text."""
+    if query_enum(op["operationId"], query["name"]) is not None:
+        return "value.queryValue"
+    return text_of("value", argument_type({"schema": element_schema}))
+
+
 def query_entry(op: dict, query: dict) -> str:
     """One query parameter as an Option[(key, value)]."""
     name = identifier(query["name"])
-    key = query["name"]
-    if query_enum(op["operationId"], key) is not None:
-        return f"{name}.map(value => ({scala_literal(key)}, value.queryValue))"
-    tpe = argument_type(query)
-    if query.get("required"):
-        return f"Some(({scala_literal(key)}, {text_of(name, tpe)}))"
-    return f"{name}.map(value => ({scala_literal(key)}, {text_of('value', tpe)}))"
+    key = scala_literal(query["name"])
+    if query.get("required") and query_enum(op["operationId"], query["name"]) is None:
+        return f"Some(({key}, {text_of(name, argument_type(query))}))"
+    return f"{name}.map(value => ({key}, {query_value_text(op, query, query)}))"
 
 
 def query_array(op: dict, query: dict) -> str:
     """One multi-valued query parameter as a List[(key, value)], one pair per element."""
     check_query_collection_format(op, query)
     name = identifier(query["name"])
-    key = query["name"]
-    if query_enum(op["operationId"], key) is not None:
-        field = "value.queryValue"
-    else:
-        field = text_of("value", argument_type({"schema": query.get("items", {})}))
-    return f"{name}.toList.flatMap(_.map(value => ({scala_literal(key)}, {field})))"
+    field = query_value_text(op, query, query.get("items", {}))
+    return f"{name}.toList.flatMap(_.map(value => ({scala_literal(query['name'])}, {field})))"
 
 
 def query_expr(op: dict) -> object:
@@ -1236,15 +1284,18 @@ def accept_expr(op: dict) -> str:
 def request_method(path: str, op: dict) -> str:
     method_name = identifier(op["operationId"])
     params = ("config: GiteaConfig", *(arg.declared() for arg in args_for(op)))
-    result_type, decoder = success(op)
-    signature = Call(f"def {method_name}", params, f": GiteaRequest[{result_type}] =", step=4)
+    result = success(op)
+    signature = Call(f"def {method_name}", params, f": GiteaRequest[{result.scala_type}] =", step=4)
     endpoint_ref = f"GeneratedEndpoints.{identifier(op.get(COMPANION_OF, op['operationId']))}"
     if override(op, "binary"):
         call = Call("GiteaRequests.binaryFromContract", ("config", endpoint_ref, path_expr(path, op), query_expr(op)))
     else:
         call = Call(
             "GiteaRequests.fromContract",
-            ("config", endpoint_ref, path_expr(path, op), query_expr(op), body_expr(op), decoder, *media_args(op)),
+            (
+                "config", endpoint_ref, path_expr(path, op), query_expr(op), body_expr(op), result.decoder,
+                *media_args(op),
+            ),
         )
     return f"  {render(signature, 2)}\n    {render(call, 4)}\n"
 
@@ -1262,8 +1313,12 @@ def media_args(op: dict) -> tuple[str, ...]:
     return tuple(arg for arg in (content_type, None if accept == "Accept.Json" else f"accept = {accept}") if arg)
 
 
-def endpoint(path: str, method: str, op: dict) -> str:
+def check_method(op: dict, method: str) -> None:
     assert method in SUPPORTED_METHODS, f"{op['operationId']}: unsupported HTTP method {method}"
+
+
+def endpoint(path: str, method: str, op: dict) -> str:
+    check_method(op, method)
     name = identifier(op["operationId"])
     declared = tuple(
         Call(
@@ -1299,12 +1354,18 @@ def generated_operations() -> tuple[tuple[str, str, dict], ...]:
     return (*remaining_operations(), *companion_operations())
 
 
+def check_runner_token_companions() -> None:
+    """Fails when a RUNNER_TOKEN_COMPANIONS entry names an operation the generator does not own."""
+    owned = {operation["operationId"] for _, _, operation in remaining_operations()}
+    missing = sorted(set(RUNNER_TOKEN_COMPANIONS) - owned)
+    assert not missing, f"RUNNER_TOKEN_COMPANIONS names operations the generator does not own: {missing}"
+
+
 @cache
 def companion_operations() -> tuple[tuple[str, str, dict], ...]:
     """A token-returning companion of each RUNNER_TOKEN_COMPANIONS operation, sharing its route and endpoint."""
+    check_runner_token_companions()
     owned = {operation["operationId"]: (path, method, operation) for path, method, operation in remaining_operations()}
-    missing = sorted(set(RUNNER_TOKEN_COMPANIONS) - set(owned))
-    assert not missing, f"RUNNER_TOKEN_COMPANIONS names operations the generator does not own: {missing}"
     companions = []
     for operation_id, companion_id in RUNNER_TOKEN_COMPANIONS.items():
         path, method, operation = owned[operation_id]
@@ -1352,8 +1413,7 @@ def param_tags(op: dict) -> tuple[str, ...]:
 
 def optional_result_note(op: dict) -> str:
     """For an `Option[...]` result, which statuses give `None` and which `Some`; empty otherwise."""
-    result_type, _ = success(op)
-    if not result_type.startswith("Option["):
+    if success(op).present_type is None:
         return ""
     typed = [(status, success_schema(response)) for status, response in success_responses(op)]
     absent = " or ".join(str(status) for status, schema in typed if schema is None)
@@ -1361,24 +1421,41 @@ def optional_result_note(op: dict) -> str:
     return f" `None` when the server answers {absent} with no body; `Some` for {present}."
 
 
-OPERATIONS_SCALADOC = (
-    "/** Generated Gitea operations.\n"
-    "  *\n"
-    "  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a\n"
-    "  * non-success status, on a transport failure or timeout, and on a body that does not decode.\n"
-    "  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`\n"
-    "  * times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient\n"
-    "  * transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent\n"
-    "  * write opts in by taking its request from the matching `Generated*Requests` builder, calling\n"
-    "  * `copy(retryable = true)` and running it with\n"
-    "  * `GiteaRequestExecutor.fromConfig(config, backend).send(...)`.\n"
-    "  * Interrupting the effect interrupts the call and any pending retry; it is not reported as a\n"
-    "  * `GiteaError`.\n"
-    "  *\n"
-    "  * Methods returning `Chunk` issue one request and return that single response; they do not\n"
-    "  * follow further pages, even when they take `page` and `limit`.\n"
-    "  */\n"
-)
+def extending_api(group: str) -> str | None:
+    """The hand-written `{group}Api` trait extending `{group}Operations`; None when the client serves it directly."""
+    api_file = CLIENT / "api" / f"{group}Api.scala"
+    extends = api_file.is_file() and re.search(rf"\btrait {group}Api extends {group}Operations\b", api_file.read_text())
+    return f"{group}Api" if extends else None
+
+
+def operations_scaladoc(group: str) -> str:
+    """Scaladoc of a generated {group}Operations trait: where the client exposes it, then the shared run policy."""
+    accessor = f"`client.{client_accessor(group)}`"
+    api = extending_api(group)
+    lead = (
+        f"Generated Gitea {group} operations, also reached through {accessor}, whose `{api}` extends this trait."
+        if api is not None
+        else f"Generated Gitea {group} operations, served as {accessor}."
+    )
+    run_policy = (
+        "Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a non-success status, "
+        "on a transport failure or timeout, and on a body that does not decode. A GET or HEAD that fails with a "
+        "retryable error is retried up to `GiteaConfig.maxRetries` times; see "
+        "[[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient transport failure, a 429, or "
+        "a 500/502/503/504. Other methods are sent once. An idempotent write opts in by taking its request from "
+        f"`Generated{group}Requests`, calling `copy(retryable = true)` and running it with "
+        "[[io.worxbend.gitea4s.http.GiteaRequestRunner]]: `GiteaRequestRunner.fromConfig(config, backend).send(...)`. "
+        "Interrupting the effect interrupts the call and any pending retry; it is not reported as a `GiteaError`."
+    )
+    paging = (
+        "Methods returning `Chunk` issue one request and return that single response; they do not follow further "
+        "pages, even when they take `page` and `limit`."
+    )
+    policy = (
+        "Implement this trait for test doubles only; see the implementation policy in "
+        "[[io.worxbend.gitea4s.GiteaClient]]."
+    )
+    return doc_comment("\n\n".join((lead, run_policy, paging, policy)), 0)
 
 
 def requests_scaladoc(group: str) -> str:
@@ -1397,12 +1474,12 @@ def zio_import(source: str) -> str:
 
 GENERATED_ENDPOINTS_DOC = (
     "Contract metadata of every generated Gitea operation, one `GiteaEndpoint` per spec operation the generator "
-    "owns. The hand-written exceptional operations (artifact download and attachment uploads) are catalogued in "
-    "`GiteaEndpoints` instead."
+    "owns. Every hand-written operation, including the exceptional artifact download and attachment uploads, is "
+    "catalogued in `GiteaEndpoints` instead; the generator skips any operation id declared there."
 )
 GENERATED_ENDPOINTS_ALL_DOC = (
-    "Every generated spec operation, in spec order. It excludes the exceptional operations in `GiteaEndpoints` "
-    "(artifact download and attachment uploads)."
+    "Every generated spec operation, in spec order. It excludes every hand-written operation catalogued in "
+    "`GiteaEndpoints`, including the exceptional artifact download and attachment uploads."
 )
 
 
@@ -1500,7 +1577,7 @@ def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
 
 def operation_signature(op: dict, prefix: str, argument: Callable[[Arg], str], suffix: str) -> Call:
     """`prefix name(args): IO[GiteaError, Result]suffix` for one generated operation."""
-    result_type, _ = success(op)
+    result_type = success(op).scala_type
     return Call(
         f"{prefix} {identifier(op['operationId'])}",
         tuple(argument(arg) for arg in args_for(op)),
@@ -1521,7 +1598,7 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{zio_import(methods)}"
         f"{type_imports(methods, 'zio.')}\n"
-        f"{OPERATIONS_SCALADOC}"
+        f"{operations_scaladoc(group)}"
         f"trait {group}Operations:\n"
     ) + methods
 
@@ -1558,7 +1635,7 @@ def sample_argument(operation_id: str, parameter: dict) -> tuple[str, list[str]]
     the values it puts on the wire, in order."""
     enum_name = query_enum(operation_id, parameter["name"])
     if enum_name is not None:
-        value = query_enum_values(parameter)[0]
+        value = allowed_values(parameter)[0]
         case = f"contract.{enum_name}.{enum_case_name(value)}"
         return (f"List({case})" if parameter.get("type") == "array" else case), [value]
     schema = parameter.get("schema", parameter)
@@ -1577,6 +1654,7 @@ def sample_argument(operation_id: str, parameter: dict) -> tuple[str, list[str]]
 
 
 def test_argument(parameter: dict, operation_id: str) -> str:
+    """The sample Scala literal a wire case passes for one parameter, before any `Some`."""
     if parameter["in"] == "body":
         value = sample_value(parameter.get("schema", parameter))
         tpe = argument_type(parameter)
@@ -1584,9 +1662,7 @@ def test_argument(parameter: dict, operation_id: str) -> str:
             return json.dumps(value)
         return f"fixture[{tpe}]({scala_string(value)})"
     literal, _ = sample_argument(operation_id, parameter)
-    # Mirrors query_arg: enum query arguments are always optional, others only when not required.
-    optional = query_enum(operation_id, parameter["name"]) is not None or not parameter.get("required")
-    return f"Some({literal})" if optional else literal
+    return literal
 
 
 def success_fixture(op: dict, responses: list[tuple[int, dict]]) -> tuple[int, str]:
@@ -1610,40 +1686,58 @@ def expected_query(op: dict) -> list[tuple[str, str]]:
     return expected
 
 
-def wire_case(path: str, method: str, op: dict) -> str:
-    name = identifier(op["operationId"])
-    group = group_for(path)
-    path_params, queries, body = parameters(op)
-    args = [*path_params, *([body] if body else []), *queries]
-    args_text = ", ".join(test_argument(p, op["operationId"]) for p in args)
-    by_name = {p["name"]: p for p in path_params}
+# The Accept header each Accept expression sends; Accept.Json is the default and is not asserted.
+EXPECTED_ACCEPT_HEADERS = {"Accept.Html": "text/html", "Accept.TextPlain": "text/plain"}
+
+
+def expected_accept(op: dict) -> str | None:
+    """The Accept header the wire spec expects, or None for the JSON default."""
+    return override(op, "expected_accept") or EXPECTED_ACCEPT_HEADERS.get(accept_expr(op))
+
+
+def wire_argument(op: dict, parameter: dict, arg: Arg) -> str:
+    """One sample argument, wrapped in `Some` where the API declares it with a `None` default."""
+    literal = test_argument(parameter, op["operationId"])
+    return f"Some({literal})" if arg.default is not None else literal
+
+
+def wire_arguments(op: dict) -> str:
+    """The sample arguments a wire case passes, in args_for order."""
+    return ", ".join(
+        wire_argument(op, parameter, arg)
+        for (_, parameter), arg in zip(ordered_parameters(op), args_for(op), strict=True)
+    )
+
+
+def expected_uri(path: str, op: dict) -> str:
+    """The request URI, query excluded, that the sample path arguments produce."""
+    by_name = {p["name"]: p for p in parameters(op)[0]}
     expected_path = re.sub(
         r"\{([^}]+)\}",
         lambda match: "11" if by_name[match.group(1)].get("type") == "integer" else "space%20name",
         path,
     )
-    expected_uri = f"https://gitea.example/root/api/v1{expected_path}"
-    build = f'val built = Generated{group}Requests.{name}(config{", " if args_text else ""}{args_text})'
-    responses = success_responses(op)
-    code, fixture = success_fixture(op, responses)
-    if override(op, "binary"):
-        return spec_case(op["operationId"], [
-            build,
-            "val request = built.request",
-            "val bytes = Array[Byte](0, 1, -1, 80)",
-            "val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(bytes))",
-            "val decoded = built.decode(request.send(backend))",
-            f'assertTrue(request.method == sttp.model.Method.GET, request.uri.toString == "{expected_uri}",',
-            '  request.header("Accept").contains("application/octet-stream"), decoded == Right(Chunk.fromArray(bytes)), built.retryable)',
-        ])
-    success_schemas = dict((status, success_schema(response)) for status, response in responses)
+    return f"https://gitea.example/root/api/v1{expected_path}"
+
+
+def binary_wire_case(op: dict, build: str, uri: str) -> str:
+    """A wire case for a raw-bytes download: GET, octet-stream Accept, and the bytes returned unchanged."""
+    return spec_case(op["operationId"], [
+        build,
+        "val request = built.request",
+        "val bytes = Array[Byte](0, 1, -1, 80)",
+        "val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(bytes))",
+        "val decoded = built.decode(request.send(backend))",
+        f'assertTrue(request.method == sttp.model.Method.GET, request.uri.toString == "{uri}",',
+        '  request.header("Accept").contains("application/octet-stream"), decoded == Right(Chunk.fromArray(bytes)), built.retryable)',
+    ])
+
+
+def status_assertions(op: dict, code: int, success_schemas: dict[int, dict | None]) -> list[str]:
+    """The decode at the fixture status, every failure status against toError, then every other 2xx."""
     failures = [int(status) for status in op["responses"] if not status.startswith("2") and int(status) != 404]
     failure_statuses = ["StatusCode.NotFound", *(f"StatusCode({status})" for status in failures)]
     assertions = [
-        f'request.method == sttp.model.Method.{method}',
-        f'request.uri.copy(querySegments = Nil).toString == "{expected_uri}"',
-        'request.header("Authorization").contains("token secret")',
-        f'built.retryable == {str(method == "GET").lower()}',
         f"decoded == {expected_decoded(op, success_schemas[code], 'body')}",
         *(failure_assertion(status) for status in failure_statuses),
     ]
@@ -1655,24 +1749,53 @@ def wire_case(path: str, method: str, op: dict) -> str:
             f"decodeAt(built, {body_for_status}, StatusCode({status})) == "
             f"{expected_decoded(op, schema, body_for_status)}"
         )
+    return assertions
+
+
+def accept_assertions(op: dict) -> list[str]:
+    accept = expected_accept(op)
+    return [] if accept is None else [f'request.header("Accept").contains("{accept}")']
+
+
+def body_assertions(op: dict) -> list[str]:
+    """The Content-Type and body the request sends: raw text, JSON compared structurally, or no body."""
+    body = parameters(op)[2]
+    if body is None:
+        return ["request.body == NoBody"]
+    if override(op, "raw_body"):
+        return [
+            'request.header("Content-Type").exists(_.startsWith("text/plain"))',
+            f"stringBody(request) == {json.dumps(sample_value(body['schema']))}",
+        ]
+    body_value = json.dumps(sample_value(body.get("schema", {})), separators=(",", ":"))
+    return [
+        'request.header("Content-Type").exists(_.startsWith("application/json"))',
+        f"stringBody(request).fromJson[zio.json.ast.Json] == {json.dumps(body_value)}.fromJson[zio.json.ast.Json]",
+    ]
+
+
+def wire_case(path: str, method: str, op: dict) -> str:
+    """One wire spec case: build the request from sample arguments, then check what it sends and decodes."""
+    args_text = wire_arguments(op)
+    builder = f"Generated{group_for(path)}Requests.{identifier(op['operationId'])}"
+    build = f'val built = {builder}(config{", " if args_text else ""}{args_text})'
+    uri = expected_uri(path, op)
+    if override(op, "binary"):
+        return binary_wire_case(op, build, uri)
+    responses = success_responses(op)
+    code, fixture = success_fixture(op, responses)
+    success_schemas = {status: success_schema(response) for status, response in responses}
     query_pairs = ", ".join(f"({scala_literal(key)}, {scala_literal(value)})" for key, value in expected_query(op))
-    assertions.append(f"request.uri.paramsSeq == Seq({query_pairs})")
-    produces = op.get("produces", [])
-    accept = override(op, "accept")
-    if produces == ["text/html"]:
-        assertions.append('request.header("Accept").contains("text/html")')
-    elif produces == ["text/plain"] or (accept is not None and "TextPlain" in accept):
-        assertions.append('request.header("Accept").contains("text/plain")')
-    if body is not None:
-        if override(op, "raw_body"):
-            assertions.append('request.header("Content-Type").exists(_.startsWith("text/plain"))')
-            assertions.append(f"stringBody(request) == {json.dumps(sample_value(body['schema']))}")
-        else:
-            body_value = json.dumps(sample_value(body.get("schema", {})), separators=(",", ":"))
-            assertions.append('request.header("Content-Type").exists(_.startsWith("application/json"))')
-            assertions.append(f"stringBody(request).fromJson[zio.json.ast.Json] == {json.dumps(body_value)}.fromJson[zio.json.ast.Json]")
-    else:
-        assertions.append('request.body == NoBody')
+    assertions = [
+        f"request.method == sttp.model.Method.{method}",
+        f'request.uri.copy(querySegments = Nil).toString == "{uri}"',
+        'request.header("Authorization").contains("token secret")',
+        f'built.retryable == {str(method == "GET").lower()}',
+        *status_assertions(op, code, success_schemas),
+        f"request.uri.paramsSeq == Seq({query_pairs})",
+        *accept_assertions(op),
+        *body_assertions(op),
+    ]
     return spec_case(op["operationId"], [
         build,
         "val request = built.request",
@@ -1692,14 +1815,14 @@ def expected_decoded(op: dict, schema: dict | None, body: str) -> str:
     forced = override(op, "expected")
     if forced is not None:
         return forced
-    result_type, _ = success(op)
-    if result_type == "Unit":
+    result = success(op)
+    if result.scala_type == "Unit":
         return "Right(())"
-    if result_type == "String":
+    if result.scala_type == "String":
         return f"Right({body})"
-    if result_type.startswith("Option["):
-        return "Right(None)" if schema is None else f"Right(Some(fixture[{result_type[len('Option['):-1]}]({body})))"
-    return f"Right(fixture[{result_type}]({body}))"
+    if result.present_type is not None:
+        return "Right(None)" if schema is None else f"Right(Some(fixture[{result.present_type}]({body})))"
+    return f"Right(fixture[{result.scala_type}]({body}))"
 
 
 # Operations per generated wire spec file, keeping each file small enough to compile and review quickly.
@@ -1803,8 +1926,7 @@ def render_type(schema: dict) -> str:
     return schema.get("type", "unspecified JSON value")
 
 
-def generate_docs() -> None:
-    docs = ROOT / "docs"
+def generate_operation_docs() -> None:
     operations = [*documented_operations(), *companion_operations()]
     text = [
         f"# Gitea {SPEC_VERSION} operation reference",
@@ -1819,29 +1941,39 @@ def generate_docs() -> None:
     for group, entries in grouped(operations).items():
         text.extend([f"## {group}", ""])
         for path, method, op in entries:
-            op_id = op["operationId"]
-            if op_id in EXCEPTIONAL_OPERATIONS:
-                sig = EXCEPTIONAL_OPERATIONS[op_id]
-            else:
-                params = ", ".join(arg.declared() for arg in args_for(op))
-                result, _ = success(op)
-                sig = f"{identifier(op_id)}({params}): IO[GiteaError, {result}]"
-            text.extend([
-                f"### `{op_id}`",
-                "",
-                f"**{method} `{path}`** — ``client.{client_accessor(group)}.{sig}``",
-                "",
-            ])
-            for p in op.get("parameters", []):
-                description = p.get("description", "").strip().replace("\n", " ")
-                required = "required" if p.get("required") else "optional"
-                shape = render_type(p.get("schema", p))
-                text.append(f"- `{p['name']}` ({p['in']}, {required}, {shape})" + (f": {description}" if description else ""))
-            for status, response in op["responses"].items():
-                text.append(f"- HTTP {status}: `{response_label(response)}`")
-            text.append("")
-    (docs / "contract-operations.md").write_text("\n".join(text))
+            text += operation_doc_lines(group, path, method, op)
+    (ROOT / "docs/contract-operations.md").write_text("\n".join(text))
 
+
+def documented_signature(op: dict) -> str:
+    """The method signature the docs list: the hand-written one for an exceptional operation, else the generated."""
+    op_id = op["operationId"]
+    if op_id in EXCEPTIONAL_OPERATIONS:
+        return EXCEPTIONAL_OPERATIONS[op_id]
+    params = ", ".join(arg.declared() for arg in args_for(op))
+    return f"{identifier(op_id)}({params}): IO[GiteaError, {success(op).scala_type}]"
+
+
+def operation_doc_lines(group: str, path: str, method: str, op: dict) -> list[str]:
+    """The contract-operations.md section of one operation: its call, parameters and responses."""
+    lines = [
+        f"### `{op['operationId']}`",
+        "",
+        f"**{method} `{path}`** — ``client.{client_accessor(group)}.{documented_signature(op)}``",
+        "",
+    ]
+    for p in op.get("parameters", []):
+        description = p.get("description", "").strip().replace("\n", " ")
+        required = "required" if p.get("required") else "optional"
+        shape = render_type(p.get("schema", p))
+        lines.append(f"- `{p['name']}` ({p['in']}, {required}, {shape})" + (f": {description}" if description else ""))
+    for status, response in op["responses"].items():
+        lines.append(f"- HTTP {status}: `{response_label(response)}`")
+    lines.append("")
+    return lines
+
+
+def generate_model_docs() -> None:
     model_lines = [
         f"# Gitea {SPEC_VERSION} wire models", "",
         f"Generated Scala models for every schema definition in `{SPEC_FILE}`.",
@@ -1851,7 +1983,7 @@ def generate_docs() -> None:
     ]
     for name, definition in DEFINITIONS.items():
         model_lines += model_doc_lines(name, definition)
-    (docs / "contract-models.md").write_text("\n".join(model_lines))
+    (ROOT / "docs/contract-models.md").write_text("\n".join(model_lines))
 
 
 def model_doc_lines(name: str, definition: dict) -> list[str]:
@@ -1873,6 +2005,17 @@ def check_shadowed_imports() -> None:
     assert not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}"
 
 
+def check_operation(path: str, method: str, operation: dict) -> None:
+    """Every per-operation check the emitters would otherwise trip over midway through writing files."""
+    check_generated_parameters(operation)
+    check_argument_names(operation)
+    for query in parameters(operation)[1]:
+        check_query_collection_format(operation, query)
+    check_method(operation, method)
+    check_path_template(operation, path)
+    success(operation)
+
+
 def validate() -> None:
     """Every whole-contract check, run before any file is written so a failure leaves the tree untouched."""
     check_redaction_lists()
@@ -1882,7 +2025,9 @@ def validate() -> None:
     check_operation_groups()
     check_query_enums_complete()
     check_operation_count()
-    companion_operations()  # asserts every RUNNER_TOKEN_COMPANIONS entry names an owned operation
+    check_runner_token_companions()
+    for path, method, operation in generated_operations():
+        check_operation(path, method, operation)
     check_exceptional_signatures()
     check_generated_dirs()
 
@@ -1895,4 +2040,5 @@ if __name__ == "__main__":
     generate_operations()
     generate_wire_tests()
     generate_audit_expectations()
-    generate_docs()
+    generate_operation_docs()
+    generate_model_docs()

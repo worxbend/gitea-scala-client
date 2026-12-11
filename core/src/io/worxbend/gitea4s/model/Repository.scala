@@ -111,6 +111,10 @@ final case class WatchInfo(
 object WatchInfo:
   given JsonCodec[WatchInfo] = DeriveJsonCodec.gen[WatchInfo]
 
+/** Git object hash format of a repository (`object_format_name`).
+  *
+  * Decoding is lenient in `Option` fields (an unknown value reads as `None`) and strict elsewhere.
+  */
 enum ObjectFormatName(val jsonValue: String):
   case Sha1 extends ObjectFormatName("sha1")
   case Sha256 extends ObjectFormatName("sha256")

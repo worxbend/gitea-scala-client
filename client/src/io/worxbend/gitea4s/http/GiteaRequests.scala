@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.http
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.{Accept, GiteaConfig, GiteaConfigParsing}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
@@ -541,8 +543,15 @@ object GiteaRequests:
     get(config, GiteaEndpoints.userGet, List("users", username), Nil, GiteaResponseMapper.decodeJson[User])
 
   def userSearch(config: GiteaConfig, params: UserSearchParams = UserSearchParams.default): GiteaRequest[Page[User]] =
-    pagedGet(config, GiteaEndpoints.userSearch, List("users", "search"), params.page, params.limit,
-      userSearchQuery(params, _, _), GiteaResponseMapper.decodeUserSearchPage)
+    pagedGet(
+      config = config,
+      endpoint = GiteaEndpoints.userSearch,
+      path = List("users", "search"),
+      requestedPage = params.page,
+      requestedLimit = params.limit,
+      query = userSearchQuery(params, _),
+      decodePage = windowed(GiteaResponseMapper.decodeUserSearchPage)
+    )
 
   def userStopwatches(config: GiteaConfig, page: Int = 1): GiteaRequest[Page[StopWatch]] =
     paginated[StopWatch](config, GiteaEndpoints.userGetStopWatches, List("user", "stopwatches"), page)
@@ -602,8 +611,15 @@ object GiteaRequests:
     )
 
   def repoTopics(config: GiteaConfig, owner: String, repo: String, page: Int = 1): GiteaRequest[Page[String]] =
-    pagedGet(config, GiteaEndpoints.repoListTopics, List("repos", owner, repo, "topics"), Some(page), None,
-      pageQuery, GiteaResponseMapper.decodeTopicNamesPage)
+    pagedGet(
+      config = config,
+      endpoint = GiteaEndpoints.repoListTopics,
+      path = List("repos", owner, repo, "topics"),
+      requestedPage = Some(page),
+      requestedLimit = None,
+      query = _.query,
+      decodePage = windowed(GiteaResponseMapper.decodeTopicNamesPage)
+    )
 
   def repoNewPinAllowed(config: GiteaConfig, owner: String, repo: String): GiteaRequest[NewIssuePinsAllowed] =
     get(
@@ -664,7 +680,7 @@ object GiteaRequests:
       List("repos", owner, repo, "branches"),
       Some(page),
       None,
-      (currentPage, pageSize) => pageQuery(currentPage, pageSize) :+ ("q" -> query)
+      window => window.query :+ ("q" -> query)
     )
 
   def repoTags(config: GiteaConfig, owner: String, repo: String, page: Int = 1): GiteaRequest[Page[Tag]] =
@@ -747,7 +763,7 @@ object GiteaRequests:
       List("repos", owner, repo, "releases"),
       params.page,
       params.limit,
-      releaseQuery(params, _, _)
+      releaseQuery(params, _)
     )
 
   def repoReleases(config: GiteaConfig, owner: String, repo: String, page: Int): GiteaRequest[Page[Release]] =
@@ -864,13 +880,11 @@ object GiteaRequests:
       ref: String,
       params: CombinedStatusParams = CombinedStatusParams.default
   ): GiteaRequest[CombinedStatus] =
-    val (page, pageSize) = resolvedPaging(config, params.page, params.limit)
-
     get(
       config,
       GiteaEndpoints.repoGetCombinedStatusByRef,
       List("repos", owner, repo, "commits", ref, "status"),
-      pageQuery(page, pageSize),
+      resolvedPaging(config, params.page, params.limit).query,
       GiteaResponseMapper.decodeJson[CombinedStatus]
     )
 
@@ -887,7 +901,7 @@ object GiteaRequests:
       List("repos", owner, repo, "commits", ref, "statuses"),
       params.page,
       params.limit,
-      commitStatusQuery(params, _, _)
+      commitStatusQuery(params, _)
     )
 
   def repoStatuses(
@@ -903,7 +917,7 @@ object GiteaRequests:
       List("repos", owner, repo, "statuses", sha),
       params.page,
       params.limit,
-      commitStatusQuery(params, _, _)
+      commitStatusQuery(params, _)
     )
 
   def createStatus(
@@ -1131,7 +1145,7 @@ object GiteaRequests:
       List("repos", owner, repo, "pulls"),
       params.page,
       params.limit,
-      pullRequestQuery(params, _, _)
+      pullRequestQuery(params, _)
     )
 
   def createPullRequest(
@@ -1438,7 +1452,7 @@ object GiteaRequests:
       List("repos", owner, repo, "pulls", index.toString, "files"),
       params.page,
       params.limit,
-      pullRequestFilesQuery(params, _, _)
+      pullRequestFilesQuery(params, _)
     )
 
   def repoPullRequestCommits(
@@ -1454,7 +1468,7 @@ object GiteaRequests:
       List("repos", owner, repo, "pulls", index.toString, "commits"),
       params.page,
       params.limit,
-      pullRequestCommitsQuery(params, _, _)
+      pullRequestCommitsQuery(params, _)
     )
 
   def issues(config: GiteaConfig, owner: String, repo: String, params: IssueListParams = IssueListParams.default)
@@ -1465,7 +1479,7 @@ object GiteaRequests:
       List("repos", owner, repo, "issues"),
       params.page,
       params.limit,
-      issueQuery(params, _, _)
+      issueQuery(params, _)
     )
 
   def pinnedIssues(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Chunk[Issue]] =
@@ -1590,7 +1604,7 @@ object GiteaRequests:
       List("repos", owner, repo, "issues", "comments"),
       params.page,
       params.limit,
-      repositoryCommentQuery(params, _, _)
+      repositoryCommentQuery(params, _)
     )
 
   def issueComment(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Comment] =
@@ -1675,7 +1689,12 @@ object GiteaRequests:
 
   def issueBlocks(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
       : GiteaRequest[Page[Issue]] =
-    paginated[Issue](config, GiteaEndpoints.issueListBlocks, List("repos", owner, repo, "issues", index.toString, "blocks"), page)
+    paginated[Issue](
+      config = config,
+      endpoint = GiteaEndpoints.issueListBlocks,
+      path = List("repos", owner, repo, "issues", index.toString, "blocks"),
+      page = page
+    )
 
   def createIssueBlocking(
       config: GiteaConfig,
@@ -1709,7 +1728,12 @@ object GiteaRequests:
 
   def issueDependencies(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
       : GiteaRequest[Page[Issue]] =
-    paginated[Issue](config, GiteaEndpoints.issueListIssueDependencies, List("repos", owner, repo, "issues", index.toString, "dependencies"), page)
+    paginated[Issue](
+      config = config,
+      endpoint = GiteaEndpoints.issueListIssueDependencies,
+      path = List("repos", owner, repo, "issues", index.toString, "dependencies"),
+      page = page
+    )
 
   def createIssueDependency(
       config: GiteaConfig,
@@ -1842,7 +1866,12 @@ object GiteaRequests:
 
   def issueReactions(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
       : GiteaRequest[Page[Reaction]] =
-    paginated[Reaction](config, GiteaEndpoints.issueGetIssueReactions, List("repos", owner, repo, "issues", index.toString, "reactions"), page)
+    paginated[Reaction](
+      config = config,
+      endpoint = GiteaEndpoints.issueGetIssueReactions,
+      path = List("repos", owner, repo, "issues", index.toString, "reactions"),
+      page = page
+    )
 
   def postIssueReaction(
       config: GiteaConfig,
@@ -1876,7 +1905,12 @@ object GiteaRequests:
 
   def issueSubscriptions(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
       : GiteaRequest[Page[User]] =
-    paginated[User](config, GiteaEndpoints.issueSubscriptions, List("repos", owner, repo, "issues", index.toString, "subscriptions"), page)
+    paginated[User](
+      config = config,
+      endpoint = GiteaEndpoints.issueSubscriptions,
+      path = List("repos", owner, repo, "issues", index.toString, "subscriptions"),
+      page = page
+    )
 
   def issueSubscription(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[WatchInfo] =
     get(
@@ -1928,7 +1962,7 @@ object GiteaRequests:
       List("repos", owner, repo, "issues", index.toString, "times"),
       params.page,
       params.limit,
-      trackedTimeQuery(params, _, _)
+      trackedTimeQuery(params, _)
     )
 
   def addIssueTrackedTime(
@@ -2000,7 +2034,7 @@ object GiteaRequests:
       List("notifications"),
       params.page,
       params.limit,
-      notificationQuery(params, _, _)
+      notificationQuery(params, _)
     )
 
   def notificationCount(config: GiteaConfig): GiteaRequest[NotificationCount] =
@@ -2037,6 +2071,12 @@ object GiteaRequests:
       page = page
     )
 
+  /** Attaches a JSON body to a caller-built sttp request, with the config's JSON headers
+    * (auth, `User-Agent`, `X-Gitea-OTP`) and the OTP redirect containment of [[redirectPolicy]].
+    *
+    * Unlike requests built as a [[GiteaRequest]], it does not apply the response body-size cap,
+    * the read timeout or retries; the caller owns those.
+    */
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
     redirectPolicy(config, withJson(request, json).headers(config.headersAccepting(Accept.Json)))
 
@@ -2091,10 +2131,14 @@ object GiteaRequests:
     * actually set an OTP.
     */
   private[gitea4s] def redirectPolicy[T](config: GiteaConfig, request: PartialRequest[T]): PartialRequest[T] =
-    if config.otp.isDefined then request.followRedirects(false) else request
+    containingOtp(config, request)
 
   /** [[redirectPolicy]] for a request that already has a method and URI. */
   private def redirectPolicy[T](config: GiteaConfig, request: Request[T]): Request[T] =
+    containingOtp(config, request)
+
+  /** The one body behind both [[redirectPolicy]] overloads. */
+  private def containingOtp[PR <: PartialRequestBuilder[PR, ?]](config: GiteaConfig, request: PR): PR =
     if config.otp.isDefined then request.followRedirects(false) else request
 
   /** Finishes a JSON request with what every endpoint shares: the string
@@ -2195,7 +2239,11 @@ object GiteaRequests:
     BinaryTarget(GiteaEndpoints.repoGetRawFile, List("repos", owner, repo, "raw", filepath), contentsQuery(params))
 
   private def mediaFileTarget(owner: String, repo: String, filepath: String, params: ContentsParams): BinaryTarget =
-    BinaryTarget(GiteaEndpoints.repoGetRawFileOrLFS, List("repos", owner, repo, "media", filepath), contentsQuery(params))
+    BinaryTarget(
+      endpoint = GiteaEndpoints.repoGetRawFileOrLFS,
+      path = List("repos", owner, repo, "media", filepath),
+      query = contentsQuery(params)
+    )
 
   private def archiveTarget(owner: String, repo: String, archive: String, params: ArchiveParams): BinaryTarget =
     BinaryTarget(GiteaEndpoints.repoGetArchive, List("repos", owner, repo, "archive", archive), archiveQuery(params))
@@ -2312,18 +2360,18 @@ object GiteaRequests:
   private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
     GiteaConfigParsing.stripUserInfo(baseUrl).addPath(List("api", "v1") ++ path).addParams(query*)
 
-  private def issueQuery(params: IssueListParams, page: Int, pageSize: Int): List[(String, String)] =
-    (List(
-      params.state.map(state => "state" -> state.jsonValue),
+  private def issueQuery(params: IssueListParams, window: PageWindow): List[(String, String)] =
+    List(
+      params.state.map(state => "state" -> state.queryValue),
       nonEmptyCsv("labels", params.labels),
-      params.q.map("q" -> _),
+      optionalParam("q", params.q),
       params.issueType.map(issueType => "type" -> issueType.queryValue),
       nonEmptyCsv("milestones", params.milestones)
-    ) ++ sinceBefore(params.since, params.before) ++ List(
-      params.createdBy.map("created_by" -> _),
-      params.assignedBy.map("assigned_by" -> _),
-      params.mentionedBy.map("mentioned_by" -> _)
-    )).flatten ++ pageQuery(page, pageSize)
+    ).flatten ++ sinceBefore(params.since, params.before) ++ List(
+      optionalParam("created_by", params.createdBy),
+      optionalParam("assigned_by", params.assignedBy),
+      optionalParam("mentioned_by", params.mentionedBy)
+    ).flatten ++ window.query
 
   private def workflowRunsQuery(params: WorkflowRunsParams): List[(String, String)] =
     List(
@@ -2345,56 +2393,44 @@ object GiteaRequests:
       optionalParam("limit", params.limit)
     ).flatten
 
-  private def userSearchQuery(params: UserSearchParams, page: Int, pageSize: Int): List[(String, String)] =
+  private def userSearchQuery(params: UserSearchParams, window: PageWindow): List[(String, String)] =
     List(
-      params.q.map("q" -> _),
-      params.uid.map(uid => "uid" -> uid.toString),
-    ).flatten ++ pageQuery(page, pageSize)
+      optionalParam("q", params.q),
+      optionalParam("uid", params.uid),
+    ).flatten ++ window.query
 
-  private def pullRequestQuery(params: PullRequestListParams, page: Int, pageSize: Int): List[(String, String)] =
+  private def pullRequestQuery(params: PullRequestListParams, window: PageWindow): List[(String, String)] =
     List(
-      params.baseBranch.map("base_branch" -> _),
+      optionalParam("base_branch", params.baseBranch),
       params.state.map(state => "state" -> state.queryValue),
       params.sort.map(sort => "sort" -> sort.queryValue),
       optionalParam("milestone", params.milestone),
-      params.poster.map("poster" -> _),
-    ).flatten ++ pageQuery(page, pageSize) ++ params.labels.map(label => "labels" -> label.toString)
+      optionalParam("poster", params.poster),
+    ).flatten ++ window.query ++ params.labels.map(label => "labels" -> label.toString)
 
-  private def releaseQuery(params: ReleaseListParams, page: Int, pageSize: Int): List[(String, String)] =
+  private def releaseQuery(params: ReleaseListParams, window: PageWindow): List[(String, String)] =
     List(
       optionalParam("draft", params.draft),
       optionalParam("pre-release", params.preRelease),
-    ).flatten ++ pageQuery(page, pageSize)
+    ).flatten ++ window.query
 
-  private def pullRequestFilesQuery(
-      params: PullRequestFilesParams,
-      page: Int,
-      pageSize: Int
-  ): List[(String, String)] =
+  private def pullRequestFilesQuery(params: PullRequestFilesParams, window: PageWindow): List[(String, String)] =
     List(
-      params.skipTo.map("skip-to" -> _),
+      optionalParam("skip-to", params.skipTo),
       params.whitespace.map(value => "whitespace" -> value.queryValue),
-    ).flatten ++ pageQuery(page, pageSize)
+    ).flatten ++ window.query
 
-  private def pullRequestCommitsQuery(
-      params: PullRequestCommitsParams,
-      page: Int,
-      pageSize: Int
-  ): List[(String, String)] =
-    pageQuery(page, pageSize) ++ List(
+  private def pullRequestCommitsQuery(params: PullRequestCommitsParams, window: PageWindow): List[(String, String)] =
+    window.query ++ List(
       optionalParam("verification", params.verification),
       optionalParam("files", params.files)
     ).flatten
 
-  private def commitStatusQuery(
-      params: CommitStatusListParams,
-      page: Int,
-      pageSize: Int
-  ): List[(String, String)] =
+  private def commitStatusQuery(params: CommitStatusListParams, window: PageWindow): List[(String, String)] =
     List(
       params.sort.map(sort => "sort" -> sort.queryValue),
       params.state.map(state => "state" -> state.queryValue),
-    ).flatten ++ pageQuery(page, pageSize)
+    ).flatten ++ window.query
 
   private def singleCommitQuery(params: SingleCommitParams): List[(String, String)] =
     List(
@@ -2417,38 +2453,30 @@ object GiteaRequests:
     ).flatten
 
   private def contentsQuery(params: ContentsParams): List[(String, String)] =
-    params.ref.map("ref" -> _).toList
+    optionalParam("ref", params.ref).toList
 
   private def archiveQuery(params: ArchiveParams): List[(String, String)] =
     params.path.map(value => "path" -> value).toList
 
-  private def notificationQuery(params: NotificationListParams, page: Int, pageSize: Int): List[(String, String)] =
-    (optionalParam("all", params.all) :: sinceBefore(params.since, params.before)).flatten ++ pageQuery(page, pageSize) ++
+  private def notificationQuery(params: NotificationListParams, window: PageWindow): List[(String, String)] =
+    optionalParam("all", params.all).toList ++ sinceBefore(params.since, params.before) ++ window.query ++
       params.statusTypes.map(statusType => "status-types" -> statusType.queryValue) ++
       params.subjectTypes.map(subjectType => "subject-type" -> subjectType.queryValue)
 
   private def issueCommentQuery(params: IssueCommentListParams): List[(String, String)] =
-    sinceBefore(params.since, params.before).flatten
+    sinceBefore(params.since, params.before)
 
-  private def repositoryCommentQuery(
-      params: RepositoryCommentListParams,
-      page: Int,
-      pageSize: Int
-  ): List[(String, String)] =
-    sinceBefore(params.since, params.before).flatten ++ pageQuery(page, pageSize)
+  private def repositoryCommentQuery(params: RepositoryCommentListParams, window: PageWindow): List[(String, String)] =
+    sinceBefore(params.since, params.before) ++ window.query
 
-  private def trackedTimeQuery(
-      params: IssueTrackedTimeListParams,
-      page: Int,
-      pageSize: Int
-  ): List[(String, String)] =
-    (params.user.map("user" -> _) :: sinceBefore(params.since, params.before)).flatten ++ pageQuery(page, pageSize)
+  private def trackedTimeQuery(params: IssueTrackedTimeListParams, window: PageWindow): List[(String, String)] =
+    optionalParam("user", params.user).toList ++ sinceBefore(params.since, params.before) ++ window.query
 
   private def optionalParam[A](name: String, value: Option[A]): Option[(String, String)] =
     value.map(present => name -> present.toString)
 
-  private def sinceBefore[S, B](since: Option[S], before: Option[B]): List[Option[(String, String)]] =
-    List(optionalParam("since", since), optionalParam("before", before))
+  private def sinceBefore(since: Option[Instant], before: Option[Instant]): List[(String, String)] =
+    List(optionalParam("since", since), optionalParam("before", before)).flatten
 
   private def nonEmptyCsv(name: String, values: Chunk[String]): Option[(String, String)] =
     Option.when(values.nonEmpty)(name -> values.mkString(","))
@@ -2469,9 +2497,17 @@ object GiteaRequests:
       path: List[String],
       requestedPage: Option[Int],
       requestedLimit: Option[Int],
-      query: (Int, Int) => List[(String, String)] = pageQuery
+      query: PageWindow => List[(String, String)] = _.query
   ): GiteaRequest[Page[A]] =
-    pagedGet(config, endpoint, path, requestedPage, requestedLimit, query, GiteaResponseMapper.decodePage[A])
+    pagedGet(
+      config,
+      endpoint,
+      path,
+      requestedPage,
+      requestedLimit,
+      query,
+      windowed(GiteaResponseMapper.decodePage[A])
+    )
 
   /** A paged GET with a caller-chosen page decoder, for replies wrapped in an envelope.
     *
@@ -2484,23 +2520,31 @@ object GiteaRequests:
       path: List[String],
       requestedPage: Option[Int],
       requestedLimit: Option[Int],
-      query: (Int, Int) => List[(String, String)],
-      decodePage: (Response[String], Int, Int) => Either[GiteaError, Page[A]]
+      query: PageWindow => List[(String, String)],
+      decodePage: (Response[String], PageWindow) => Either[GiteaError, Page[A]]
   ): GiteaRequest[Page[A]] =
-    val (page, pageSize) = resolvedPaging(config, requestedPage, requestedLimit)
+    val window = resolvedPaging(config, requestedPage, requestedLimit)
 
-    get(config, endpoint, path, query(page, pageSize), decodePage(_, page, pageSize))
+    get(config, endpoint, path, query(window), decodePage(_, window))
+
+  /** Adapts a mapper page decoder to the resolved window, so its page and size come from one value. */
+  private def windowed[A](
+      decode: (Response[String], Int, Int) => Either[GiteaError, Page[A]]
+  ): (Response[String], PageWindow) => Either[GiteaError, Page[A]] =
+    (response, window) => decode(response, window.page, window.size)
 
   /** The page and size actually sent: page 1 and `GiteaConfig.pageSize` fill whichever is absent. */
   private def resolvedPaging(
       config: GiteaConfig,
       requestedPage: Option[Int],
       requestedLimit: Option[Int]
-  ): (Int, Int) =
-    (requestedPage.getOrElse(1), requestedLimit.getOrElse(config.pageSize))
+  ): PageWindow =
+    PageWindow(page = requestedPage.getOrElse(1), size = requestedLimit.getOrElse(config.pageSize))
 
-  private def pageQuery(page: Int, pageSize: Int): List[(String, String)] =
-    List(
-      "page" -> page.toString,
-      "limit" -> pageSize.toString
-    )
+  /** The resolved page number and page size, named so the two cannot be swapped. */
+  private final case class PageWindow(page: Int, size: Int):
+    def query: List[(String, String)] =
+      List(
+        "page" -> page.toString,
+        "limit" -> size.toString
+      )

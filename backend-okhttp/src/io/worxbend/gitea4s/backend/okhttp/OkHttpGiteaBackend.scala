@@ -90,10 +90,11 @@ object OkHttpGiteaBackend:
     * `GiteaConfig.timeout`), fills in a call timeout when the caller left it
     * unset, and turns OkHttp's own redirect following off — see
     * `withRequestReadTimeout`. The caller's instance is not mutated.
+    *
+    * A timeout that OkHttp rejects (call `GiteaConfig.validated` first) makes
+    * the layer die when it is built, because the layer's error type is `Nothing`.
     */
   def usingClient(okHttpClient: OkHttpClient): ZLayer[GiteaConfig, Nothing, GiteaClient] =
-    // The public layer type fixes the error to Nothing, so a timeout OkHttp
-    // rejects on a borrowed client is a configuration defect.
     clientLayer(config => ZIO.attempt(withRequestReadTimeout(okHttpClient, config)).orDie)
 
   /** `usingClient(okHttpClient)` with the configuration supplied directly; the client stays borrowed. */
@@ -111,7 +112,9 @@ object OkHttpGiteaBackend:
         config <- ZIO.service[GiteaConfig]
         executionContext <- backendExecutionContext
         client <- acquire(config)
-        backend <- scopedBackend(OkHttpFutureBackend.usingClient(client)(using executionContext))
+        // Deliberate defect: sttp failing to wrap an already built client is a bug, not a request error.
+        delegate <- ZIO.attempt(OkHttpFutureBackend.usingClient(client)(using executionContext)).orDie
+        backend <- scopedBackend(delegate)
       yield GiteaClient.fromBackend(config, backend)
     }
 
@@ -270,7 +273,7 @@ object OkHttpGiteaBackend:
     client.dispatcher().executorService().shutdown()
     client.connectionPool().evictAll()
 
-  private def scopedBackend(delegate: => Backend[Future]): ZIO[Scope, Nothing, Backend[Task]] =
+  private def scopedBackend(delegate: Backend[Future]): ZIO[Scope, Nothing, Backend[Task]] =
     // The backend never owns the OkHttpClient, so close is a no-op today; an
     // unexpected failure is surfaced as a defect, as in `scopedOwnedClient`.
     ZIO.acquireRelease(ZIO.succeed(FutureToZioBackend(delegate)))(_.close().orDie)

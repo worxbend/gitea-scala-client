@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.backend.zio
 
-import io.worxbend.gitea4s.GiteaConfig
+import io.worxbend.gitea4s.{CredentialHeaders, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ContentsParams, GiteaRequests}
 import io.worxbend.gitea4s.model.Auth
@@ -238,7 +238,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
             backend =
               streamStub.thenRespondF { request =>
                 followRedirects.set(Some(request.options.followRedirects)) *>
-                  otpHeader.set(request.header("X-Gitea-OTP")) *>
+                  otpHeader.set(request.header(CredentialHeaders.Otp)) *>
                   ZIO.succeed(ResponseStub.adjust(body))
               }
             _ <- ZioGiteaDownloads(downloadConfig, backend).rawFile("alice", "api", "README.md").runDrain

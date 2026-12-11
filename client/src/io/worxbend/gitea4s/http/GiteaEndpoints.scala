@@ -1,5 +1,11 @@
 package io.worxbend.gitea4s.http
 
+/** Every hand-written Gitea operation: those the generator cannot model, plus the ones served by hand-written
+  * builders in [[GiteaRequests]].
+  *
+  * `tools/generate_contract.py` skips any operation id declared here, so each operation has exactly one endpoint.
+  * [[all]] is `GeneratedEndpoints.all` plus these, and is audited against the vendored OpenAPI spec.
+  */
 object GiteaEndpoints:
   val downloadArtifact: GiteaEndpoint =
     GiteaEndpoint(
@@ -63,7 +69,13 @@ object GiteaEndpoints:
     GiteaEndpoint("GET", "/settings/api", "getGeneralAPISettings", Nil, "#/responses/GeneralAPISettings")
 
   val getGeneralAttachmentSettings: GiteaEndpoint =
-    GiteaEndpoint("GET", "/settings/attachment", "getGeneralAttachmentSettings", Nil, "#/responses/GeneralAttachmentSettings")
+    GiteaEndpoint(
+      "GET",
+      "/settings/attachment",
+      "getGeneralAttachmentSettings",
+      Nil,
+      "#/responses/GeneralAttachmentSettings"
+    )
 
   val getGeneralRepositorySettings: GiteaEndpoint =
     GiteaEndpoint("GET", "/settings/repository", "getGeneralRepositorySettings", Nil, "#/responses/GeneralRepoSettings")
@@ -297,7 +309,13 @@ object GiteaEndpoints:
     )
 
   val repoListGitHooks: GiteaEndpoint =
-    GiteaEndpoint("GET", "/repos/{owner}/{repo}/hooks/git", "repoListGitHooks", repoGet.parameters, "#/responses/GitHookList")
+    GiteaEndpoint(
+      "GET",
+      "/repos/{owner}/{repo}/hooks/git",
+      "repoListGitHooks",
+      repoGet.parameters,
+      "#/responses/GitHookList"
+    )
 
   val repoGetGitHook: GiteaEndpoint =
     GiteaEndpoint(
@@ -328,8 +346,11 @@ object GiteaEndpoints:
 
   val repoEditTagProtection: GiteaEndpoint =
     GiteaEndpoint(
-      "PATCH", repoDeleteTagProtection.path, "repoEditTagProtection",
-      repoDeleteTagProtection.parameters :+ GiteaParameter("body", "body", required = false), "#/responses/TagProtection"
+      "PATCH",
+      repoDeleteTagProtection.path,
+      "repoEditTagProtection",
+      repoDeleteTagProtection.parameters :+ GiteaParameter("body", "body", required = false),
+      "#/responses/TagProtection"
     )
 
   val repoTransfer: GiteaEndpoint =
@@ -607,8 +628,11 @@ object GiteaEndpoints:
 
   val repoCreateBranchProtection: GiteaEndpoint =
     GiteaEndpoint(
-      "POST", repoListBranchProtection.path, "repoCreateBranchProtection",
-      repoListBranchProtection.parameters :+ GiteaParameter("body", "body", required = false), "#/responses/BranchProtection"
+      "POST",
+      repoListBranchProtection.path,
+      "repoCreateBranchProtection",
+      repoListBranchProtection.parameters :+ GiteaParameter("body", "body", required = false),
+      "#/responses/BranchProtection"
     )
 
   val repoUpdateBranchProtectionPriories: GiteaEndpoint =
@@ -618,12 +642,21 @@ object GiteaEndpoints:
     )
 
   val repoDeleteBranchProtection: GiteaEndpoint =
-    GiteaEndpoint("DELETE", repoGetBranchProtection.path, "repoDeleteBranchProtection", repoGetBranchProtection.parameters, "#/responses/empty")
+    GiteaEndpoint(
+      "DELETE",
+      repoGetBranchProtection.path,
+      "repoDeleteBranchProtection",
+      repoGetBranchProtection.parameters,
+      "#/responses/empty"
+    )
 
   val repoEditBranchProtection: GiteaEndpoint =
     GiteaEndpoint(
-      "PATCH", repoGetBranchProtection.path, "repoEditBranchProtection",
-      repoGetBranchProtection.parameters :+ GiteaParameter("body", "body", required = false), "#/responses/BranchProtection"
+      "PATCH",
+      repoGetBranchProtection.path,
+      "repoEditBranchProtection",
+      repoGetBranchProtection.parameters :+ GiteaParameter("body", "body", required = false),
+      "#/responses/BranchProtection"
     )
 
   val repoListReleases: GiteaEndpoint =

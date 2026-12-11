@@ -4,21 +4,20 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
 
-/** Generated Gitea operations.
+/** Generated Gitea Admin operations, served as `client.admin`.
   *
-  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
-  * non-success status, on a transport failure or timeout, and on a body that does not decode.
-  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`
-  * times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient
-  * transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent
-  * write opts in by taking its request from the matching `Generated*Requests` builder, calling
-  * `copy(retryable = true)` and running it with
-  * `GiteaRequestExecutor.fromConfig(config, backend).send(...)`.
-  * Interrupting the effect interrupts the call and any pending retry; it is not reported as a
-  * `GiteaError`.
+  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a non-success status, on a
+  * transport failure or timeout, and on a body that does not decode. A GET or HEAD that fails with a retryable error is
+  * retried up to `GiteaConfig.maxRetries` times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set:
+  * a transient transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent write opts in
+  * by taking its request from `GeneratedAdminRequests`, calling `copy(retryable = true)` and running it with
+  * [[io.worxbend.gitea4s.http.GiteaRequestRunner]]: `GiteaRequestRunner.fromConfig(config, backend).send(...)`.
+  * Interrupting the effect interrupts the call and any pending retry; it is not reported as a `GiteaError`.
   *
-  * Methods returning `Chunk` issue one request and return that single response; they do not
-  * follow further pages, even when they take `page` and `limit`.
+  * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
+  * when they take `page` and `limit`.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait AdminOperations:
   /** List cron tasks. `GET /admin/cron`.

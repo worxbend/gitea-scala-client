@@ -4,6 +4,10 @@ import java.time.Instant
 
 import zio.json.*
 
+/** State of a commit status check: `CommitStatus.status`, `CombinedStatus.state` and `CreateStatusOption.state`.
+  *
+  * Decoding is lenient in `Option` fields (an unknown value reads as `None`) and strict elsewhere.
+  */
 enum CommitStatusState(val jsonValue: String):
   case Pending extends CommitStatusState("pending")
   case Success extends CommitStatusState("success")

@@ -1,8 +1,8 @@
 package io.worxbend.gitea4s.http
 
-/** Contract metadata of every generated Gitea operation, one `GiteaEndpoint` per spec operation the generator owns. The
-  * hand-written exceptional operations (artifact download and attachment uploads) are catalogued in `GiteaEndpoints`
-  * instead.
+/** Contract metadata of every generated Gitea operation, one `GiteaEndpoint` per spec operation the generator owns.
+  * Every hand-written operation, including the exceptional artifact download and attachment uploads, is catalogued in
+  * `GiteaEndpoints` instead; the generator skips any operation id declared there.
   */
 object GeneratedEndpoints:
   val listAdminWorkflowJobs: GiteaEndpoint = GiteaEndpoint(
@@ -3268,8 +3268,8 @@ object GeneratedEndpoints:
 
   val getVersion: GiteaEndpoint = GiteaEndpoint("GET", "/version", "getVersion", List(), "#/responses/ServerVersion")
 
-  /** Every generated spec operation, in spec order. It excludes the exceptional operations in `GiteaEndpoints`
-    * (artifact download and attachment uploads).
+  /** Every generated spec operation, in spec order. It excludes every hand-written operation catalogued in
+    * `GiteaEndpoints`, including the exceptional artifact download and attachment uploads.
     */
   val all: List[GiteaEndpoint] = List(
     listAdminWorkflowJobs,

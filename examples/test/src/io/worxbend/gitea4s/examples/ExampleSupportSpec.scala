@@ -1,7 +1,7 @@
 package io.worxbend.gitea4s.examples
 
 import io.worxbend.gitea4s.GiteaConfigError
-import io.worxbend.gitea4s.model.User
+import io.worxbend.gitea4s.model.{PullRequest, User}
 import zio.{UIO, ZIO}
 import zio.test.*
 
@@ -23,10 +23,8 @@ object ExampleSupportSpec extends ZIOSpecDefault:
           output <- TestConsole.output
         yield assertTrue(
           result.isRight,
-          output.size == 3,
-          output(0).startsWith("gitea4s targets Gitea API "),
-          output(1) == credentialsHint,
-          output(2) == "Set GITEA_OWNER and GITEA_REPO to list things.\n"
+          output.headOption.exists(_.startsWith("gitea4s targets Gitea API ")),
+          output.drop(1).toList == List(credentialsHint, "Set GITEA_OWNER and GITEA_REPO to list things.\n")
         )
       },
       test("a malformed GITEA_PAGE_SIZE fails the example with the config error and never prints the token") {
@@ -49,9 +47,8 @@ object ExampleSupportSpec extends ZIOSpecDefault:
           output <- TestConsole.output
         yield assertTrue(
           result.isRight,
-          output.size == 2,
-          output(0).startsWith("gitea4s targets Gitea API "),
-          output(1) == "Set GITEA_OWNER and GITEA_REPO to list things.\n"
+          output.headOption.exists(_.startsWith("gitea4s targets Gitea API ")),
+          output.drop(1).toList == List("Set GITEA_OWNER and GITEA_REPO to list things.\n")
         )
       },
       test("a lone GITEA_USERNAME fails with a config error instead of printing the credentials hint") {
@@ -61,7 +58,9 @@ object ExampleSupportSpec extends ZIOSpecDefault:
           result <- ExampleSupport.runExample("Listing")(_ => unusedOutput).either
           output <- TestConsole.output
         yield assertTrue(
-          result.left.toOption.exists(_.isInstanceOf[GiteaConfigError]),
+          result.left.toOption
+            .collect { case GiteaConfigError.InvalidCredentialEnv(reason) => reason }
+            .exists(_.contains("GITEA_PASSWORD")),
           !output.contains(credentialsHint)
         )
       },
@@ -74,6 +73,19 @@ object ExampleSupportSpec extends ZIOSpecDefault:
           ).either
           output <- TestConsole.output
         yield assertTrue(result.isRight, output.lastOption.contains("query=[alice]\n"))
+      },
+      test("a listing line holding a control character is printed with '?' instead") {
+        val pullRequest = PullRequest(number = Some(5L), title = Some("a\u001b[2Jb"))
+        for
+          _ <- putLiveCredentials
+          result <- ExampleSupport.runExample("Listing")(_ =>
+            ZIO.succeed(ExampleSupport.listing("Pull requests", Seq(pullRequest))(ExampleFormat.pullRequestSummary))
+          ).either
+          output <- TestConsole.output
+        yield assertTrue(
+          result.isRight,
+          output.drop(1).toList == List("Pull requests: 1\n", "- #5 [unknown] a?[2Jb\n")
+        )
       },
       test("ListMyRepos fails with an unusable response when GET /user has no login") {
         for result <- ListMyRepos.requireLogin(User()).either

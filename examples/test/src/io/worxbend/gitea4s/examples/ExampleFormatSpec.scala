@@ -80,6 +80,18 @@ object ExampleFormatSpec extends ZIOSpecDefault:
         val described = ExampleFormat.describeFailure(IllegalStateException())
         assertTrue(described == "backend initialization failed: java.lang.IllegalStateException")
       },
+      test("a throwable with a blank message is described by its class name") {
+        val described = ExampleFormat.describeFailure(IllegalStateException("  "))
+        assertTrue(described == "backend initialization failed: java.lang.IllegalStateException")
+      },
+      test("a throwable message with control characters is printed safely") {
+        val described = ExampleFormat.describeFailure(IllegalStateException("boom\u001b[2J"))
+        assertTrue(described == "backend initialization failed: boom?[2J")
+      },
+      test("printable replaces the escape in a pull request title") {
+        val summary = ExampleFormat.pullRequestSummary(PullRequest(number = Some(5L), title = Some("a\u001b[2Jb")))
+        assertTrue(ExampleFormat.printable(summary) == "#5 [unknown] a?[2Jb")
+      },
       test("an unusable response is described by its printable message") {
         assertTrue(ExampleFormat.describeFailure(UnusableResponse("no\u0007login")) == "no?login")
       }

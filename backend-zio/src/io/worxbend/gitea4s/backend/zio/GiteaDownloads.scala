@@ -14,7 +14,6 @@ import sttp.client4.*
 import zio.{Chunk, Clock, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}
 import zio.stream.ZStream
 
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeoutException
 
 /** Streaming binary downloads, exposed only on `backend-zio`.
@@ -33,7 +32,8 @@ import java.util.concurrent.TimeoutException
   * exit such as `runHead`, `take(n)` or interruption cancels the download instead
   * of reading the rest of the body. An interruption before the response headers
   * arrive waits for them, bounded by `GiteaConfig.timeout` (the JDK request
-  * timeout); once the headers are in, it cancels at once. The value cannot be
+  * timeout) per request, including each redirect that is followed; once the
+  * headers are in, it cancels at once. The value cannot be
   * replayed: running it a second time sends a second request rather than
   * re-reading the first response.
   *
@@ -48,14 +48,18 @@ import java.util.concurrent.TimeoutException
   * A stalled download fails rather than hanging. The budget measures the gap
   * between chunks, not the total download time, so an archive that takes an
   * hour to arrive is never penalised as long as it keeps arriving — see
-  * [[ZioGiteaDownloads.stallTimeout]].
+  * [[ZioGiteaDownloads.stallTimeout]]. A non-2xx answer whose error body
+  * stalls or breaks before it is read fails with that `TransportError` rather
+  * than the `GiteaError` its status maps to.
   */
 trait GiteaDownloads:
   /** Streams `filepath` of `owner/repo` from `GET /repos/{owner}/{repo}/raw/{filepath}`,
     * at the ref named in `params` (the default branch when unset).
     *
     * A non-2xx answer fails the stream with the `GiteaError` its status maps to;
-    * a body that stalls fails it with `TransportError(TimeoutException)`.
+    * a body that stalls fails it with `TransportError(TimeoutException)`. A
+    * non-2xx answer whose error body stalls or breaks before it is read fails
+    * with that `TransportError` instead of the status-mapped error.
     */
   def rawFile(
       owner: String,
@@ -154,11 +158,12 @@ final class ZioGiteaDownloads private (
   ): ZStream[Any, GiteaError, Byte] =
     ZStream.fromZIO(
       errorBody
-        .take(ZioGiteaDownloads.errorBodyReadLimitBytes)
+        .take(GiteaResponseMapper.errorBodyLimitBytes)
         .runCollect
         .flatMap { bytes =>
-          val text = String(bytes.toArray, StandardCharsets.UTF_8)
-          Clock.instant.flatMap(now => ZIO.fail(GiteaResponseMapper.toError(response.copy(body = text), now)))
+          Clock.instant.flatMap(now =>
+            ZIO.fail(GiteaResponseMapper.bytesToError(response.copy(body = bytes.toArray), now))
+          )
         }
     )
 
@@ -235,15 +240,6 @@ object ZioGiteaDownloads:
       stallTimeout: Duration
   ): ZioGiteaDownloads =
     new ZioGiteaDownloads(config, backend, stallTimeout)
-
-  /** How much of a non-2xx body is read before it is mapped to a `GiteaError`.
-    *
-    * `GiteaResponseMapper` keeps at most [[GiteaError.maxBodyChars]] chars of an
-    * error body. A UTF-8 char takes at most 3 bytes (a 4-byte sequence yields 2
-    * chars), so four bytes per kept char covers the kept text even after a cut
-    * through the final sequence.
-    */
-  private val errorBodyReadLimitBytes: Int = GiteaError.maxBodyChars * 4
 
   private def stalled(after: Duration): GiteaError =
     GiteaError.TransportError(

@@ -109,9 +109,13 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             releaseId <- liveEnvLong(Env.releaseId)
             expectedAssetId <- optionalLiveEnvLong(Env.releaseAssetId)
             assets <- client.releases.assets(repository.owner, repository.repo, releaseId)
-          yield expectedAssetId match
-            case Some(assetId) => assertTrue(assets.exists(_.id.contains(assetId)))
-            case None          => assertTrue(assets.forall(_.id.exists(_ > 0L)))
+            result <- expectedAssetId match
+              case Some(assetId) => ZIO.succeed(assertTrue(assets.exists(_.id.contains(assetId))))
+              case None =>
+                ZIO
+                  .when(assets.isEmpty)(ZIO.fail(LiveSettingError.Missing(releaseWithAssetPrecondition)))
+                  .as(assertTrue(assets.forall(_.id.exists(_ > 0L))))
+          yield result
         }
       } @@ requiresRepositoryEnv(Env.releaseId),
       test("loads configured release asset metadata through the live backend") {
@@ -156,6 +160,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     override def toString: String = message
 
   private val ownedRepositoryPrecondition: String = "a repository owned by the live account"
+  private val releaseWithAssetPrecondition: String = "a release with at least one asset"
 
   /** The process environment, read once; it does not change while the suite runs. */
   private val environment: Map[String, String] = sys.env.toMap

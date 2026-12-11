@@ -42,6 +42,22 @@ object BranchProtectionModelSpec extends ZIOSpecDefault:
     unprotectedFilePatterns = Some("README.md")
   )
 
+  private val listFields = Set(
+    "approvals_whitelist_teams", "approvals_whitelist_username", "bypass_allowlist_teams",
+    "bypass_allowlist_usernames", "force_push_allowlist_teams", "force_push_allowlist_usernames",
+    "merge_whitelist_teams", "merge_whitelist_usernames", "push_whitelist_teams",
+    "push_whitelist_usernames", "status_check_contexts"
+  )
+  private val patternFields = Set("protected_file_patterns", "unprotected_file_patterns")
+  private val longFields = Set("priority", "required_approvals")
+
+  /** A non-default value for a shared field, unique to that field where its type allows. */
+  private def distinctValue(name: String): Json =
+    if listFields(name) then Json.Arr(Json.Str(name))
+    else if patternFields(name) then Json.Str(name)
+    else if longFields(name) then Json.Num(7L)
+    else Json.Bool(true)
+
   def spec =
     suite("branch protection models")(
       test("create and edit cover all schema fields and keep false, zero, and empty lists") {
@@ -94,15 +110,8 @@ object BranchProtectionModelSpec extends ZIOSpecDefault:
         )
       },
       test("response round-trips every current response field") {
-        val listFields = Set(
-          "approvals_whitelist_teams", "approvals_whitelist_username", "bypass_allowlist_teams",
-          "bypass_allowlist_usernames", "force_push_allowlist_teams", "force_push_allowlist_usernames",
-          "merge_whitelist_teams", "merge_whitelist_usernames", "push_whitelist_teams",
-          "push_whitelist_usernames", "status_check_contexts"
-        )
-        val stringFields = Set("branch_name", "rule_name", "protected_file_patterns", "unprotected_file_patterns")
+        val stringFields = patternFields ++ Set("branch_name", "rule_name")
         val dateFields = Set("created_at", "updated_at")
-        val longFields = Set("priority", "required_approvals")
         val allFields = branchProtectionSharedFields ++ Set("branch_name", "rule_name", "created_at", "updated_at")
         val fields = allFields.toList.sorted.map { name =>
           val value =
@@ -123,6 +132,17 @@ object BranchProtectionModelSpec extends ZIOSpecDefault:
           protection.flatMap(value => topLevelSet(value.settings.toJson)) == Right(branchProtectionSharedFields),
           protection.map(_.settings) == Right(settings)
         )
+      },
+      test("settings maps each shared field to itself, not to a sibling") {
+        // One field set per decode, so two swapped mappings cannot hide behind equal fixture values.
+        val names = branchProtectionSharedFields.toList.sorted
+        val actual = names.map { name =>
+          val onlyThisField = Json.Obj(name -> distinctValue(name)).toJson
+          name -> onlyThisField.fromJson[BranchProtection].flatMap(_.settings.toJsonAST)
+        }
+        val expected = names.map(name => name -> Right(Json.Obj(name -> distinctValue(name))))
+
+        assertTrue(actual == expected)
       },
       test("priority request uses the documented ids field") {
         assertTrue(UpdateBranchProtectionPriorities(List(2L, 1L)).toJson == """{"ids":[2,1]}""")

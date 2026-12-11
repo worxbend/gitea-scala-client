@@ -87,12 +87,12 @@ private[examples] object ExampleFormat:
 
   private val bodyExcerptCodePoints: Int = 200
 
-  /** Falls back to the class name because `getMessage` may be null or empty. */
+  /** Reuses `TransportError.message`, the one owner of the null-or-blank-message fallback to the class name. */
   private def throwableMessage(throwable: Throwable): String =
-    Option(throwable.getMessage).filter(_.nonEmpty).getOrElse(throwable.getClass.getName)
+    printable(GiteaError.TransportError(throwable).message)
 
-  /** Server-supplied text with control characters and lone surrogates replaced, safe to print to a terminal. */
-  private def printable(text: String): String =
+  /** Text with control characters and lone surrogates replaced, safe to print to a terminal. */
+  private[examples] def printable(text: String): String =
     printableCodePoints(text.codePoints)
 
   /** Like `printable`, cut after `limit` code points so a surrogate pair is never split. */

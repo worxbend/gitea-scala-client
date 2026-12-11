@@ -705,6 +705,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
           """{"Scala":"12"}""" -> integer,
           """{"Scala":true}""" -> integer,
           """{"Scala":{}}""" -> integer,
+          """{"Scala":{"bytes":1234}}""" -> integer,
           // The first invalid entry wins, even when a later one fails another branch.
           """{"Scala":true,"Java":1.5}""" -> integer,
           "[]" -> "(LanguageStatistics must be a JSON object)"
@@ -757,7 +758,8 @@ object CoreModelsSpec extends ZIOSpecDefault:
             val allReady = ready.await(10, TimeUnit.SECONDS)
             start.countDown()
             val codecs = requests.map(_.get(10, TimeUnit.SECONDS))
-            assertTrue(allReady, codecs.nonEmpty, codecs.forall(_ eq codecs(0)))
+            val differentFromFirst = codecs.indices.filterNot(index => codecs(index) eq codecs.head)
+            assertTrue(allReady, differentFromFirst == Vector.empty)
           }.ensuring(ZIO.succeed(start.countDown()))
         }
       },
@@ -765,19 +767,6 @@ object CoreModelsSpec extends ZIOSpecDefault:
         val upload = AttachmentUpload("report.txt", Chunk[Byte](1, 2, 3))
 
         assertTrue(upload.toString == "AttachmentUpload(report.txt, 3 bytes)")
-      },
-      test("rejects non-numeric language byte counts") {
-        val stringValue = """{"Scala":"1234"}"""
-        val booleanValue = """{"Scala":true}"""
-        val objectValue = """{"Scala":{"bytes":1234}}"""
-
-        val integer = Left("(language byte count for 'Scala' must be a JSON integer)")
-
-        assertTrue(
-          stringValue.fromJson[LanguageStatistics] == integer,
-          booleanValue.fromJson[LanguageStatistics] == integer,
-          objectValue.fromJson[LanguageStatistics] == integer
-        )
       },
       test("decodes and round-trips repository collaborator permission response shape") {
         val json =
@@ -1403,6 +1392,9 @@ object CoreModelsSpec extends ZIOSpecDefault:
           comment.map(_.user.flatMap(_.login)) == Right(Some("reviewer")),
           comment.map(_.issueUrl) == Right(Some("https://gitea.example/api/v1/repos/octo/gitea4s/issues/12"))
         )
+      },
+      test("IssueState query values match the wire spelling of the state filter") {
+        assertTrue(IssueState.values.map(_.queryValue).toList == List("open", "closed"))
       },
       test("round-trips create issue request payloads using schema JSON names") {
         val payload = CreateIssue(
@@ -2509,28 +2501,21 @@ object CoreModelsSpec extends ZIOSpecDefault:
         // Contract: an optional enum field reads an unknown value as `None`
         // (see EnumDriftSpec), so a newer Gitea cannot fail a whole page. A
         // required enum field has no `None` to fall back to, so an unknown
-        // value fails to decode, and `fromString` is strict for every enum.
+        // value fails to decode. Strict `fromString` is pinned in EnumDriftSpec.
         val mergeOption = """{ "do": "cherry-pick" }""".fromJson[MergePullRequestOption]
         val validMergeOption = """{ "do": "squash" }""".fromJson[MergePullRequestOption]
 
         assertTrue(
           mergeOption == Left(".do(Unknown merge pull request method: cherry-pick)"),
-          validMergeOption.map(_.mergeMethod) == Right(MergePullRequestMethod.Squash),
-          // The strict lookup every write path builds on.
-          IssueState.fromString("paused") == Left("Unknown issue state: paused"),
-          ObjectFormatName.fromString("md5") == Left("Unknown object format name: md5"),
-          TeamPermission.fromString("maintain") == Left("Unknown team permission: maintain"),
-          NotificationSubjectState.fromString("stale") == Left("Unknown notification subject state: stale"),
-          NotificationSubjectType.fromString("Message") == Left("Unknown notification subject type: Message"),
-          PullReviewState.fromString("STALE") == Left("Unknown pull review state: STALE"),
-          CommitStatusState.fromString("queued") == Left("Unknown commit status state: queued"),
-          MergePullRequestMethod.fromString("cherry-pick") == Left("Unknown merge pull request method: cherry-pick")
+          validMergeOption.map(_.mergeMethod) == Right(MergePullRequestMethod.Squash)
         )
       },
       test("refuses to build a wire-value lookup where two cases share a value") {
         val sharedValue = scala.util.Try(JsonValueLookup(Array("first", "second"), "sample", _ => "same"))
 
-        assertTrue(sharedValue.failed.toOption.exists(_.isInstanceOf[IllegalArgumentException]))
+        assertTrue(
+          sharedValue.failed.toOption.map(_.getMessage) == Some("requirement failed: duplicate sample wire values")
+        )
       },
       test("decodes Gitea error payload") {
         val decoded = """{ "message": "not found", "url": "https://docs.gitea.com/api" }"""

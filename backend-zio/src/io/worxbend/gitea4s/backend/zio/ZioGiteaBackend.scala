@@ -15,8 +15,9 @@ import java.net.http.HttpClient
   * The JDK backend is native to ZIO: interrupting a call cancels the
   * in-flight HTTP exchange, and it can stream bodies, which is why
   * [[GiteaDownloads]] lives here. A download interrupted before its response
-  * headers arrive waits for them, bounded by `GiteaConfig.timeout`, and is
-  * cancelled at once after that. `OkHttpGiteaBackend` (module
+  * headers arrive waits for them, bounded by `GiteaConfig.timeout` per
+  * request, including each redirect that is followed, and is cancelled at
+  * once after that. `OkHttpGiteaBackend` (module
   * `gitea4s-backend-okhttp`) fits applications already built on OkHttp, but
   * an interrupted fiber there leaves the call running until OkHttp's call
   * timeout, and it offers no streaming downloads.

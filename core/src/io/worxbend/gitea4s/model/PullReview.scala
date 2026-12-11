@@ -89,6 +89,10 @@ final case class PullReviewRequestOptions(
 object PullReviewRequestOptions:
   given JsonCodec[PullReviewRequestOptions] = DeriveJsonCodec.gen[PullReviewRequestOptions]
 
+/** Review state: read from `PullReview.state`, sent as `event` when creating or submitting a review.
+  *
+  * Decoding is lenient in `Option` fields (an unknown value reads as `None`) and strict elsewhere.
+  */
 enum PullReviewState(val jsonValue: String):
   case Approved extends PullReviewState("APPROVED")
   case Pending extends PullReviewState("PENDING")

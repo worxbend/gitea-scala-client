@@ -4869,6 +4869,7 @@ public abstract class io.worxbend.gitea4s.model.IssueState implements scala.refl
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String jsonValue();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.IssueState fromOrdinal(int);
   public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.IssueState> fromString(java.lang.String);
   public static zio.json.JsonCodec<io.worxbend.gitea4s.model.IssueState> given_JsonCodec_IssueState();

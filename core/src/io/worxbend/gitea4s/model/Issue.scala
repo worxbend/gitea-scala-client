@@ -129,6 +129,9 @@ enum IssueState(val jsonValue: String):
   case Open extends IssueState("open")
   case Closed extends IssueState("closed")
 
+  /** The `state` query value; Gitea's query form equals the JSON form. */
+  def queryValue: String = jsonValue
+
 object IssueState:
   private val json = JsonValueLookup(IssueState.values, "issue state", _.jsonValue)
 

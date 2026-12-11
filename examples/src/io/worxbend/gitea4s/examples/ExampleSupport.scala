@@ -118,8 +118,9 @@ private[examples] object ExampleSupport:
         case Some(value) => use(client, value)
     }
 
+  /** The output edge: every line may hold server-controlled text, so each is made terminal-safe here. */
   private def printLines(lines: Seq[String]): ZIO[Any, IOException, Unit] =
-    ZIO.foreachDiscard(lines)(Console.printLine(_))
+    ZIO.foreachDiscard(lines)(line => Console.printLine(ExampleFormat.printable(line)))
 
   /** Any one credential variable counts, looser than `GiteaConfigEnvReader`, the source of truth for the rule.
     *

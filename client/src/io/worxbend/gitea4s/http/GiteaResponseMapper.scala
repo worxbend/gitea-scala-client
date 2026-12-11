@@ -42,7 +42,7 @@ object GiteaResponseMapper:
     * N bytes decode to at most N chars, so a byte budget equal to the char cap would keep only about a third of
     * the cap for three-byte text. A UTF-8 char takes at most 4 bytes, so 4 bytes per kept char always covers it.
     */
-  private val errorBodyLimitBytes: Int = errorBodyLimitChars * 4
+  private[gitea4s] val errorBodyLimitBytes: Int = errorBodyLimitChars * 4
 
   /** Gitea's total item count on a paged list response. */
   private val totalCountHeader: String = "x-total-count"
@@ -82,7 +82,7 @@ object GiteaResponseMapper:
       response: Response[String],
       accepted: Set[StatusCode]
   ): Either[GiteaError, A] =
-    accepting(response, accepted.contains(response.code) && response.isSuccess)(decodeBody[A](response))
+    accepting(response, isAcceptedAt(response, accepted))(decodeBody[A](response))
 
   /** `None` for an `absent` status, the decoded JSON body for a `present` one; any other status is an error.
     *
@@ -121,11 +121,11 @@ object GiteaResponseMapper:
 
   /** Succeeds only with a 2xx among the statuses the endpoint promises; any other status is an error. */
   private[gitea4s] def decodeUnitAt(response: Response[String], accepted: Set[StatusCode]): Either[GiteaError, Unit] =
-    accepting(response, accepted.contains(response.code) && response.isSuccess)(Right(()))
+    accepting(response, isAcceptedAt(response, accepted))(Right(()))
 
   /** The raw body, only when the response carries exactly `status` and it is a 2xx. */
   private[gitea4s] def decodeStringAt(response: Response[String], status: StatusCode): Either[GiteaError, String] =
-    accepting(response, response.code == status && response.isSuccess)(Right(response.body))
+    accepting(response, isAcceptedAt(response, Set(status)))(Right(response.body))
 
   /** The raw body of any 2xx response. */
   def decodeString(response: Response[String]): Either[GiteaError, String] =
@@ -134,7 +134,18 @@ object GiteaResponseMapper:
   /** The raw bytes of any 2xx response; an error body is decoded as UTF-8 up to the cap. */
   def decodeBytes(response: Response[Array[Byte]]): Either[GiteaError, Chunk[Byte]] =
     if response.isSuccess then Right(Chunk.fromArray(response.body))
-    else Left(toError(bytesResponseAsString(response)))
+    else Left(bytesToError(response, Instant.now()))
+
+  /** Maps a failed binary response, decoding at most [[errorBodyLimitBytes]] of its body as UTF-8.
+    *
+    * A relative `Retry-After` delay is anchored to `now`.
+    */
+  private[gitea4s] def bytesToError(response: Response[Array[Byte]], now: Instant): GiteaError =
+    toError(bytesResponseAsString(response), now)
+
+  /** A listed status that is also a 2xx; an endpoint's promise never turns a non-2xx into success. */
+  private def isAcceptedAt(response: Response[?], accepted: Set[StatusCode]): Boolean =
+    accepted.contains(response.code) && response.isSuccess
 
   /** Runs `onAccepted` for an accepted response; any other response becomes its `toError` value. */
   private def accepting[A](response: Response[String], isAccepted: Boolean)(

@@ -3,7 +3,7 @@ package io.worxbend.gitea4s.backend.okhttp
 import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.{CredentialHeaders, GiteaClient, GiteaConfig}
 import okhttp3.{Credentials, OkHttpClient, Protocol, Request as OkHttpRequest, Response as OkHttpResponse}
 import sttp.client4.*
 import sttp.model.{HeaderNames, Method, Uri}
@@ -67,6 +67,24 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
               redirectorRequest.flatMap(_.authorization).contains("token secret"),
               targetRequest.exists(_.isCurrentUserRequest),
               targetRequest.flatMap(_.authorization).isEmpty
+            )
+          }
+        }
+      },
+      test("does not follow a redirect when a one-time password is set") {
+        // sttp strips Authorization on a redirect but would forward X-Gitea-OTP,
+        // so an OTP config must surface the 3xx instead of following it.
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
+            val otpConfig = GiteaConfig.withToken(redirector.url, "secret").withOtp(Some("123456"))
+            for
+              result <- currentUser(OkHttpGiteaBackend.configured(otpConfig)).either
+              redirectorRequest <- redirector.lastRequest
+              targetRequest <- target.lastRequest
+            yield assertTrue(
+              result.left.toOption.collect { case GiteaError.ServerError(status, _) => status }.contains(302),
+              redirectorRequest.flatMap(_.otp).contains("123456"),
+              targetRequest.isEmpty
             )
           }
         }
@@ -159,16 +177,17 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
 
         val retry = proxyAuthenticator.authenticate(null, proxyChallenge(firstAttempt))
 
-        assertTrue(Option(retry).flatMap(r => Option(r.header("Proxy-Authorization"))).contains(proxyCredentials))
+        assertTrue(Option(retry).flatMap(r => Option(r.header(HeaderNames.ProxyAuthorization))).contains(proxyCredentials))
       },
       test("gives up when the proxy rejects the credentials it was already sent") {
         val rejected = OkHttpRequest
           .Builder()
           .url(baseUrl.toString)
-          .header("Proxy-Authorization", proxyCredentials)
+          .header(HeaderNames.ProxyAuthorization, proxyCredentials)
           .build()
 
-        assertTrue(proxyAuthenticator.authenticate(null, proxyChallenge(rejected)) == null)
+        // OkHttp passes a null route for some challenges; the authenticator must not read it.
+        assertTrue(Option(proxyAuthenticator.authenticate(null, proxyChallenge(rejected))).isEmpty)
       },
       test("evicts the connection pool of the client it owns when the scope closes") {
         withLocalServer { server =>
@@ -256,7 +275,12 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       }
     }
 
-  private final case class RecordedRequest(method: Method, path: String, authorization: Option[String]):
+  private final case class RecordedRequest(
+      method: Method,
+      path: String,
+      authorization: Option[String],
+      otp: Option[String]
+  ):
     def isCurrentUserRequest: Boolean = method == Method.GET && path == "/api/v1/user"
 
   /** The user a layer returned and the last request the server recorded for it. */
@@ -300,7 +324,8 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
     RecordedRequest(
       Method.unsafeApply(exchange.getRequestMethod),
       exchange.getRequestURI.getPath,
-      Option(exchange.getRequestHeaders.getFirst(HeaderNames.Authorization))
+      Option(exchange.getRequestHeaders.getFirst(HeaderNames.Authorization)),
+      Option(exchange.getRequestHeaders.getFirst(CredentialHeaders.Otp))
     )
 
   private def respond(exchange: HttpExchange, answer: ServerAnswer): Unit =

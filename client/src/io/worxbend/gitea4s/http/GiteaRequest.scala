@@ -7,9 +7,9 @@ import sttp.model.Method
 
 /** An immutable description of one Gitea call that yields an `A`.
   *
-  * Building one does nothing: no request is sent until a
-  * [[io.worxbend.gitea4s.internal.GiteaRequestExecutor GiteaRequestExecutor]]
-  * sends it, and the same value may be sent any number of times.
+  * Building one does nothing: no request is sent until a client, or a
+  * [[GiteaRequestRunner]] built with the same configuration, sends it, and
+  * the same value may be sent any number of times.
   */
 sealed trait GiteaRequest[A]:
   type Body

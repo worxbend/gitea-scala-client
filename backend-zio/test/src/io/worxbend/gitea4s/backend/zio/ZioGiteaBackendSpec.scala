@@ -3,7 +3,7 @@ package io.worxbend.gitea4s.backend.zio
 import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.{CredentialHeaders, GiteaClient, GiteaConfig}
 import sttp.model.{HeaderNames, Method, Uri}
 import zio.{Chunk, Exit, IO, UIO, ZIO, ZLayer, durationInt}
 import zio.test.*
@@ -111,6 +111,24 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             )
           }
         }
+      },
+      test("does not follow a redirect when a one-time password is set") {
+        // sttp strips Authorization on a redirect but would forward X-Gitea-OTP,
+        // so an OTP config must surface the 3xx instead of following it.
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
+            val otpConfig = GiteaConfig.withToken(redirector.url, "secret").withOtp(Some("123456"))
+            for
+              result <- currentUser(ZioGiteaBackend.configured(otpConfig)).either
+              redirectorRequest <- redirector.lastRequest
+              targetRequest <- target.lastRequest
+            yield assertTrue(
+              result.left.toOption.collect { case GiteaError.ServerError(status, _) => status }.contains(302),
+              redirectorRequest.flatMap(_.otp).contains("123456"),
+              targetRequest.isEmpty
+            )
+          }
+        }
       }
     ) @@ TestAspect.timeout(60.seconds)
 
@@ -153,7 +171,12 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       }
     }
 
-  private final case class RecordedRequest(method: Method, path: String, authorization: Option[String]):
+  private final case class RecordedRequest(
+      method: Method,
+      path: String,
+      authorization: Option[String],
+      otp: Option[String]
+  ):
     def isCurrentUserRequest: Boolean = method == Method.GET && path == "/api/v1/user"
 
   /** The user a layer returned and the last request the server recorded for it. */
@@ -196,7 +219,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
     RecordedRequest(
       Method.unsafeApply(exchange.getRequestMethod),
       exchange.getRequestURI.getPath,
-      Option(exchange.getRequestHeaders.getFirst(HeaderNames.Authorization))
+      Option(exchange.getRequestHeaders.getFirst(HeaderNames.Authorization)),
+      Option(exchange.getRequestHeaders.getFirst(CredentialHeaders.Otp))
     )
 
   private def respond(exchange: HttpExchange, answer: ServerAnswer): Unit =

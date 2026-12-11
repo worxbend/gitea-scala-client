@@ -139,6 +139,10 @@ final case class PRBranchInfo(
 object PRBranchInfo:
   given JsonCodec[PRBranchInfo] = DeriveJsonCodec.gen[PRBranchInfo]
 
+/** Merge strategy sent as `do` in [[MergePullRequestOption]].
+  *
+  * The required `do` field decodes strictly, so an unknown value fails; `Option` fields read it as `None`.
+  */
 enum MergePullRequestMethod(val jsonValue: String):
   case Merge extends MergePullRequestMethod("merge")
   case Rebase extends MergePullRequestMethod("rebase")

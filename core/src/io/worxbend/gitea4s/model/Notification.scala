@@ -37,6 +37,10 @@ final case class NotificationThread(
 object NotificationThread:
   given JsonCodec[NotificationThread] = DeriveJsonCodec.gen[NotificationThread]
 
+/** State of the issue or pull request a notification is about (`NotificationSubject.state`).
+  *
+  * Decoding is lenient in `Option` fields (an unknown value reads as `None`) and strict elsewhere.
+  */
 enum NotificationSubjectState(val jsonValue: String):
   case Open extends NotificationSubjectState("open")
   case Closed extends NotificationSubjectState("closed")
@@ -53,6 +57,12 @@ object NotificationSubjectState:
   /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
   given JsonDecoder[Option[NotificationSubjectState]] = json.lenientOptionDecoder
 
+/** Kind of thing a notification is about (`NotificationSubject.type`).
+  *
+  * `jsonValue` is the PascalCase spelling Gitea uses in responses; `queryValue` is the lowercase spelling the
+  * `subject-type` filter of the notification list endpoints expects. Decoding is lenient in `Option` fields (an unknown
+  * value reads as `None`) and strict elsewhere.
+  */
 enum NotificationSubjectType(val jsonValue: String, val queryValue: String):
   case Issue extends NotificationSubjectType("Issue", "issue")
   case Pull extends NotificationSubjectType("Pull", "pull")
