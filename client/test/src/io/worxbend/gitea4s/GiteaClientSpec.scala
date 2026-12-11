@@ -74,7 +74,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
   // stubbed 5xx or 429 would sleep on a clock the test never advances. The
   // cases that do cover retrying set `maxRetries` explicitly.
   private val config =
-    GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret")).copy(pageSize = 1, maxRetries = 0)
+    GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret")).withPageSize(1).withMaxRetries(0)
 
   private def stringResponse(
       body: String,
@@ -242,7 +242,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"sha":"abc123","commit":{"message":"Retried commit"}}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.commit("alice", "api", "abc123").fork
@@ -255,7 +255,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads a repository commit diff or patch as raw text through the ReposApi") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val patch = "From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001\n"
         val backend =
           taskStub.whenRequestMatches { request =>
@@ -309,7 +309,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("diff --git a/README.md b/README.md\n"))
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.commitDiffOrPatch("alice", "api", "abc123", CommitDiffType.diff).fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -321,7 +321,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads a repository commit note through the ReposApi as a read-only GET") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -381,7 +381,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               )
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.commitNote("alice", "api", "abc123").fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -394,7 +394,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads a Git tree through the ReposApi gitTree method") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -506,7 +506,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               )
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.gitTree("alice", "api", "abc123", GitTreeParams.default).fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -519,7 +519,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads a Git blob through the ReposApi gitBlob method") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -600,7 +600,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               )
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.gitBlob("alice", "api", "blob123").fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -613,7 +613,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads an annotated Git tag through the ReposApi annotatedTag method") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -708,7 +708,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               )
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.annotatedTag("alice", "api", "tag123").fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -722,7 +722,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads all Git refs through the ReposApi gitRefs method") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -822,7 +822,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               )
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.gitRefs("alice", "api", "heads/main").fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -835,7 +835,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("lists repository root contents through the ReposApi contents method") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -967,7 +967,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               )
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.repos.contents("alice", "api", "docs/readme.md", ContentsParams.default).fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -982,7 +982,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
       test("downloads raw and media repository files as bytes through the ReposApi facade") {
         val rawBytes = Array[Byte](0, 1, 2, -1, 65, 10)
         val mediaBytes = Array[Byte](10, 20, 30, -1)
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val rawBackend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -1075,8 +1075,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust(unavailable, StatusCode.ServiceUnavailable),
             ResponseStub.adjust(mediaBytes)
           )
-        val rawClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), rawBackend)
-        val mediaClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), mediaBackend)
+        val rawClient = GiteaClient.fromBackend(config.withMaxRetries(1), rawBackend)
+        val mediaClient = GiteaClient.fromBackend(config.withMaxRetries(1), mediaBackend)
 
         for
           rawFiber <- rawClient.repos.rawFile("alice", "api", "docs/readme.md").fork
@@ -1166,7 +1166,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust(unavailable, StatusCode.ServiceUnavailable),
             ResponseStub.adjust(bytes)
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.archive("alice", "api", "main.zip").fork
@@ -1177,7 +1177,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("loads a repository commit through a stub without live environment credentials") {
         val hermeticConfig =
-          GiteaConfig.default(uri"https://gitea.example", Auth.Anonymous).copy(pageSize = 1)
+          GiteaConfig.default(uri"https://gitea.example", Auth.Anonymous).withPageSize(1)
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -1879,7 +1879,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("""{"id":42,"login":"retry"}"""))
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.users.me.fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -1903,7 +1903,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("""{"id":43,"login":"server-retry"}"""))
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.users.me.fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -1932,7 +1932,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("""{"id":44,"login":"limited"}"""))
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           baseline <- pendingSleeps
           fiber <- client.users.me.fork
           _ <- awaitRetrySleeps(1, baseline)
@@ -2080,7 +2080,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"Scala":321,"TypeScript":12}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.languages("alice", "api").fork
@@ -2092,7 +2092,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads a repository GPG signing key as raw text through the ReposApi") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val armoredKey =
           "-----BEGIN PGP PUBLIC KEY BLOCK-----\nVersion: Gitea\n\nabc123\n-----END PGP PUBLIC KEY BLOCK-----\n"
         val backend =
@@ -2159,7 +2159,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("retried-key")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.gpgSigningKey("alice", "api").fork
@@ -2234,7 +2234,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""[{"id":42,"login":"retry"}]""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.assignees("alice", "api").fork
@@ -2388,8 +2388,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""[{"id":43,"login":"retry-watcher"}]""")
           )
-        val reviewerClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), reviewerBackend)
-        val watcherClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), watcherBackend)
+        val reviewerClient = GiteaClient.fromBackend(config.withMaxRetries(1), reviewerBackend)
+        val watcherClient = GiteaClient.fromBackend(config.withMaxRetries(1), watcherBackend)
 
         for
           reviewerFiber <- reviewerClient.repos.reviewers("alice", "api").fork
@@ -2465,7 +2465,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"id":"tag123","name":"v1.0.0","message":"Retried tag"}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.tag("alice", "api", "v1.0.0").fork
@@ -2562,8 +2562,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"id":7,"name_pattern":"v*"}""")
           )
-        val listClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), listBackend)
-        val detailClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), detailBackend)
+        val listClient = GiteaClient.fromBackend(config.withMaxRetries(1), listBackend)
+        val detailClient = GiteaClient.fromBackend(config.withMaxRetries(1), detailBackend)
 
         for
           listFiber <- listClient.repos.tagProtections("alice", "api").fork
@@ -2679,8 +2679,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"rule_name":"release/2026","required_approvals":1}""")
           )
-        val listClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), listBackend)
-        val detailClient = GiteaClient.fromBackend(config.copy(maxRetries = 1), detailBackend)
+        val listClient = GiteaClient.fromBackend(config.withMaxRetries(1), listBackend)
+        val detailClient = GiteaClient.fromBackend(config.withMaxRetries(1), detailBackend)
 
         for
           listFiber <- listClient.repos.branchProtections("alice", "api").fork
@@ -2835,7 +2835,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("""{"context":"unused","status":"success"}""", StatusCode.Created))
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 2), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(2), ScriptedBackend(responses))
           result <- client
             .repos.createStatus(
               "alice",
@@ -2931,7 +2931,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""[{"id":2,"tag_name":"v1.1.0","name":"Retried release"}]""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.list("alice", "api").runCollect.fork
@@ -2978,7 +2978,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"id":3,"tag_name":"v2.0.0","name":"Retried latest release"}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.latest("alice", "api").fork
@@ -3049,7 +3049,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"id":2,"tag_name":"v1.0.0","name":"Retried release"}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.byTag("alice", "api", "v1.0.0").fork
@@ -3125,7 +3125,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"id":901,"name":"gitea4s.jar"}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.asset("alice", "api", releaseId = 2, assetId = 901).fork
@@ -3260,7 +3260,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"permission":"read","role_name":"Reader","user":{"login":"octo"}}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.collaboratorPermission("alice", "api", "octo").fork
@@ -3374,7 +3374,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
             ResponseStub.adjust("""{"id":13,"name":"maintainers","permission":"write"}""")
           )
-        val client = GiteaClient.fromBackend(config.copy(maxRetries = 1), backend)
+        val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.team("alice", "api", "maintainers").fork
@@ -3688,7 +3688,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("loads the pull request associated with a commit through the PullRequestsApi") {
-        val facadeConfig = config.copy(userAgent = Some("gitea4s-test"), otp = Some("654321"))
+        val facadeConfig = config.withUserAgent(Some("gitea4s-test")).withOtp(Some("654321"))
         val backend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
@@ -3740,7 +3740,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("""{"id":8,"number":8,"title":"Retried commit PR","state":"open"}"""))
             )
           )
-          client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
           fiber <- client.pulls.forCommit("alice", "api", "abc123").fork
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
@@ -3916,7 +3916,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               ZIO.succeed(stringResponse("", StatusCode.Ok))
             )
           ).map { responses =>
-            (GiteaClient.fromBackend(config.copy(maxRetries = 2), ScriptedBackend(responses)), responses)
+            (GiteaClient.fromBackend(config.withMaxRetries(2), ScriptedBackend(responses)), responses)
           }
 
         for

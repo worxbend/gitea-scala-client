@@ -1,7 +1,7 @@
 package io.worxbend.gitea4s.observability
 
 import io.worxbend.gitea4s.ClientSpecFixtures.*
-import io.worxbend.gitea4s.GiteaConfig
+import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{GiteaEndpoints, GiteaRequests}
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
@@ -66,6 +66,26 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           result == Left(GiteaError.NotFound("missing", body)),
           events.map(_.outcome) == Chunk(RequestOutcome.Failure(GiteaError.NotFound("missing", body)))
         )
+      },
+      test("an observer set through config.withObserver sees calls made through GiteaClient.fromBackend") {
+        val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)
+        for
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          _ <- GiteaClient.fromBackend(config.withObserver(recordingObserver(ref)), backend).users.me
+          events <- ref.get
+        yield assertTrue(
+          events.map(_.endpoint) == Chunk(GiteaEndpoints.userGetCurrent),
+          events.forall(_.succeeded)
+        )
+      },
+      test("a GiteaClient.fromBackend call that fails reaches the configured observer as a Failure") {
+        val body = """{"message":"missing"}"""
+        val backend = stub(body, StatusCode.NotFound)
+        for
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          _ <- GiteaClient.fromBackend(config.withObserver(recordingObserver(ref)), backend).users.me.either
+          events <- ref.get
+        yield assertTrue(events.map(_.outcome) == Chunk(RequestOutcome.Failure(GiteaError.NotFound("missing", body))))
       },
       test("the logging observer warns once, naming the wrapped cause and the status") {
         // The class name alone cannot tell a DNS failure from a TLS error or a

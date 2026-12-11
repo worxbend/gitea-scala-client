@@ -153,16 +153,34 @@ trait IssuesApi extends IssuesOperations:
 
   def deleteCommentReaction(owner: String, repo: String, id: Long, body: EditReactionOption): IO[GiteaError, Unit]
 
+  /** Streams the issues that issue `index` blocks: `GET /repos/{owner}/{repo}/issues/{index}/blocks`.
+    * "`index` blocks X" is the same relation as "X depends on `index`"; see [[dependencies]].
+    */
   def blocks(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, Issue]
 
+  /** Makes issue `index` block `blockedIssue`: `POST /repos/{owner}/{repo}/issues/{index}/blocks`.
+    * Same relation as `blockedIssue` depending on `index`; see [[addDependency]].
+    */
   def block(owner: String, repo: String, index: Long, blockedIssue: IssueMeta): IO[GiteaError, Issue]
 
+  /** Stops issue `index` blocking `blockedIssue`: `DELETE /repos/{owner}/{repo}/issues/{index}/blocks`.
+    * Same relation as `blockedIssue` depending on `index`; see [[removeDependency]].
+    */
   def unblock(owner: String, repo: String, index: Long, blockedIssue: IssueMeta): IO[GiteaError, Issue]
 
+  /** Streams the issues that issue `index` depends on, i.e. the issues blocking it:
+    * `GET /repos/{owner}/{repo}/issues/{index}/dependencies`. See [[blocks]] for the other direction.
+    */
   def dependencies(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, Issue]
 
+  /** Makes issue `index` depend on `dependency`: `POST /repos/{owner}/{repo}/issues/{index}/dependencies`.
+    * Same relation as `dependency` blocking `index`; see [[block]].
+    */
   def addDependency(owner: String, repo: String, index: Long, dependency: IssueMeta): IO[GiteaError, Issue]
 
+  /** Stops issue `index` depending on `dependency`: `DELETE /repos/{owner}/{repo}/issues/{index}/dependencies`.
+    * Same relation as `dependency` blocking `index`; see [[unblock]].
+    */
   def removeDependency(owner: String, repo: String, index: Long, dependency: IssueMeta): IO[GiteaError, Issue]
 
   def reactions(owner: String, repo: String, index: Long): ZStream[Any, GiteaError, Reaction]

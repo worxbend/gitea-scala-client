@@ -64,6 +64,11 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
     taskStub.whenAnyRequest
       .thenRespondF(_ => sent.update(_ + 1) *> ZIO.fail(failure))
 
+  private def isTransportError(result: Either[GiteaError, ?]): Boolean =
+    result match
+      case Left(GiteaError.TransportError(_)) => true
+      case _                                  => false
+
   private def attemptsUntilFailure(failure: Throwable): ZIO[Any, Nothing, (Either[GiteaError, ?], Int)] =
     for
       sent <- Ref.make(0)
@@ -252,7 +257,15 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // The stub backend wraps the failure in its own `ReadException`, so the
         // limit sits two causes deep: the predicate has to walk the chain.
         attemptsUntilFailure(overLimit).map { case (result, attempts) =>
-          assertTrue(result.isLeft, attempts == 1)
+          val limitInCauseChain = result match
+            case Left(GiteaError.TransportError(cause)) =>
+              Iterator.iterate(cause)(_.getCause).takeWhile(_ != null).exists {
+                case _: sttp.capabilities.StreamMaxLengthExceededException => true
+                case _                                                     => false
+              }
+            case _ => false
+
+          assertTrue(limitInCauseChain, attempts == 1)
         }
       },
       test("retries the transient server statuses 500, 502, 503 and 504") {
@@ -436,7 +449,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result <- fiber.join
           events <- ref.get
         yield assertTrue(
-          result.isLeft,
+          isTransportError(result),
           events.size == 1,
           events.headOption.map(_.attempts) == Some(3),
           events.forall(_.status.isEmpty),
@@ -517,7 +530,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result <- fiber.join
           events <- ref.get
         yield assertTrue(
-          result.isLeft,
+          isTransportError(result),
           events.size == 1,
           events.headOption.flatMap(_.status) == Some(503),
           events.headOption.map(_.attempts) == Some(2)

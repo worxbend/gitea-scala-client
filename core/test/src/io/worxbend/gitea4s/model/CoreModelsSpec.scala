@@ -768,10 +768,12 @@ object CoreModelsSpec extends ZIOSpecDefault:
         val booleanValue = """{"Scala":true}"""
         val objectValue = """{"Scala":{"bytes":1234}}"""
 
+        val integer = Left("(language byte count for 'Scala' must be a JSON integer)")
+
         assertTrue(
-          stringValue.fromJson[LanguageStatistics].isLeft,
-          booleanValue.fromJson[LanguageStatistics].isLeft,
-          objectValue.fromJson[LanguageStatistics].isLeft
+          stringValue.fromJson[LanguageStatistics] == integer,
+          booleanValue.fromJson[LanguageStatistics] == integer,
+          objectValue.fromJson[LanguageStatistics] == integer
         )
       },
       test("decodes and round-trips repository collaborator permission response shape") {

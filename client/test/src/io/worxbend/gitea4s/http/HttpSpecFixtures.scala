@@ -6,6 +6,8 @@ import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub, SyncBackendStub}
 import sttp.model.StatusCode
 import zio.{Semaphore, UIO, Unsafe, ZIO}
+import zio.json.*
+import zio.json.ast.Json
 
 import java.util.Locale
 
@@ -23,6 +25,10 @@ private[gitea4s] object HttpSpecFixtures:
     request.body match
       case StringBody(value, _, _) => value
       case other => other.toString
+
+  /** The body of `request` parsed as JSON, so assertions ignore whitespace and compare structure. */
+  def jsonBody(request: Request[?]): Either[String, Json] =
+    stringBody(request).fromJson[Json]
 
   /** Serialises every spec that swaps the JVM-wide default locale. */
   private val defaultLocaleLock: Semaphore = Unsafe.unsafe(unsafe ?=> Semaphore.unsafe.make(1))

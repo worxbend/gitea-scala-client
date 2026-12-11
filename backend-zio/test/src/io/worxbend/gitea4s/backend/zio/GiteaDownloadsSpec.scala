@@ -9,12 +9,13 @@ import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StreamBackendStub}
-import sttp.model.{HeaderNames, StatusCode}
+import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.monad.MonadError
 import zio.{Chunk, Promise, Ref, Task, ZIO, durationInt}
 import zio.stream.ZStream
 import zio.test.*
 
+import java.time.Instant
 import java.util.concurrent.TimeoutException
 
 object GiteaDownloadsSpec extends ZIOSpecDefault:
@@ -164,6 +165,17 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           // A typed error, not a TransportError wrapping a stream failure: the error body
           // is read and mapped before the stream fails.
           .map(result => assertTrue(result == Left(GiteaError.NotFound("repository does not exist", errorBody))))
+      },
+      test("anchors a 429 Retry-After delay to the ZIO clock") {
+        val fixed = Instant.parse("2026-01-01T00:00:00Z")
+        val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk.fromArray("slow down".getBytes))
+        val response = ResponseStub.adjust(body, StatusCode.TooManyRequests, Seq(Header(HeaderNames.RetryAfter, "30")))
+        val backend = streamStub.thenRespond(response)
+
+        for
+          _ <- TestClock.setTime(fixed)
+          result <- ZioGiteaDownloads(config, backend).rawFile("alice", "api", "README.md").runCollect.either
+        yield assertTrue(result == Left(GiteaError.RateLimited(Some(fixed.plusSeconds(30)), "slow down")))
       },
       test("fails a non-2xx response whose error body never ends instead of hanging") {
         val body: ZStream[Any, Throwable, Byte] =

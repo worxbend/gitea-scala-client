@@ -5,9 +5,19 @@ import io.worxbend.gitea4s.http.GiteaEndpoint
 import zio.metrics.{Metric, MetricKeyType, MetricLabel}
 import zio.{Chunk, Duration, UIO, ZIO}
 
-/** The outcome of a completed Gitea request. */
+/** The outcome of a completed Gitea request.
+  *
+  * Every call that completes is reported exactly once, so success and failure
+  * counts sum to the completed calls. An interrupted call is not reported.
+  */
 enum RequestOutcome:
   case Success
+
+  /** The call failed with `error`.
+    *
+    * A defect is reported as `Failure(GiteaError.TransportError(defect))`; the
+    * caller still sees the defect itself, not a typed error.
+    */
   case Failure(error: GiteaError)
 
 /** A completed request.
@@ -158,6 +168,12 @@ object GiteaObserver:
       Chunk(5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0, 30000.0, 60000.0)
     )
 
+  private val requestsTotal: Metric.Counter[Long] = Metric.counter("gitea4s_requests_total")
+
+  private val requestAttemptsTotal: Metric.Counter[Long] = Metric.counter("gitea4s_request_attempts_total")
+
+  private val requestDurationMs: Metric.Histogram[Double] = Metric.histogram("gitea4s_request_duration_ms", durationBoundaries)
+
   /** Records a `gitea4s_requests_total` counter and a
     * `gitea4s_request_duration_ms` histogram, each tagged with the HTTP method,
     * the Gitea operation id, and the outcome (`success`/`failure`); plus a
@@ -174,17 +190,14 @@ object GiteaObserver:
         MetricLabel("operation", event.endpoint.operationId),
         MetricLabel("outcome", if event.succeeded then "success" else "failure")
       )
-      Metric.counter("gitea4s_requests_total").tagged(tags).update(1L) *>
-        Metric.counter("gitea4s_request_attempts_total").tagged(tags).update(event.attempts.toLong) *>
-        Metric
-          .histogram("gitea4s_request_duration_ms", durationBoundaries)
-          .tagged(tags)
-          .update(event.duration.toMillis.toDouble)
+      requestsTotal.tagged(tags).update(1L) *>
+        requestAttemptsTotal.tagged(tags).update(event.attempts.toLong) *>
+        requestDurationMs.tagged(tags).update(event.duration.toMillis.toDouble)
 
   /** Build an observer from a plain effectful callback.
     *
-    * The callback runs on its own fiber after the request finishes, under a
-    * one-second budget shared by the composite, so it must not block. To
+    * The callback runs under the time budget described on [[GiteaObserver]],
+    * so it must not block. To
     * report somewhere slow, offer to a queue the application drains elsewhere:
     * {{{
     * GiteaObserver.fromFunction(event => events.offer(event).unit)

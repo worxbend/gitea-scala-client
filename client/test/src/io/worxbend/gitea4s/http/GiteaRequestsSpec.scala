@@ -5,6 +5,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.{
   AddTimeOption,
+  AttachmentUpload,
   BranchProtection,
   CommitDiffType,
   CreateIssue,
@@ -47,8 +48,11 @@ import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Header, Method, StatusCode, Uri}
 import zio.Chunk
+import zio.json.*
+import zio.json.ast.Json
 import zio.test.*
 
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 object GiteaRequestsSpec extends ZIOSpecDefault:
@@ -1148,9 +1152,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"id":700,"context":"ci/mill","status":"success"}""", StatusCode.Created)
           )
         val requestBody =
-          request.body match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(request)
 
         assertTrue(
           endpoint == GiteaEndpoints.repoCreateStatus,
@@ -1928,13 +1930,9 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"id":91,"number":88,"state":"closed","title":"Retitle pull request"}""", StatusCode.Created)
           )
         val createRequestBody =
-          bodyOf(create) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(create.request)
         val editRequestBody =
-          bodyOf(edit) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(edit.request)
 
         assertTrue(
           create.endpoint == GiteaEndpoints.repoCreatePullRequest,
@@ -2111,9 +2109,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         val backend =
           BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.Ok))
         val requestBody =
-          request.body match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(request)
 
         assertTrue(
           endpoint == GiteaEndpoints.repoMergePullRequest,
@@ -2297,13 +2293,9 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
 
         val createBody =
-          bodyOf(create) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(create.request)
         val deleteBody =
-          bodyOf(delete) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(delete.request)
 
         assertTrue(
           create.endpoint == GiteaEndpoints.repoCreatePullReviewRequests,
@@ -2371,9 +2363,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"id":12,"state":"COMMENT","body":"Review summary"}""")
           )
         val requestBody =
-          bodyOf(built) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(built.request)
 
         assertTrue(
           built.endpoint == GiteaEndpoints.repoCreatePullReview,
@@ -2426,13 +2416,9 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"id":12,"state":"APPROVED","dismissed":false}""")
           )
         val submitRequestBody =
-          bodyOf(submit) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(submit.request)
         val dismissRequestBody =
-          bodyOf(dismiss) match
-            case StringBody(value, _, _) => value
-            case _ => ""
+          HttpSpecFixtures.stringBody(dismiss.request)
 
         assertTrue(
           submit.endpoint == GiteaEndpoints.repoSubmitPullReview,
@@ -2685,12 +2671,9 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           built.retryable == false,
-          request.body match
-            case StringBody(json, _, _) =>
-              json.contains(""""title":"Implement POST"""") &&
-                json.contains(""""due_date":"2026-07-01T00:00:00Z"""") &&
-                json.contains(""""labels":[1,2]""")
-            case _ => false
+          HttpSpecFixtures.jsonBody(request) == json(
+            """{"body":"Create typed issue","due_date":"2026-07-01T00:00:00Z","labels":[1,2],"milestone":3,"title":"Implement POST"}"""
+          )
         )
       },
       test("builds schema-traceable create issue comment request with JSON body") {
@@ -2715,9 +2698,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           built.retryable == false,
-          request.body match
-            case StringBody(json, _, _) => json.contains(""""body":"Looks good"""")
-            case _ => false
+          HttpSpecFixtures.jsonBody(request) == json("""{"body":"Looks good"}""")
         )
       },
       test("builds schema-traceable issue comment management requests") {
@@ -2795,9 +2776,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(editComment) == Method.PATCH,
           headerOf(editComment, "Content-Type").exists(_.startsWith("application/json")),
           editComment.retryable == false,
-          bodyOf(editComment) match
-            case StringBody(json, _, _) => json.contains(""""body":"Updated"""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(editComment.request) == json("""{"body":"Updated"}"""),
           deleteComment.endpoint == GiteaEndpoints.issueDeleteComment,
           deleteComment.endpoint.method == "DELETE",
           deleteComment.endpoint.operationId == "issueDeleteComment",
@@ -2835,9 +2814,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(add) == Method.POST,
           headerOf(add, "Content-Type").exists(_.startsWith("application/json")),
           add.retryable == false,
-          bodyOf(add) match
-            case StringBody(json, _, _) => json.contains(""""content":"+1"""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(add.request) == json("""{"content":"+1"}"""),
           remove.endpoint == GiteaEndpoints.issueDeleteCommentReaction,
           remove.endpoint.method == "DELETE",
           remove.endpoint.operationId == "issueDeleteCommentReaction",
@@ -2845,9 +2822,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(remove) == Method.DELETE,
           headerOf(remove, "Content-Type").exists(_.startsWith("application/json")),
           remove.retryable == false,
-          bodyOf(remove) match
-            case StringBody(json, _, _) => json.contains(""""content":"+1"""")
-            case _ => false
+          HttpSpecFixtures.jsonBody(remove.request) == json("""{"content":"+1"}""")
         )
       },
       test("builds schema-traceable issue label requests") {
@@ -2885,16 +2860,12 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(replace) == Method.PUT,
           headerOf(replace, "Content-Type").exists(_.startsWith("application/json")),
           replace.retryable == false,
-          bodyOf(replace) match
-            case StringBody(json, _, _) => json.contains(""""labels":[1,2]""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(replace.request) == json("""{"labels":[1,2]}"""),
           add.endpoint == GiteaEndpoints.issueAddLabel,
           methodOf(add) == Method.POST,
           headerOf(add, "Content-Type").exists(_.startsWith("application/json")),
           add.retryable == false,
-          bodyOf(add) match
-            case StringBody(json, _, _) => json.contains(""""labels":[3]""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(add.request) == json("""{"labels":[3]}"""),
           clear.endpoint == GiteaEndpoints.issueClearLabels,
           methodOf(clear) == Method.DELETE,
           uriOf(clear).toString ==
@@ -2930,9 +2901,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/lock",
           headerOf(lock, "Content-Type").exists(_.startsWith("application/json")),
           lock.retryable == false,
-          bodyOf(lock) match
-            case StringBody(json, _, _) => json.contains(""""lock_reason":"resolved"""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(lock.request) == json("""{"lock_reason":"resolved"}"""),
           unlock.endpoint == GiteaEndpoints.issueUnlockIssue,
           unlock.endpoint.method == "DELETE",
           unlock.endpoint.operationId == "issueUnlockIssue",
@@ -2965,9 +2934,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/deadline",
           request.header("Content-Type").exists(_.startsWith("application/json")),
           built.retryable == false,
-          request.body match
-            case StringBody(json, _, _) => json.contains(""""due_date":"2026-07-03T00:00:00Z"""")
-            case _ => false
+          HttpSpecFixtures.jsonBody(request) == json("""{"due_date":"2026-07-03T00:00:00Z"}""")
         )
       },
       test("builds schema-traceable issue blocking and dependency requests") {
@@ -3002,12 +2969,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/blocks",
           headerOf(block, "Content-Type").exists(_.startsWith("application/json")),
           block.retryable == false,
-          bodyOf(block) match
-            case StringBody(json, _, _) =>
-              json.contains(""""index":13""") &&
-                json.contains(""""owner":"other"""") &&
-                json.contains(""""repo":"project"""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(block.request) == json("""{"index":13,"owner":"other","repo":"project"}"""),
           unblock.endpoint == GiteaEndpoints.issueRemoveIssueBlocking,
           unblock.endpoint.method == "DELETE",
           unblock.endpoint.operationId == "issueRemoveIssueBlocking",
@@ -3015,9 +2977,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(unblock) == Method.DELETE,
           headerOf(unblock, "Content-Type").exists(_.startsWith("application/json")),
           unblock.retryable == false,
-          bodyOf(unblock) match
-            case StringBody(json, _, _) => json.contains(""""index":13""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(unblock.request) == json("""{"index":13}"""),
           dependencies.endpoint == GiteaEndpoints.issueListIssueDependencies,
           dependencies.endpoint.operationId == "issueListIssueDependencies",
           dependencies.endpoint.path == "/repos/{owner}/{repo}/issues/{index}/dependencies",
@@ -3069,9 +3029,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(add) == Method.POST,
           headerOf(add, "Content-Type").exists(_.startsWith("application/json")),
           add.retryable == false,
-          bodyOf(add) match
-            case StringBody(json, _, _) => json.contains(""""content":"heart"""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(add.request) == json("""{"content":"heart"}"""),
           remove.endpoint == GiteaEndpoints.issueDeleteIssueReaction,
           remove.endpoint.method == "DELETE",
           remove.endpoint.operationId == "issueDeleteIssueReaction",
@@ -3079,9 +3037,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           methodOf(remove) == Method.DELETE,
           headerOf(remove, "Content-Type").exists(_.startsWith("application/json")),
           remove.retryable == false,
-          bodyOf(remove) match
-            case StringBody(json, _, _) => json.contains(""""content":"heart"""")
-            case _ => false
+          HttpSpecFixtures.jsonBody(remove.request) == json("""{"content":"heart"}""")
         )
       },
       test("builds schema-traceable issue subscription requests") {
@@ -3191,12 +3147,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/times",
           headerOf(add, "Content-Type").exists(_.startsWith("application/json")),
           add.retryable == false,
-          bodyOf(add) match
-            case StringBody(json, _, _) =>
-              json.contains(""""time":3600""") &&
-                json.contains(""""created":"2026-06-01T00:00:00Z"""") &&
-                json.contains(""""user_name":"octo"""")
-            case _ => false,
+          HttpSpecFixtures.jsonBody(add.request) == json("""{"created":"2026-06-01T00:00:00Z","time":3600,"user_name":"octo"}"""),
           reset.endpoint == GiteaEndpoints.issueResetTime,
           reset.endpoint.method == "DELETE",
           reset.endpoint.operationId == "issueResetTime",
@@ -3359,9 +3310,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         assertTrue(
           base.header("Content-Type").isEmpty,
           withBody.header("Content-Type").exists(_.startsWith("application/json")),
-          withBody.body match
-            case StringBody(body, _, _) => body == """{"name":"repo"}"""
-            case _ => false
+          HttpSpecFixtures.stringBody(withBody) == """{"name":"repo"}"""
         )
       },
       test("builds schema-traceable edit issue request with JSON body") {
@@ -3385,13 +3334,9 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           built.retryable == false,
-          request.body match
-            case StringBody(json, _, _) =>
-              json.contains(""""title":"Retitle"""") &&
-                json.contains(""""content_version":2""") &&
-                json.contains(""""state":"closed"""") &&
-                json.contains(""""unset_due_date":true""")
-            case _ => false
+          HttpSpecFixtures.jsonBody(request) == json(
+            """{"body":"Updated body","content_version":2,"state":"closed","title":"Retitle","unset_due_date":true}"""
+          )
         )
       },
       test("decodes a successful user response through BackendStub") {
@@ -4385,11 +4330,26 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         val built = GiteaRequests.currentUser(config)
 
         assertTrue(
-          decodeWith(built, backend).left.exists {
-            case GiteaError.RateLimited(Some(resetAt), "rate limited") =>
-              resetAt.toString == "2026-06-18T00:00:00Z"
-            case _ => false
-          }
+          decodeWith(built, backend) ==
+            Left(GiteaError.RateLimited(Some(Instant.parse("2026-06-18T00:00:00Z")), "rate limited"))
+        )
+      },
+      test("copy(retryable = true) opts a write into retries without changing its wire or decoding") {
+        val original = GiteaRequests.editIssue(config, "owner", "repo", 99, EditIssue(title = Some("Retitle")))
+        val optedIn = original.copy(retryable = true)
+        val backend = HttpSpecFixtures.respond("""{"id":7,"number":99,"title":"Retitle"}""", StatusCode.Created)
+        val originalBody = HttpSpecFixtures.stringBody(original.request)
+        val optedInBody = HttpSpecFixtures.stringBody(optedIn.request)
+
+        assertTrue(
+          original.retryable == false,
+          optedIn.retryable == true,
+          optedIn.endpoint == original.endpoint,
+          uriOf(optedIn) == uriOf(original),
+          methodOf(optedIn) == methodOf(original),
+          optedInBody == originalBody,
+          decodeWith(optedIn, backend).isRight,
+          decodeWith(optedIn, backend) == decodeWith(original, backend)
         )
       },
       test("every verb carries the configured read timeout") {
@@ -4470,7 +4430,15 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
     GiteaRequests.unlockIssue(config, "owner", "repo", 99),
     GiteaRequests.deleteIssueReaction(config, "owner", "repo", 99, EditReactionOption(content = "heart")),
     GiteaRequests.actionsListWorkflowRuns(config, "owner", "repo", "ci.yml"),
-    GiteaRequests.listWorkflowRunAttemptJobs(config, "owner", "repo", 1, 2)
+    GiteaRequests.listWorkflowRunAttemptJobs(config, "owner", "repo", 1, 2),
+    GiteaRequests.issueCreateIssueAttachment(
+      config,
+      "owner",
+      "repo",
+      99,
+      AttachmentUpload("notes.txt", Chunk.fromArray("notes".getBytes(StandardCharsets.UTF_8)))
+    ),
+    GiteaRequests.repoRawFile(config, "owner", "repo", "README.md", ContentsParams(ref = None))
   )
 
   /** Segment-wise so an encoded `/` inside a value cannot split a segment; `{name}` matches any one segment. */
@@ -4494,5 +4462,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
   private def headerOf(request: GiteaRequest[?], name: String): Option[String] =
     request.request.header(name)
 
-  private def bodyOf(request: GiteaRequest[?]): Any =
+  private def bodyOf(request: GiteaRequest[?]): GenericRequestBody[?] =
     request.request.body
+
+  private def json(text: String): Either[String, Json] =
+    text.fromJson[Json]

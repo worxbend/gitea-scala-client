@@ -56,10 +56,19 @@ object GiteaError:
   final case class ServerError(status: Int, body: String) extends GiteaError:
     def message: String = s"HTTP $status"
 
-  /** A successful response whose body did not decode; `body` keeps the raw response text. */
+  /** A successful response the client could not turn into the expected value.
+    *
+    * `body` is usually the raw response text that failed to decode, cut short when long. It is empty when the
+    * client detects the problem itself, for example a 204 where content was required, or pagination past the
+    * page limit.
+    */
   final case class DecodeError(message: String, body: String) extends GiteaError
 
-  /** The request never produced a response; `cause` keeps the underlying failure. */
+  /** No usable response arrived; `cause` keeps the underlying failure.
+    *
+    * Covers a connection failure, a redirect loop or response size limit, and a body that stalled past the
+    * attempt timeout. The server may already have processed the request, so a retry is not always safe.
+    */
   final case class TransportError(cause: Throwable) extends GiteaError:
     // A `Throwable` may have a null or blank message; its class name is more use
     // to a reader than "null" or an empty string.

@@ -132,6 +132,7 @@ public final class io.worxbend.gitea4s.GiteaConfig implements scala.Product,java
   public static int defaultMaxRetries();
   public static int defaultPageSize();
   public static scala.concurrent.duration.FiniteDuration defaultTimeout();
+  public static java.lang.String defaultUserAgent();
   public static zio.ZLayer<java.lang.Object, io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> environmentLayer();
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> fromEnv(scala.collection.immutable.Map<java.lang.String, java.lang.String>);
   public static zio.ZIO<java.lang.Object, io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> fromEnvironment();
@@ -165,6 +166,7 @@ public final class io.worxbend.gitea4s.GiteaConfig$ implements scala.deriving.Mi
   public scala.concurrent.duration.FiniteDuration defaultTimeout();
   public int defaultPageSize();
   public int defaultMaxRetries();
+  public java.lang.String defaultUserAgent();
   public java.time.Duration attemptTimeoutCeiling();
   public io.worxbend.gitea4s.GiteaConfig default(sttp.model.Uri, io.worxbend.gitea4s.model.Auth);
   public io.worxbend.gitea4s.model.Auth default$default$2();
@@ -6256,6 +6258,7 @@ public interface io.worxbend.gitea4s.observability.GiteaObserver {
 
 ## io.worxbend.gitea4s.observability.GiteaObserver$
 public final class io.worxbend.gitea4s.observability.GiteaObserver$ implements java.io.Serializable {
+  public static final zio.metrics.Metric<zio.metrics.MetricKeyType$Counter$, java.lang.Object, zio.metrics.MetricState$Counter> io$worxbend$gitea4s$observability$GiteaObserver$$$requestsTotal;
   public static final io.worxbend.gitea4s.observability.GiteaObserver$ MODULE$;
   public static {};
   public io.worxbend.gitea4s.observability.GiteaObserver noop();

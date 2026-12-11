@@ -31,7 +31,7 @@ object GeneratedRedactionSpec extends ZIOSpecDefault:
         assertTrue(rendered == Right("CreateUserOption(<redacted>)"), !rendered.exists(_.contains("s3cr3t")))
       },
       test("EditHookOption") {
-        val rendered = "{\"active\":false,\"authorization_header\":\"s3cr3t\",\"branch_filter\":\"example\",\"config\":{\"example\":\"example\"},\"events\":[\"example\"],\"name\":\"example\"}".fromJson[EditHookOption].map(_.toString)
+        val rendered = "{\"active\":false,\"authorization_header\":\"s3cr3t\",\"branch_filter\":\"example\",\"config\":{\"secret\":\"s3cr3t\"},\"events\":[\"example\"],\"name\":\"example\"}".fromJson[EditHookOption].map(_.toString)
         assertTrue(rendered == Right("EditHookOption(<redacted>)"), !rendered.exists(_.contains("s3cr3t")))
       },
       test("EditRepoOption") {
@@ -43,7 +43,7 @@ object GeneratedRedactionSpec extends ZIOSpecDefault:
         assertTrue(rendered == Right("EditUserOption(<redacted>)"), !rendered.exists(_.contains("s3cr3t")))
       },
       test("Hook") {
-        val rendered = "{\"active\":false,\"authorization_header\":\"s3cr3t\",\"branch_filter\":\"example\",\"config\":{\"example\":\"example\"},\"created_at\":\"2026-09-29T00:00:00Z\",\"events\":[\"example\"],\"id\":3,\"name\":\"example\",\"type\":\"example\",\"updated_at\":\"2026-09-29T00:00:00Z\"}".fromJson[Hook].map(_.toString)
+        val rendered = "{\"active\":false,\"authorization_header\":\"s3cr3t\",\"branch_filter\":\"example\",\"config\":{\"secret\":\"s3cr3t\"},\"created_at\":\"2026-09-29T00:00:00Z\",\"events\":[\"example\"],\"id\":3,\"name\":\"example\",\"type\":\"example\",\"updated_at\":\"2026-09-29T00:00:00Z\"}".fromJson[Hook].map(_.toString)
         assertTrue(rendered == Right("Hook(<redacted>)"), !rendered.exists(_.contains("s3cr3t")))
       },
       test("MigrateRepoOptions") {

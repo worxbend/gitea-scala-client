@@ -87,9 +87,22 @@ SENSITIVE_FIELD_NAMES = {
     "authorization_header",
 }
 # Fields whose names are too generic to redact everywhere, but which carry a secret in this model.
-SENSITIVE_MODEL_FIELDS = {("CreateOrUpdateSecretOption", "data"), ("AccessToken", "sha1")}
+SENSITIVE_MODEL_FIELDS = {
+    ("CreateOrUpdateSecretOption", "data"), ("AccessToken", "sha1"),
+    ("EditHookOption", "config"), ("Hook", "config"),
+}
 # Value-wrapper models whose whole value may carry a secret (hook config holds `secret`).
 SENSITIVE_ALIAS_MODELS = {"CreateHookOptionConfig"}
+# Property names that look secret; each match must be redacted or listed in NOT_SENSITIVE_FIELDS.
+SECRET_LOOKING_FIELD = re.compile(r"password|secret|token|authorization|private_key")
+# Secret-looking properties that carry no secret, each with the reason.
+NOT_SENSITIVE_FIELDS = {
+    ("AccessToken", "token_last_eight"): "a display hint, not usable as a credential",
+    ("CreateOAuth2ApplicationOptions", "skip_secondary_authorization"): "a boolean flag",
+    ("OAuth2Application", "skip_secondary_authorization"): "a boolean flag",
+    ("CreateUserOption", "must_change_password"): "a boolean flag",
+    ("EditUserOption", "must_change_password"): "a boolean flag",
+}
 
 
 def camel_name(value: str) -> str:
@@ -132,7 +145,9 @@ def scala_type(schema: dict, qualifier: str = "") -> str:
         return f"Map[String, {scala_type(schema['additionalProperties'], qualifier)}]"
     if kind == "object" and "additionalProperties" in schema:
         return "Map[String, Json]"
-    return "Json"
+    if kind is None or (kind == "object" and not schema.get("properties")):
+        return "Json"
+    raise ValueError(f"no Scala type for schema {schema}: inline objects and unknown kinds need a definition")
 
 
 DOC_COMMENT = re.compile(r"/\*\*.*?\*/", re.DOTALL)
@@ -159,8 +174,9 @@ def java_imports(source: str) -> str:
 
 
 def doc_text(text: str) -> str:
-    """Spec prose as one Scaladoc-safe line: whitespace collapsed, `*/` unable to close the comment."""
-    return " ".join(text.split()).replace("*/", "*&#47;")
+    """Spec prose as one Scaladoc-safe line: whitespace collapsed, `/*` unable to open a nested comment
+    and `*/` unable to close one."""
+    return " ".join(text.split()).replace("/*", "/&#42;").replace("*/", "*&#47;")
 
 
 def doc_comment(text: str, indent: int, tags: tuple[str, ...] = ()) -> str:
@@ -274,7 +290,7 @@ def model_definition(name: str, schema: dict) -> str:
 
 def field_declaration(field: str, definition: dict, required: bool) -> str:
     """One case class parameter; an optional field is an `Option` defaulting to `None`."""
-    annotation = f'@jsonField("{field}") ' if camel_name(field) != field else ""
+    annotation = f"@jsonField({scala_literal(field)}) " if camel_name(field) != field else ""
     tpe = scala_type(definition)
     declared = f"{identifier(field)}: {tpe}" if required else f"{identifier(field)}: Option[{tpe}] = None"
     return f"    {annotation}{declared}"
@@ -291,6 +307,28 @@ def sensitive_fields(name: str, schema: dict) -> set[str]:
 def is_sensitive_model(name: str, schema: dict) -> bool:
     """The single redaction rule: whether a model's `toString` must hide its values."""
     return name in SENSITIVE_ALIAS_MODELS or bool(sensitive_fields(name, schema))
+
+
+def check_redaction_lists() -> None:
+    """Fails when a redaction list names something the spec lacks, or a secret-looking field is unclassified."""
+    definitions = SPEC["definitions"]
+    properties = {(name, field) for name, schema in definitions.items() for field in schema.get("properties", {})}
+    field_names = {field for _, field in properties}
+    stale = sorted(SENSITIVE_FIELD_NAMES - field_names)
+    assert not stale, f"SENSITIVE_FIELD_NAMES entries no definition declares: {stale}"
+    stale_pairs = sorted((SENSITIVE_MODEL_FIELDS | set(NOT_SENSITIVE_FIELDS)) - properties)
+    assert not stale_pairs, f"SENSITIVE_MODEL_FIELDS or NOT_SENSITIVE_FIELDS pairs the spec lacks: {stale_pairs}"
+    stale_models = sorted(SENSITIVE_ALIAS_MODELS - set(definitions))
+    assert not stale_models, f"SENSITIVE_ALIAS_MODELS names that are not definitions: {stale_models}"
+    unclassified = sorted(
+        (name, field) for name, field in properties
+        if SECRET_LOOKING_FIELD.search(field)
+        and field not in sensitive_fields(name, definitions[name])
+        and (name, field) not in NOT_SENSITIVE_FIELDS
+    )
+    assert not unclassified, (
+        f"secret-looking fields neither redacted nor in NOT_SENSITIVE_FIELDS: {unclassified}"
+    )
 
 
 def redacted_to_string(name: str) -> str:
@@ -400,7 +438,7 @@ MODEL_SPEC_IMPORTS = ("zio.json.*", "zio.test.*")
 def spec_case(name: str, lines: list[str]) -> str:
     """One `test(name) { ... }` of a generated suite; `lines` may carry already-indented continuations."""
     body = "".join(f"        {line}\n" for line in lines)
-    return f'      test("{name}") {{\n{body}      }}'
+    return f"      test({scala_literal(name)}) {{\n{body}      }}"
 
 
 @dataclass(frozen=True)
@@ -419,7 +457,7 @@ class SpecFile:
             f"package {self.package}\n\n{imports}\n"
             f"object {self.name} extends ZIOSpecDefault:\n{self.members}"
             "  def spec =\n"
-            f'    suite("{self.suite}")(\n' + ",\n".join(cases) + "\n    )\n"
+            f"    suite({scala_literal(self.suite)})(\n" + ",\n".join(cases) + "\n    )\n"
         )
 
 
@@ -514,8 +552,15 @@ def secret_fixture(name: str, schema: dict) -> object:
         return {"example": REDACTION_SENTINEL}
     fixture = sample_value(schema, frozenset({name}))
     for field in sensitive_fields(name, schema):
-        fixture[field] = REDACTION_SENTINEL
+        fixture[field] = secret_value(schema["properties"][field])
     return fixture
+
+
+def secret_value(definition: dict) -> object:
+    """The sentinel shaped for a field: inside a `secret` entry for a map, else the bare string."""
+    if definition.get("type") == "object" and "additionalProperties" in definition:
+        return {"secret": REDACTION_SENTINEL}
+    return REDACTION_SENTINEL
 
 
 def redaction_assertion(name: str) -> Call:
@@ -631,9 +676,13 @@ def remaining_operations() -> tuple[tuple[str, str, dict], ...]:
 
 
 def check_query_collection_format(operation: dict, query: dict) -> None:
+    """Fails on an array query parameter query_array cannot send: not `multi`, or required."""
     if query.get("type") == "array":
         assert query.get("collectionFormat") == "multi", (
             f"{operation['operationId']}: unsupported collectionFormat for query {query['name']}"
+        )
+        assert not query.get("required"), (
+            f"{operation['operationId']}: required array query {query['name']} is unsupported (query_array expects an Option)"
         )
 
 
@@ -738,7 +787,24 @@ def query_arg(operation: dict, p: dict) -> Arg:
     return Arg(identifier(p["name"]), f"Option[{argument_type(p)}]", "None")
 
 
+# Members of the generated Live*Operations traits that a parameter named the same would shadow.
+RESERVED_ARGUMENT_NAMES = {"config", "executor"}
+
+
+def check_argument_names(operation: dict) -> None:
+    """Fails when two parameters map to one Scala identifier, or one clashes with a reserved name."""
+    paths, queries, body = parameters(operation)
+    wire_names: dict[str, list[str]] = {}
+    for p in (*paths, *queries):
+        wire_names.setdefault(identifier(p["name"]), []).append(p["name"])
+    if body is not None:
+        wire_names.setdefault("body", []).append(body["name"])
+    clashes = {name: wires for name, wires in wire_names.items() if len(wires) > 1 or name in RESERVED_ARGUMENT_NAMES}
+    assert not clashes, f"{operation['operationId']}: parameter identifiers clash (identifier: wire names): {clashes}"
+
+
 def args_for(operation: dict) -> list[Arg]:
+    check_argument_names(operation)
     paths, queries, body = parameters(operation)
     args = [Arg(identifier(p["name"]), argument_type(p)) for p in paths]
     if body is not None:
@@ -806,15 +872,38 @@ def override(operation: dict, key: str, default: object = None) -> object:
     return OPERATION_OVERRIDES.get(operation["operationId"], {}).get(key, default)
 
 
+def success_responses(operation: dict) -> list[tuple[int, dict]]:
+    """The 2xx responses of an operation as (status, response), lowest status first."""
+    return sorted(
+        (int(status), response) for status, response in operation["responses"].items() if status.startswith("2")
+    )
+
+
+def check_success_schemas(operation: dict, typed: list[tuple[int, dict | None]]) -> None:
+    """Fails unless every 2xx body shares one schema, and a string body is the only 2xx, as one decoder reads them."""
+    codes = [code for code, _ in typed]
+    schemas = {json.dumps(schema, sort_keys=True) for _, schema in typed if schema is not None}
+    assert len(schemas) <= 1, (
+        f"{operation['operationId']}: 2xx responses {codes} declare different schemas; "
+        "add a result override to OPERATION_OVERRIDES"
+    )
+    if any(schema is not None and schema.get("type") == "string" for _, schema in typed):
+        assert len(codes) == 1, (
+            f"{operation['operationId']}: a string body is decoded at one status, but 2xx responses are {codes}; "
+            "add a result override to OPERATION_OVERRIDES"
+        )
+
+
 def success(operation: dict) -> tuple[str, str]:
     forced = override(operation, "result")
     if forced is not None:
         return forced
-    codes = sorted((int(status), response) for status, response in operation["responses"].items() if status.startswith("2"))
+    codes = success_responses(operation)
     typed = [(status, success_schema(response)) for status, response in codes]
     nonempty = [(status, schema) for status, schema in typed if schema is not None]
     if not nonempty:
         return "Unit", unit_decoder([code for code, _ in codes])
+    check_success_schemas(operation, typed)
     code, schema = nonempty[0]
     if schema.get("type") == "string":
         return "String", f"response => GiteaResponseMapper.decodeStringAt(response, {status_literal(code)})"
@@ -881,7 +970,7 @@ def path_expr(path: str, op: dict) -> Call:
             name = identifier(segment[1:-1])
             values.append(text_of(name, types[name]))
         else:
-            values.append(f'"{segment}"')
+            values.append(scala_literal(segment))
     return Call("List", tuple(values))
 
 
@@ -890,11 +979,11 @@ def query_entry(op: dict, query: dict) -> str:
     name = identifier(query["name"])
     key = query["name"]
     if (op["operationId"], key) in QUERY_ENUMS:
-        return f'{name}.map(value => ("{key}", value.value))'
+        return f"{name}.map(value => ({scala_literal(key)}, value.value))"
     tpe = argument_type(query)
     if query.get("required"):
-        return f'Some(("{key}", {text_of(name, tpe)}))'
-    return f'{name}.map(value => ("{key}", {text_of("value", tpe)}))'
+        return f"Some(({scala_literal(key)}, {text_of(name, tpe)}))"
+    return f"{name}.map(value => ({scala_literal(key)}, {text_of('value', tpe)}))"
 
 
 def query_array(op: dict, query: dict) -> str:
@@ -906,7 +995,7 @@ def query_array(op: dict, query: dict) -> str:
         field = "value.value"
     else:
         field = text_of("value", argument_type({"schema": query.get("items", {})}))
-    return f'{name}.toList.flatMap(_.map(value => ("{key}", {field})))'
+    return f"{name}.toList.flatMap(_.map(value => ({scala_literal(key)}, {field})))"
 
 
 def query_expr(op: dict) -> object:
@@ -976,7 +1065,7 @@ def endpoint(path: str, method: str, op: dict) -> str:
         )
         for p in op.get("parameters", [])
     )
-    response = next(r for s, r in op["responses"].items() if s.startswith("2"))
+    _, response = success_responses(op)[0]
     label = response_label(response).replace("\n", " ")
     value = Call(
         f"val {name}: GiteaEndpoint = GiteaEndpoint",
@@ -1227,7 +1316,7 @@ def wire_case(path: str, method: str, op: dict) -> str:
     )
     expected_uri = f"https://gitea.example/root/api/v1{expected_path}"
     build = f'val built = Generated{group}Requests.{name}(config{", " if args_text else ""}{args_text})'
-    responses = sorted((int(code), r) for code, r in op["responses"].items() if code.startswith("2"))
+    responses = success_responses(op)
     code, fixture = success_fixture(op, responses)
     if override(op, "binary"):
         return spec_case(op["operationId"], [
@@ -1258,7 +1347,7 @@ def wire_case(path: str, method: str, op: dict) -> str:
             f"decodeAt(built, {body_for_status}, StatusCode({status})) == "
             f"{expected_decoded(op, schema, body_for_status)}"
         )
-    query_pairs = ", ".join(f'("{key}", "{value}")' for key, value in expected_query(op))
+    query_pairs = ", ".join(f"({scala_literal(key)}, {scala_literal(value)})" for key, value in expected_query(op))
     assertions.append(f"request.uri.paramsSeq == Seq({query_pairs})")
     produces = op.get("produces", [])
     accept = override(op, "accept")
@@ -1479,6 +1568,7 @@ def model_doc_lines(name: str, definition: dict) -> list[str]:
 
 
 if __name__ == "__main__":
+    check_redaction_lists()
     generate_models()
     generate_query_enums()
     generate_model_tests()

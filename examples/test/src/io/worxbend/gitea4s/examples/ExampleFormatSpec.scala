@@ -1,7 +1,18 @@
 package io.worxbend.gitea4s.examples
 
+import io.worxbend.gitea4s.GiteaConfigError
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.{Branch, PRBranchInfo, PayloadCommit, PullRequest, Release, Repository}
+import io.worxbend.gitea4s.model.{
+  Branch,
+  NotificationThread,
+  PRBranchInfo,
+  PayloadCommit,
+  PullRequest,
+  Release,
+  Repository,
+  Tag,
+  User
+}
 import zio.ZIO
 import zio.test.*
 
@@ -10,6 +21,18 @@ object ExampleFormatSpec extends ZIOSpecDefault:
     suite("ExampleFormat and ExampleSupport rendering")(
       test("a repository with only an id renders as repository#id") {
         assertTrue(ExampleFormat.repositoryName(Repository(id = Some(7L))) == "repository#7")
+      },
+      test("a tag with only an id renders as its id") {
+        assertTrue(ExampleFormat.tagSummary(Tag(id = Some("abc123"))) == "abc123")
+      },
+      test("an empty notification thread renders every fallback") {
+        assertTrue(
+          ExampleFormat.notificationSummary(NotificationThread()) ==
+            "#? [read] <unknown repository> - <untitled notification>"
+        )
+      },
+      test("a user with only a login name renders as that login name") {
+        assertTrue(ExampleFormat.userName(User(loginName = Some("ldap-alice"))) == "ldap-alice")
       },
       test("a release named like its tag omits the tag") {
         val release = Release(name = Some("v1.0"), tagName = Some("v1.0"))
@@ -66,6 +89,17 @@ object ExampleFormatSpec extends ZIOSpecDefault:
           output(0).startsWith("gitea4s targets Gitea API "),
           output(1) == "Set GITEA_URL with GITEA_TOKEN or GITEA_USERNAME/GITEA_PASSWORD to run the live example.\n",
           output(2) == "Set GITEA_OWNER and GITEA_REPO to list things.\n"
+        )
+      } @@ TestAspect.silent,
+      test("a malformed GITEA_PAGE_SIZE fails the example with the config error") {
+        for
+          _ <- TestSystem.putEnv("GITEA_URL", "https://gitea.example")
+          _ <- TestSystem.putEnv("GITEA_TOKEN", "secret")
+          _ <- TestSystem.putEnv("GITEA_PAGE_SIZE", "many")
+          result <- ExampleSupport.runExample("Listing")(_ => ZIO.succeed(Seq("unused"))).either
+        yield assertTrue(result match
+          case Left(GiteaConfigError.InvalidEnv(name, _)) => name == "GITEA_PAGE_SIZE"
+          case _                                          => false
         )
       } @@ TestAspect.silent,
       test("a throwable without a message is described by its class name") {

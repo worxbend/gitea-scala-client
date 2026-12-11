@@ -175,12 +175,16 @@ object GiteaConfig:
     */
   val defaultMaxRetries: Int = 3
 
+  /** The `User-Agent` header value a default config sends. */
+  val defaultUserAgent: String = "gitea4s"
+
   /** Ceiling on one request attempt, end to end, including the response body.
     *
     * [[GiteaConfig.timeout]] bounds the wait for response headers on the JDK
     * backend and each gap between reads on OkHttp, so a server that answers at
-    * once and then dribbles the body would otherwise hang the call. This is a backstop against a stalled connection, not a
-    * latency target, and it is large enough for a slow archive download.
+    * once and then dribbles the body would otherwise hang the call. This is a
+    * backstop against a stalled connection, not a latency target, and it is
+    * large enough for a slow archive download.
     * It bounds one attempt, not the call: wrap the call in ZIO's `.timeout`
     * for a single deadline across retries. Backends that set a whole-call
     * timeout of their own align it with this value.
@@ -194,7 +198,7 @@ object GiteaConfig:
       auth = auth,
       timeout = defaultTimeout,
       pageSize = defaultPageSize,
-      userAgent = Some("gitea4s"),
+      userAgent = Some(defaultUserAgent),
       otp = None,
       maxRetries = defaultMaxRetries
     )

@@ -102,15 +102,14 @@ Most applications depend on `backend-zio`. OkHttp is confined to
 ## Quickstart
 
 ```scala
-import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.backend.zio.ZioGiteaBackend
 import io.worxbend.gitea4s.http.RepoListParams
-import sttp.client4.*
 import zio.{Console, ZIO, ZIOAppDefault}
 
 object Main extends ZIOAppDefault:
-  private val layer =
-    ZioGiteaBackend.withToken(uri"https://gitea.example", sys.env("GITEA_TOKEN"))
+  // Reads GITEA_URL and GITEA_TOKEN (or GITEA_USERNAME and GITEA_PASSWORD) through zio.System.
+  private val layer = GiteaConfig.environmentLayer >>> ZioGiteaBackend.live
 
   def run =
     ZIO.serviceWithZIO[GiteaClient] { client =>
@@ -130,13 +129,12 @@ To search branches by name on Gitea 1.27.3, call `client.repos.branches("owner",
 All implemented operations are available through `GiteaClient`. For example, read current-token metadata using the ZIO backend:
 
 ```scala
-import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.backend.zio.ZioGiteaBackend
-import sttp.client4.*
 import zio.ZIO
 
 val currentToken = ZIO.serviceWithZIO[GiteaClient](_.tokens.current)
-  .provideLayer(ZioGiteaBackend.withToken(uri"https://gitea.example", sys.env("GITEA_TOKEN")))
+  .provideLayer(GiteaConfig.environmentLayer >>> ZioGiteaBackend.live)
 ```
 
 The client also exposes issue and repository assignee checks, pull-review comment replies, organization repository deletion, and workflow-run attempt reads. `orgs.deleteAllRepositories` deletes every repository in an organization; use it only when that bulk action is intended.
@@ -329,7 +327,7 @@ client.repos.collaborators(owner, repo).runCollect
 client.issues.create(owner, repo, CreateIssue(title = "Bug report", body = Some("...")))
 client.issues.edit(owner, repo, index = 12, EditIssue(title = Some("Updated")))
 client.issues.close(owner, repo, index = 12)
-client.issues.comment(owner, repo, index = 12, body = "Confirmed")
+client.issues.createComment(owner, repo, index = 12, body = "Confirmed")
 client.issues.addLabels(owner, repo, index = 12, labels = Chunk(1L, 2L))
 client.issues.list(owner, repo).runCollect
 ```
@@ -397,7 +395,7 @@ import io.worxbend.gitea4s.observability.GiteaObserver
 
 val config = GiteaConfig
   .withToken(uri"https://gitea.example", token)
-  .copy(observer = GiteaObserver.logging ++ GiteaObserver.metrics)
+  .withObserver(GiteaObserver.logging ++ GiteaObserver.metrics)
 ```
 
 - `GiteaObserver.logging` — one ZIO log line per request (error type only,

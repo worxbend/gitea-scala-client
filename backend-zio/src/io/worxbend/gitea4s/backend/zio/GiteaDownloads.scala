@@ -5,7 +5,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ArchiveParams, ContentsParams, GiteaDownloadRequest, GiteaRequests, GiteaResponseMapper}
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
-import zio.{Chunk, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}
+import zio.{Chunk, Clock, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}
 import zio.stream.ZStream
 
 import java.nio.charset.StandardCharsets
@@ -149,7 +149,7 @@ final class ZioGiteaDownloads private (
         .runCollect
         .flatMap { bytes =>
           val text = String(bytes.toArray, StandardCharsets.UTF_8)
-          ZIO.fail(GiteaResponseMapper.toError(response.copy(body = text)))
+          Clock.instant.flatMap(now => ZIO.fail(GiteaResponseMapper.toError(response.copy(body = text), now)))
         }
     )
 

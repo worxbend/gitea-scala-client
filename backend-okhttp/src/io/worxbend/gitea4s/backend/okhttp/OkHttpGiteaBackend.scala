@@ -150,12 +150,8 @@ object OkHttpGiteaBackend:
   private[okhttp] def ownedClient(config: GiteaConfig): OkHttpClient =
     val options = BackendOptions.Default
 
-    val builder = OkHttpClient
-      .Builder()
-      .followRedirects(false)
-      .followSslRedirects(false)
+    val builder = withGiteaSettings(OkHttpClient.Builder(), config)
       .connectTimeout(options.connectionTimeout.toMillis, TimeUnit.MILLISECONDS)
-      .readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
       .callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
 
     val withProxy = options.proxy.fold(builder) { proxy =>
@@ -187,7 +183,7 @@ object OkHttpGiteaBackend:
             .header(ProxyAuthorizationHeader, Credentials.basic(auth.username, auth.password))
             .build()
 
-  /** Gives a caller-supplied client the settings gitea4s relies on.
+  /** Applies gitea4s' required client settings to a caller-supplied client.
     *
     * Three settings are overridden on the derived client:
     *
@@ -220,27 +216,27 @@ object OkHttpGiteaBackend:
 
     if readTimeoutMatches && !needsCallTimeout && !followsRedirects then client
     else
-      val builder = client
-        .newBuilder()
-        .readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
+      val builder = withGiteaSettings(client.newBuilder(), config)
       (if needsCallTimeout then builder.callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS) else builder).build()
+
+  /** The read timeout from `config.timeout`, and no redirects followed by OkHttp itself.
+    *
+    * Every client gitea4s sends through needs both; see [[ownedClient]] and
+    * [[withRequestReadTimeout]] for why.
+    */
+  private def withGiteaSettings(builder: OkHttpClient.Builder, config: GiteaConfig): OkHttpClient.Builder =
+    builder
+      .readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
+      .followRedirects(false)
+      .followSslRedirects(false)
 
   /** A ceiling on one whole OkHttp call, which OkHttp does not set by default.
     *
-    * `readTimeout` bounds one socket read, not the call, so a server that
-    * emits a byte every 29 seconds against the default 30-second timeout keeps
-    * a call alive indefinitely. That matters more here than it would
+    * See `GiteaConfig.attemptTimeoutCeiling` for why the ceiling exists and why
+    * it is used instead of `GiteaConfig.timeout`. It matters more here than
     * elsewhere: this backend cannot cancel an orphaned call (see the note on
-    * the object above), and OkHttp's dispatcher runs five requests per host
-    * and queues the rest without bound, so a handful of stuck calls stalls
-    * every request behind them.
-    *
-    * Set from `GiteaConfig.attemptTimeoutCeiling` rather than `GiteaConfig.timeout`:
-    * by the time that budget is spent the caller's fiber has already given up,
-    * so ending the call costs nothing — whereas `config.timeout` would kill a
-    * legitimately slow archive fetch that is still making progress.
+    * the object above), and OkHttp's dispatcher queues requests per host
+    * without bound, so a handful of stuck calls stalls every request behind them.
     */
   private val callTimeoutMillis: Long =
     GiteaConfig.attemptTimeoutCeiling.toMillis

@@ -134,7 +134,7 @@ final class GiteaRequestExecutor(
           recorder.recordStatus(response.code.code)
           decodeOnClock(request, response)
         }
-        .timeoutFail(GiteaRequestExecutor.attemptBudgetExhausted(attemptTimeout))(attemptTimeout)
+        .timeoutFail(GiteaRequestExecutor.attemptTimedOut(attemptTimeout))(attemptTimeout)
     }
 
   /** Decodes `response`, re-anchoring a relative `Retry-After` to ZIO's `Clock`.
@@ -153,11 +153,6 @@ final class GiteaRequestExecutor(
 
   private def retryDelay(error: GiteaError, attempt: Int): UIO[Option[Duration]] =
     error match
-      // Checked ahead of the general transport case, which would otherwise
-      // catch it. An exhausted attempt budget is not retried: a stalled body
-      // is unlikely to recover.
-      case GiteaError.TransportError(_: GiteaRequestExecutor.AttemptBudgetExhausted) =>
-        ZIO.succeed(None)
       case GiteaError.TransportError(cause) if GiteaRequestExecutor.isPermanentTransportFailure(cause) =>
         ZIO.succeed(None)
       case GiteaError.RateLimited(Some(resetAt), _) =>
@@ -170,11 +165,11 @@ final class GiteaRequestExecutor(
         ZIO.succeed(None)
 
   private def jitteredBackoff(attempt: Int): UIO[Duration] =
-    val multiplier = 1L << math.min(math.max(attempt - 1, 0), 10)
+    val multiplier = 1L << math.min(math.max(attempt - 1, 0), GiteaRequestExecutor.maxBackoffDoublings)
     val baseMillis =
       math.min(GiteaRequestExecutor.baseBackoff.toMillis * multiplier, GiteaRequestExecutor.maxBackoff.toMillis)
 
-    Random.nextDoubleBetween(0.8, 1.2).map { jitter =>
+    Random.nextDoubleBetween(GiteaRequestExecutor.minJitterFactor, GiteaRequestExecutor.maxJitterFactor).map { jitter =>
       Duration.ofMillis(math.max(1L, math.round(baseMillis.toDouble * jitter)))
     }
 
@@ -193,62 +188,37 @@ final class GiteaRequestExecutor(
     else delay
 
 object GiteaRequestExecutor:
-  /** Ceiling on one attempt, end to end.
-    *
-    * `GiteaConfig.timeout` reaches the JDK as `HttpRequest.timeout`, which the
-    * client cancels the moment response *headers* arrive; the body that
-    * follows is untimed. A server that answers `200 OK` immediately and then
-    * dribbles the body one byte at a time therefore hangs the call forever.
-    * This bounds the whole attempt instead.
-    *
-    * It is deliberately far larger than a typical `GiteaConfig.timeout`: this
-    * is a backstop against a stalled connection, not a latency target, and a
-    * legitimately large `repos.archive` fetch must still be able to finish.
-    *
-    * It bounds one *attempt*, not the call. Because it is applied inside the
-    * retry loop it starts again on each attempt — but an exhausted budget is
-    * not itself retried (see `retryDelay`), so a call spends this budget at
-    * most once. A caller who wants a single deadline covering retries,
-    * backoff sleeps and all should wrap the call in ZIO's own `.timeout`.
-    */
+  /** Ceiling on one attempt, end to end; see [[GiteaConfig.attemptTimeoutCeiling]]. */
   val defaultAttemptTimeout: Duration = GiteaConfig.attemptTimeoutCeiling
 
-  /** Raised when one attempt outlives [[defaultAttemptTimeout]].
+  /** Raised when one attempt outlives its attempt timeout.
     *
-    * A distinct type purely so `retryDelay` can tell this apart from the
-    * transport failures that *are* worth retrying. It extends
-    * `TimeoutException` so that callers matching on the exception type — and
-    * sttp's own timeouts, which stay retryable — keep behaving as before.
+    * A distinct type so `retryDelay` can tell it apart from the transport
+    * failures worth retrying. It extends `TimeoutException` so callers that
+    * match on the exception type see an ordinary timeout.
     */
-  private final class AttemptBudgetExhausted(message: String) extends TimeoutException(message)
+  private final class AttemptTimedOut(message: String) extends TimeoutException(message)
 
-  /** How long a `GiteaObserver` callback may take before it is abandoned.
-    *
-    * Generous for anything an observer should be doing — recording a metric or
-    * emitting a log line is microseconds — and short enough that a misbehaving
-    * one cannot hold a finished request. When it expires the event is dropped
-    * rather than retried: it is telemetry, and the request's result matters
-    * more.
-    *
-    * The honest limit: this frees the *caller*. An observer that blocks its
-    * carrier thread inside `ZIO.succeed` still ties up that thread, because
-    * nothing can interrupt code that never yields.
-    */
+  /** How long observer callbacks may take; see the [[GiteaObserver]] trait doc. */
   private val observerBudget: Duration = Duration.ofSeconds(1)
 
   /** Bounds the cause-chain walk so a cyclic `getCause` cannot loop forever. */
   private val maxCauseDepth: Int = 16
 
-  /** Transport failures that repeat identically on every attempt: a redirect
-    * loop, or a body larger than the configured limit. Retrying them only
-    * multiplies the cost, so they surface at once. Wrapped causes count too.
+  /** Transport failures not worth retrying: a redirect loop or a body larger
+    * than the configured limit, which repeat identically on every attempt, and
+    * an attempt that timed out, since a stalled body is unlikely to recover.
+    * Retrying them only multiplies the cost, so they surface at once. Wrapped
+    * causes count too.
     */
   private def isPermanentTransportFailure(cause: Throwable): Boolean =
     Iterator
       .unfold(Option(cause))(current => current.map(c => (c, Option(c.getCause))))
       .take(maxCauseDepth)
       .exists {
-        case _: (SttpClientException.TooManyRedirectsException | StreamMaxLengthExceededException) => true
+        case _: (SttpClientException.TooManyRedirectsException | StreamMaxLengthExceededException |
+              AttemptTimedOut) =>
+          true
         case _ => false
       }
 
@@ -258,13 +228,16 @@ object GiteaRequestExecutor:
 
   private val maxBackoff: Duration = Duration.ofSeconds(5)
 
+  /** Doublings past this would exceed `maxBackoff` anyway; the cap also keeps the shift from overflowing. */
+  private val maxBackoffDoublings: Int = 10
+
+  private val minJitterFactor: Double = 0.8
+
+  private val maxJitterFactor: Double = 1.2
+
   private val maxRateLimitWait: Duration = Duration.ofSeconds(60)
 
-  /** Classifies a finished call for the observer.
-    *
-    * Defects are reported as `TransportError` so success and failure counts
-    * sum to the request count; interruption is not reported.
-    */
+  /** Classifies a finished call for the observer; see [[RequestOutcome]]. */
   private def outcomeOf(exit: Exit[GiteaError, ?]): Option[RequestOutcome] =
     exit match
       case Exit.Success(_) => Some(RequestOutcome.Success)
@@ -273,8 +246,8 @@ object GiteaRequestExecutor:
           .map(RequestOutcome.Failure.apply)
           .orElse(cause.dieOption.map(defect => RequestOutcome.Failure(GiteaError.TransportError(defect))))
 
-  private def attemptBudgetExhausted(after: Duration): GiteaError =
-    GiteaError.TransportError(new AttemptBudgetExhausted(s"Gitea request attempt exceeded its time budget of $after"))
+  private def attemptTimedOut(after: Duration): GiteaError =
+    GiteaError.TransportError(new AttemptTimedOut(s"Gitea request attempt exceeded its time budget of $after"))
 
   /** Separates request attempts from received responses: a transport failure
     * still counts as an attempt even though it has no HTTP status.

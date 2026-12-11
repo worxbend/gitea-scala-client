@@ -23,6 +23,17 @@ object Versions:
   // renovate: datasource=maven depName=com.softwaremill.sttp.client4:core_3 versioning=maven
   val sttp = "4.0.25"
 
+object Deps:
+  val zio = mvn"dev.zio::zio:${Versions.zio}"
+  val zioStreams = mvn"dev.zio::zio-streams:${Versions.zio}"
+  val zioJson = mvn"dev.zio::zio-json:${Versions.zioJson}"
+  val zioTest = mvn"dev.zio::zio-test:${Versions.zio}"
+  val zioTestSbt = mvn"dev.zio::zio-test-sbt:${Versions.zio}"
+  val typesafeConfig = mvn"com.typesafe:config:${Versions.typesafeConfig}"
+  val sttpCore = mvn"com.softwaremill.sttp.client4::core:${Versions.sttp}"
+  val sttpZio = mvn"com.softwaremill.sttp.client4::zio:${Versions.sttp}"
+  val sttpOkHttp = mvn"com.softwaremill.sttp.client4::okhttp-backend:${Versions.sttp}"
+
 trait Gitea4sModule extends ScalaModule:
   def scalaVersion = Versions.scala
 
@@ -50,15 +61,15 @@ trait Gitea4sModule extends ScalaModule:
   def javacOptions = Seq("--release", "21")
 
   object test extends ScalaTests:
-    def mvnDeps = Seq(
-      mvn"dev.zio::zio-test:${Versions.zio}",
-      mvn"dev.zio::zio-test-sbt:${Versions.zio}"
-    ) ++ Gitea4sModule.this.extraTestMvnDeps
+    def mvnDeps = Seq(Deps.zioTest, Deps.zioTestSbt) ++ Gitea4sModule.this.extraTestMvnDeps
 
     def testFramework = "zio.test.sbt.ZTestFramework"
 
 trait PublishableGitea4sModule extends Gitea4sModule, SonatypeCentralPublishModule:
   def publishVersion = Versions.library
+
+  // Every published artifact is the module name behind a "gitea4s-" prefix.
+  def artifactName = s"gitea4s-${moduleSegments.render}"
 
   def pomSettings = PomSettings(
     description = "Scala 3 ZIO client library for Gitea API v1.27.3",
@@ -85,46 +96,24 @@ trait PublishableGitea4sModule extends Gitea4sModule, SonatypeCentralPublishModu
   )
 
 object core extends PublishableGitea4sModule:
-  def artifactName = "gitea4s-core"
-
-  def mvnDeps = Seq(
-    mvn"dev.zio::zio:${Versions.zio}",
-    mvn"dev.zio::zio-streams:${Versions.zio}",
-    mvn"dev.zio::zio-json:${Versions.zioJson}"
-  )
+  def mvnDeps = Seq(Deps.zio, Deps.zioStreams, Deps.zioJson)
 
 object client extends PublishableGitea4sModule:
-  def artifactName = "gitea4s-client"
-
   def moduleDeps = Seq(core)
 
-  def extraTestMvnDeps = Seq(
-    mvn"com.softwaremill.sttp.client4::zio:${Versions.sttp}"
-  )
+  def extraTestMvnDeps = Seq(Deps.sttpZio)
 
-  def mvnDeps = Seq(
-    mvn"com.softwaremill.sttp.client4::core:${Versions.sttp}",
-    mvn"com.typesafe:config:${Versions.typesafeConfig}"
-  )
+  def mvnDeps = Seq(Deps.sttpCore, Deps.typesafeConfig)
 
 object `backend-zio` extends PublishableGitea4sModule:
-  def artifactName = "gitea4s-backend-zio"
-
   def moduleDeps = Seq(client)
 
-  def mvnDeps = Seq(
-    mvn"com.softwaremill.sttp.client4::zio:${Versions.sttp}"
-  )
+  def mvnDeps = Seq(Deps.sttpZio)
 
 object `backend-okhttp` extends PublishableGitea4sModule:
-  def artifactName = "gitea4s-backend-okhttp"
-
   def moduleDeps = Seq(client)
 
-  def mvnDeps = Seq(
-    mvn"com.softwaremill.sttp.client4::zio:${Versions.sttp}",
-    mvn"com.softwaremill.sttp.client4::okhttp-backend:${Versions.sttp}"
-  )
+  def mvnDeps = Seq(Deps.sttpZio, Deps.sttpOkHttp)
 
 object examples extends Gitea4sModule:
   def moduleDeps = Seq(`backend-zio`)
@@ -166,6 +155,9 @@ object compatibility extends Module:
       .linesIterator
       .filter(_.startsWith("io/worxbend/gitea4s/"))
       .filter(_.endsWith(".class"))
+      // Placement rule: the snapshot freezes every class outside an `internal`
+      // package, package-private ones included. New package-private helpers and
+      // test hooks therefore belong under an `internal` package.
       .filterNot(_.contains("/internal/"))
       .filterNot(_.contains("$$anon"))
       .map(_.stripSuffix(".class").replace('/', '.'))

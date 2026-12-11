@@ -55,26 +55,30 @@ private[gitea4s] object PaginationLinks:
   // not separators. A quoted-pair also prevents its quote from ending a value.
   private def splitOutsideValues(value: String, separator: Char): SplitValues =
     val scan =
-      value.indices.foldLeft(LinkScan(0, List.empty[String], ScanMode.Outside)):
-        (scan, index) =>
-          val character = value.charAt(index)
-          scan.mode match
-            case ScanMode.Escaped =>
-              scan.copy(mode = ScanMode.Quoted)
-            case ScanMode.Quoted =>
-              character match
-                case '\\' => scan.copy(mode = ScanMode.Escaped)
-                case '"'  => scan.copy(mode = ScanMode.Outside)
-                case _    => scan
-            case ScanMode.Target =>
-              if character == '>' then scan.copy(mode = ScanMode.Outside) else scan
-            case ScanMode.Outside =>
-              character match
-                case '"' => scan.copy(mode = ScanMode.Quoted)
-                case '<' => scan.copy(mode = ScanMode.Target)
-                case _ if character == separator =>
-                  val segment = value.substring(scan.position, index).trim
-                  scan.copy(position = index + 1, parts = segment :: scan.parts)
-                case _ => scan
+      value.indices.foldLeft(LinkScan(0, List.empty[String], ScanMode.Outside)): (scan, index) =>
+        advance(scan, value, index, separator)
     val trailing = Option.when(scan.mode == ScanMode.Outside)(value.substring(scan.position).trim)
     SplitValues(scan.parts.reverse, trailing)
+
+  private def advance(scan: LinkScan, value: String, index: Int, separator: Char): LinkScan =
+    val character = value.charAt(index)
+    scan.mode match
+      case ScanMode.Escaped =>
+        scan.copy(mode = ScanMode.Quoted)
+      case ScanMode.Quoted =>
+        character match
+          case '\\' => scan.copy(mode = ScanMode.Escaped)
+          case '"'  => scan.copy(mode = ScanMode.Outside)
+          case _    => scan
+      case ScanMode.Target =>
+        if character == '>' then scan.copy(mode = ScanMode.Outside) else scan
+      case ScanMode.Outside =>
+        character match
+          case '"' => scan.copy(mode = ScanMode.Quoted)
+          case '<' => scan.copy(mode = ScanMode.Target)
+          case _ if character == separator => closeSegment(scan, value, index)
+          case _ => scan
+
+  private def closeSegment(scan: LinkScan, value: String, index: Int): LinkScan =
+    val segment = value.substring(scan.position, index).trim
+    scan.copy(position = index + 1, parts = segment :: scan.parts)

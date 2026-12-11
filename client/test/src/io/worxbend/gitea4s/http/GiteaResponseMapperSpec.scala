@@ -59,8 +59,15 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
 
           assertTrue(
             GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Created), accepted) == Right(7),
-            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Accepted), accepted).isLeft,
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Accepted), accepted) ==
+              Left(GiteaResponseMapper.toError(raw("7", StatusCode.Accepted))),
             GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.NotFound), accepted) ==
+              Left(GiteaResponseMapper.toError(raw("7", StatusCode.NotFound)))
+          )
+        },
+        test("decodeJsonAt rejects a non-2xx status even when it is in the accepted set") {
+          assertTrue(
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.NotFound), Set(StatusCode.NotFound)) ==
               Left(GiteaResponseMapper.toError(raw("7", StatusCode.NotFound)))
           )
         },
@@ -71,7 +78,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           assertTrue(
             decode(StatusCode.Ok) == Right(Some(7)),
             decode(StatusCode.NoContent) == Right(None),
-            decode(StatusCode.Created).isLeft
+            decode(StatusCode.Created) == Left(GiteaResponseMapper.toError(raw("7", StatusCode.Created)))
           )
         }
       ),
@@ -160,6 +167,17 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       ),
       suite("retry timing signals")(
+        test("keeps a 429 body on the rate-limit error") {
+          val body = """{"message":"slow down"}"""
+          val error = GiteaResponseMapper.toError(raw(body, StatusCode.TooManyRequests), fixedNow)
+
+          assertTrue(error == GiteaError.RateLimited(None, body))
+        },
+        test("truncates an oversized 429 body") {
+          val error = GiteaResponseMapper.toError(raw("x" * (100 * 1024), StatusCode.TooManyRequests), fixedNow)
+
+          assertTrue(error == GiteaError.RateLimited(None, "x" * 8192))
+        },
         test("honours Retry-After given as a delay in seconds") {
           val error =
             GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "60"), fixedNow)
@@ -197,7 +215,10 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           // GiteaRequestExecutorSpec covers the cap that stops this becoming
           // an unbounded sleep.
           val error =
-            GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> "99999999999"))
+            GiteaResponseMapper.toError(
+              withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> "99999999999"),
+              fixedNow
+            )
 
           assertTrue(error == GiteaError.RateLimited(Some(java.time.Instant.ofEpochSecond(99999999999L)), ""))
         },
@@ -215,7 +236,19 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
           val errors = Seq("-60", "+60").map { delay =>
             GiteaResponseMapper.toError(
-              withHeaders("", StatusCode.TooManyRequests, "retry-after" -> delay, "x-ratelimit-reset" -> reset.getEpochSecond.toString)
+              withHeaders("", StatusCode.TooManyRequests, "retry-after" -> delay, "x-ratelimit-reset" -> reset.getEpochSecond.toString),
+              fixedNow
+            )
+          }
+
+          assertTrue(errors.forall(_ == GiteaError.RateLimited(Some(reset), "")))
+        },
+        test("uses the reset fallback when a Retry-After delay overflows a Long or the Instant range") {
+          val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
+          val errors = Seq("99999999999999999999", Long.MaxValue.toString).map { delay =>
+            GiteaResponseMapper.toError(
+              withHeaders("", StatusCode.TooManyRequests, "retry-after" -> delay, "x-ratelimit-reset" -> reset.getEpochSecond.toString),
+              fixedNow
             )
           }
 
@@ -228,7 +261,8 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
               "", StatusCode.TooManyRequests,
               "x-ratelimit-reset" -> Long.MaxValue.toString,
               "x-rate-limit-reset" -> reset.getEpochSecond.toString
-            )
+            ),
+            fixedNow
           )
 
           assertTrue(error == GiteaError.RateLimited(Some(reset), ""))
@@ -236,14 +270,15 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         test("accepts surrounding whitespace in reset headers") {
           val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
           val error = GiteaResponseMapper.toError(
-            withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> s"  ${reset.getEpochSecond}\t")
+            withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> s"  ${reset.getEpochSecond}\t"),
+            fixedNow
           )
 
           assertTrue(error == GiteaError.RateLimited(Some(reset), ""))
         },
         test("ignores an unparseable reset header") {
           val error =
-            GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> "soon"))
+            GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> "soon"), fixedNow)
 
           assertTrue(error == GiteaError.RateLimited(None, ""))
         }
@@ -253,6 +288,13 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val page = GiteaResponseMapper.decodeUserSearchPage(ResponseStub("""{"ok":true}""", StatusCode.Ok), 1, 50)
 
           assertTrue(page.map(_.data) == Right(Chunk.empty))
+        },
+        test("decodes an absent or null topics list as an empty final page") {
+          val pages = Seq("{}", """{"topics":null}""").map { body =>
+            GiteaResponseMapper.decodeTopicNamesPage(ResponseStub(body, StatusCode.Ok), 1, 50)
+          }
+
+          assertTrue(pages.forall(_.map(page => (page.data, page.hasNext)) == Right((Chunk.empty, false))))
         },
         test("decodes a list response into a Chunk") {
           assertTrue(GiteaResponseMapper.decodeChunk[Int](ResponseStub("[1,2,3]", StatusCode.Ok)) == Right(Chunk(1, 2, 3)))

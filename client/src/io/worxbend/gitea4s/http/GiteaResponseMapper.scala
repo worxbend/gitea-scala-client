@@ -216,8 +216,16 @@ object GiteaResponseMapper:
       case 412 => GiteaError.PreconditionFailed(message, body)
       case 422 => GiteaError.UnprocessableEntity(message, body)
       case 423 => GiteaError.Locked(message, body)
-      case 429 => GiteaError.RateLimited(retryAt(response, now), body)
+      case 429 => GiteaError.RateLimited(retryAtFromHeaders(response, now), body)
       case status => GiteaError.ServerError(status, body)
+
+  /** Unused; kept for binary compatibility. See [[retryAtFromHeaders]]. */
+  private[gitea4s] def retryAt(response: Response[String]): Option[Instant] =
+    retryAt(response, Instant.now())
+
+  /** Unused; kept for binary compatibility. See [[retryAtFromHeaders]]. */
+  private[gitea4s] def retryAt(response: Response[String], now: Instant): Option[Instant] =
+    retryAtFromHeaders(response, now)
 
   /** When the server says it will accept another request, if it says at all.
     *
@@ -230,17 +238,9 @@ object GiteaResponseMapper:
     * implausibly far ahead — a proxy reporting the reset in milliseconds sends
     * something that is a valid epoch *second* thousands of years out. Deciding
     * how long to actually wait is the executor's job, and it caps the wait.
-    * A delay-seconds value is anchored to `Instant.now()`; use the overload
-    * taking `now` to supply the instant explicitly.
+    * Reads headers alone, so it works for a response of any body type; a
+    * delay-seconds value is counted from `now`.
     */
-  private[gitea4s] def retryAt(response: Response[String]): Option[Instant] =
-    retryAt(response, Instant.now())
-
-  /** `retryAt`, with a relative `Retry-After` delay counted from `now`. */
-  private[gitea4s] def retryAt(response: Response[String], now: Instant): Option[Instant] =
-    retryAtFromHeaders(response, now)
-
-  /** `retryAt` for a response of any body type, read from its headers alone. */
   private[gitea4s] def retryAtFromHeaders(response: HasHeaders, now: Instant): Option[Instant] =
     retryAfter(response, now).orElse(rateLimitReset(response))
 

@@ -122,7 +122,11 @@ private[examples] object ExampleSupport:
   private def printLines(lines: Seq[String]): ZIO[Any, IOException, Unit] =
     ZIO.foreachDiscard(lines)(Console.printLine(_))
 
-  /** Any one credential variable counts; `GiteaConfig.fromEnv` then reports an incomplete pair. */
+  /** Any one credential variable counts, looser than `GiteaConfigEnvReader`, the source of truth for the rule.
+    *
+    * The looser check lets a lone username or password reach `GiteaConfig.fromEnv`, which then reports the
+    * incomplete pair instead of the example silently printing the credentials hint.
+    */
   private def hasCredentials(env: Map[String, String]): Boolean =
     nonBlank(env, GiteaConfig.Env.token).nonEmpty ||
       nonBlank(env, GiteaConfig.Env.username).nonEmpty ||

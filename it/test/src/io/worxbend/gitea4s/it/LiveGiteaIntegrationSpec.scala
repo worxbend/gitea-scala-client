@@ -176,7 +176,10 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
   private val ifLiveCredentials: TestAspectPoly =
     if credentialsConfigured(environment) then TestAspect.identity else TestAspect.ignore
 
-  /** Either credential path `GiteaConfig.fromEnv` accepts. */
+  /** Either credential path `GiteaConfig.fromEnv` accepts.
+    *
+    * A copy of the rule in `GiteaConfigEnvReader`, which is the source of truth.
+    */
   private def credentialsConfigured(env: Map[String, String]): Boolean =
     nonBlank(env, GiteaConfig.Env.token).nonEmpty ||
       (nonBlank(env, GiteaConfig.Env.username).nonEmpty && nonBlank(env, GiteaConfig.Env.password).nonEmpty)

@@ -5,10 +5,6 @@ import zio.Chunk
 
 import java.time.Instant
 
-enum IssueListType(val queryValue: String):
-  case Issues extends IssueListType("issues")
-  case Pulls extends IssueListType("pulls")
-
 /** Filters for `GET /repos/{owner}/{repo}/issues`.
   *
   * @param state open or closed; absent lets Gitea apply its default
