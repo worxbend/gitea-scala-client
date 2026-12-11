@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** ActionRunner represents a Runner */
 final case class ActionRunner(
     @jsonField("busy") busy: Option[Boolean] = None,
     @jsonField("disabled") disabled: Option[Boolean] = None,

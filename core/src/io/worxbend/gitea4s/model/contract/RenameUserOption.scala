@@ -2,6 +2,10 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** RenameUserOption options when renaming a user
+  *
+  * @param newUsername New username for this user. This name cannot be in use yet by any other user.
+  */
 final case class RenameUserOption(
     @jsonField("new_username") newUsername: String
 )

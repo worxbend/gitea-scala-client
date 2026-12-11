@@ -2,6 +2,16 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** WikiPage a wiki page
+  *
+  * @param commitCount The number of commits that modified this page
+  * @param contentBase64 Page content, base64 encoded
+  * @param footer The footer content for the wiki page
+  * @param htmlUrl The HTML URL to view the wiki page
+  * @param sidebar The sidebar content for the wiki page
+  * @param subUrl The sub URL path for the wiki page
+  * @param title The title of the wiki page
+  */
 final case class WikiPage(
     @jsonField("commit_count") commitCount: Option[Long] = None,
     @jsonField("content_base64") contentBase64: Option[String] = None,

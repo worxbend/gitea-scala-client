@@ -30,6 +30,10 @@ object PaginationLinksSpec extends ZIOSpecDefault:
         ),
         announcesNext("a quoted list of relation types", """<https://gitea.example/x?page=3>; rel="prev next""""),
         announcesNext("a relation written in another case", """<https://gitea.example/x?page=3>; REL=Next"""),
+        announcesNext(
+          "a valid next link followed by a link-value with an unterminated quote",
+          """<https://gitea.example/x?page=3>; rel=next, <https://gitea.example/y>; title="open"""
+        ),
         test("announces a next page when it sits in a later header value") {
           assertTrue(
             PaginationLinks.hasNext(
@@ -45,6 +49,10 @@ object PaginationLinksSpec extends ZIOSpecDefault:
         announcesNoNext("an unterminated quote", """<https://gitea.example/x>; rel=next; title="open"""),
         announcesNoNext("an unterminated target", """<https://gitea.example/x>; rel=next; <https://gitea.example/y"""),
         announcesNoNext("an unterminated escape", """<https://gitea.example/x>; rel=next; title="\""""),
+        announcesNoNext(
+          "only a malformed link-value with an unterminated quote",
+          """<https://gitea.example/y>; rel=next; title="open, <https://gitea.example/z>; rel=prev"""
+        ),
         test("announces no next page when there is no Link header") {
           assertTrue(!PaginationLinks.hasNext(Nil))
         }

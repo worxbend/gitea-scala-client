@@ -52,7 +52,7 @@ object RepositoryWritesSpec extends ZIOSpecDefault:
       },
       test("rejects unknown write-only trust models") {
         assertTrue(
-          RepoTrustModel.fromString("unknown").isLeft,
+          RepoTrustModel.fromString("unknown") == Left("Unknown repository trust model: unknown"),
           """{"name":"new","trust_model":"unknown"}""".fromJson[CreateRepoOption].isLeft
         )
       },

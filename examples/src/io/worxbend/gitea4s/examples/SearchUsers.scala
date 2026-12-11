@@ -8,16 +8,10 @@ object SearchUsers extends ExampleApp:
   private val queryEnv = "GITEA_USER_QUERY"
 
   def run: ZIO[Any, ExampleFailure, Unit] =
-    ExampleSupport.runExample("Searching users", queryHint) { client =>
-      ExampleSupport.optionalEnv(queryEnv) match
-        case None => ZIO.succeed(Seq(queryHint))
-        case Some(query) =>
-          client.users
-            .search(UserSearchParams(q = Some(query), limit = Some(sampleSize)))
-            .take(sampleSize)
-            .runCollect
-            .map(users => listing(s"Users matching '$query'", users)(ExampleFormat.userName))
+    ExampleSupport.runEnvExample("Searching users", queryEnv, "search users") { (client, query) =>
+      client.users
+        .search(UserSearchParams(q = Some(query), limit = Some(sampleSize)))
+        .take(sampleSize)
+        .runCollect
+        .map(users => listing(s"Users matching '$query'", users)(ExampleFormat.userName))
     }
-
-  private def queryHint: String =
-    s"Set $queryEnv to search users."

@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.api.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
@@ -14,7 +16,7 @@ import zio.{Chunk, IO}
 trait NotificationsOperations:
   /** Mark notification threads as read, pinned or unread. `PUT /notifications`. */
   def notifyReadList(
-      lastReadAt: Option[java.time.Instant] = None,
+      lastReadAt: Option[Instant] = None,
       all: Option[String] = None,
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None
@@ -28,17 +30,18 @@ trait NotificationsOperations:
       all: Option[Boolean] = None,
       statusTypes: Option[List[String]] = None,
       subjectType: Option[List[contract.NotificationSubjectType]] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      before: Option[Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.NotificationThread]]
-  /** Mark notification threads as read, pinned or unread on a specific repo. `PUT /repos/{owner}/{repo}/notifications`. */
+  /** Mark notification threads as read, pinned or unread on a specific repo. `PUT /repos/{owner}/{repo}/notifications`.
+    */
   def notifyReadRepoList(
       owner: String,
       repo: String,
       all: Option[String] = None,
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None,
-      lastReadAt: Option[java.time.Instant] = None
+      lastReadAt: Option[Instant] = None
   ): IO[GiteaError, Chunk[contract.NotificationThread]]

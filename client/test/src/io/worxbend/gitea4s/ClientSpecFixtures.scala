@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent}
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.BackendStub
 import zio.test.TestClock
-import zio.{Chunk, Clock, Duration, Ref, Task, UIO}
+import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
 
 /** Shared fixtures for specs that drive the client through a stubbed `Task` backend.
   *
@@ -31,15 +31,27 @@ private[gitea4s] object ClientSpecFixtures:
   def awaitRetrySleeps(count: Int): UIO[Unit] =
     Clock.instant.flatMap { now =>
       val latestRetryDeadline = now.plus(retryDelayCap)
-      TestClock.sleeps
-        .repeatUntil(_.count(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)) >= count)
-        .unit
+      awaitUntil(TestClock.sleeps)(
+        _.count(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)) >= count
+      )
     }
 
-  /** Waits until any sleep, such as the attempt timeout, is pending on the test clock. */
-  def awaitAttemptTimeout: UIO[Unit] =
-    TestClock.sleeps.repeatUntil(_.nonEmpty).unit
+  /** Waits until any sleep, such as the attempt timeout or the observer budget, is pending on the test clock. */
+  def awaitPendingSleep: UIO[Unit] =
+    awaitPendingSleeps(1)
+
+  /** Waits until at least `count` sleeps of any length are pending on the test clock. */
+  def awaitPendingSleeps(count: Int): UIO[Unit] =
+    awaitUntil(TestClock.sleeps)(_.size >= count)
+
+  /** Waits until `counter` reaches at least `count`. */
+  def awaitCount(counter: Ref[Int], count: Int): UIO[Unit] =
+    awaitUntil(counter.get)(_ >= count)
 
   /** Lets `retries` jittered backoff sleeps elapse; each is at most a few hundred milliseconds. */
   def elapseRetrySleeps(retries: Int): UIO[Unit] =
-    (awaitRetrySleep *> TestClock.adjust(Duration.fromSeconds(1))).repeatN(retries - 1)
+    ZIO.foreachDiscard(1 to retries)(_ => awaitRetrySleep *> TestClock.adjust(Duration.fromSeconds(1)))
+
+  /** Polls `probe` until `done` holds, yielding before each poll so the fiber under test can progress. */
+  private def awaitUntil[A](probe: UIO[A])(done: A => Boolean): UIO[Unit] =
+    (ZIO.yieldNow *> probe).repeatUntil(done).unit

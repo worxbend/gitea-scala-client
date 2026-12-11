@@ -2,6 +2,10 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** EditBranchProtectionOption options for editing a branch protection
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.EditBranchProtectionOption`.
+  */
 final case class EditBranchProtectionOption(
     @jsonField("approvals_whitelist_teams") approvalsWhitelistTeams: Option[List[String]] = None,
     @jsonField("approvals_whitelist_username") approvalsWhitelistUsername: Option[List[String]] = None,

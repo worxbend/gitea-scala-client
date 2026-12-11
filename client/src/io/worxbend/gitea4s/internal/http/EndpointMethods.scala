@@ -5,12 +5,15 @@ import sttp.model.Method
 
 import java.util.Locale
 
-/** Reads an endpoint's verb as an sttp `Method`, upper-casing it on every call.
+/** Reads an endpoint's verb as an sttp `Method`, trimming and upper-casing it on every call.
   *
-  * Throws for a verb that is not a valid HTTP method token; the built-in
-  * endpoints all carry valid verbs.
+  * `httpMethod` throws for a verb that is not a valid HTTP method token; the
+  * built-in endpoints all carry valid verbs.
   */
 private[gitea4s] object EndpointMethods:
   extension (endpoint: GiteaEndpoint)
+    def parsedMethod: Either[String, Method] =
+      Method.safeApply(endpoint.method.trim.toUpperCase(Locale.ROOT))
+
     def httpMethod: Method =
-      Method.unsafeApply(endpoint.method.toUpperCase(Locale.ROOT))
+      parsedMethod.fold(message => throw IllegalArgumentException(message), identity)

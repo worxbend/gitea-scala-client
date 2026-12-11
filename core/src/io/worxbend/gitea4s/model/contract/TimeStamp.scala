@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** TimeStamp defines a timestamp */
 final case class TimeStamp(value: Long)
 
 object TimeStamp:

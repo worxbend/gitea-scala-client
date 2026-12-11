@@ -56,18 +56,18 @@ object RequestEvent:
 /** A hook invoked after every Gitea request completes.
   *
   * Observers are for cross-cutting concerns such as logging, metrics, and
-  * tracing. They run on the request's fiber after the result is known and
-  * cannot change the result; any failure they raise is swallowed so a faulty
+  * tracing. The callback runs on its own fiber after the request finishes and
+  * cannot change the result; any failure it raises is swallowed so a faulty
   * observer never breaks a request. The default ([[GiteaObserver.noop]]) does
   * nothing and is fully short-circuited, so it adds no overhead.
   *
-  * Because an observer runs inline on the request's fiber, it must not block
-  * and must not perform unbounded I/O: a slow observer delays a result that has
-  * already been computed. Hand work off instead — offer to a `Queue` the
+  * The caller waits for the callback, up to a one-second budget shared by
+  * every observer combined with `++`, so it must not block and must not
+  * perform unbounded I/O. Hand work off instead — offer to a `Queue` the
   * application drains elsewhere, or use ZIO's own metrics, which are
   * non-blocking.
   *
-  * A callback that has not finished within one second is abandoned and its
+  * A callback that has not finished within that budget is abandoned and its
   * event dropped, so an observer cannot withhold a completed result
   * indefinitely. Note the limit: that frees the caller, not the thread. An
   * observer that blocks its carrier thread inside `ZIO.succeed` still ties up
@@ -79,12 +79,13 @@ object RequestEvent:
 trait GiteaObserver:
   def onComplete(event: RequestEvent): UIO[Unit]
 
-  /** Run this observer and then `that` for each event. */
+  /** Run this observer and then `that` for each event; a failure in this one does not skip `that`. */
   final def ++(that: GiteaObserver): GiteaObserver =
     val self = this
     new GiteaObserver:
       def onComplete(event: RequestEvent): UIO[Unit] =
-        self.onComplete(event) *> that.onComplete(event)
+        // Telemetry failures are swallowed by design, so one observer cannot silence the next.
+        self.onComplete(event).exit *> that.onComplete(event)
 
 object GiteaObserver:
   /** Does nothing. The executor short-circuits this observer entirely. */
@@ -127,9 +128,7 @@ object GiteaObserver:
     error match
       case GiteaError.TransportError(cause) => s"TransportError(${cause.getClass.getSimpleName})"
       case GiteaError.ServerError(status, _) => s"ServerError($status)"
-      case other: (GiteaError.BadRequest | GiteaError.Unauthorized | GiteaError.Forbidden | GiteaError.NotFound |
-            GiteaError.MethodNotAllowed | GiteaError.Conflict | GiteaError.PreconditionFailed |
-            GiteaError.UnprocessableEntity | GiteaError.Locked | GiteaError.RateLimited | GiteaError.DecodeError) =>
+      case other: (GiteaError.StatusFailure | GiteaError.RateLimited | GiteaError.DecodeError) =>
         other.getClass.getSimpleName
 
   /** Latency buckets, in milliseconds.
@@ -168,7 +167,8 @@ object GiteaObserver:
 
   /** Build an observer from a plain effectful callback.
     *
-    * The callback runs inline on the request's fiber, so it must not block. To
+    * The callback runs on its own fiber after the request finishes, under a
+    * one-second budget shared by the composite, so it must not block. To
     * report somewhere slow, offer to a queue the application drains elsewhere:
     * {{{
     * GiteaObserver.fromFunction(event => events.offer(event).unit)

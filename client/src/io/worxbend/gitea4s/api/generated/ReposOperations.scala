@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.api.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
@@ -61,8 +63,8 @@ trait ReposOperations:
       repo: String,
       sha: Option[String] = None,
       path: Option[String] = None,
-      since: Option[java.time.Instant] = None,
-      until: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      until: Option[Instant] = None,
       stat: Option[Boolean] = None,
       verification: Option[Boolean] = None,
       files: Option[Boolean] = None,
@@ -83,7 +85,9 @@ trait ReposOperations:
       repo: String,
       body: contract.ChangeFilesOptions
   ): IO[GiteaError, contract.FilesResponse]
-  /** The extended "contents" API, to get file metadata and/or content, or list a directory. `GET /repos/{owner}/{repo}/contents-ext/{filepath}`. */
+  /** The extended "contents" API, to get file metadata and/or content, or list a directory. `GET
+    * /repos/{owner}/{repo}/contents-ext/{filepath}`.
+    */
   def repoGetContentsExt(
       owner: String,
       repo: String,
@@ -91,7 +95,9 @@ trait ReposOperations:
       ref: Option[String] = None,
       includes: Option[String] = None
   ): IO[GiteaError, contract.ContentsExtResponse]
-  /** Update a file in a repository if SHA is set, or create the file if SHA is not set. `PUT /repos/{owner}/{repo}/contents/{filepath}`. */
+  /** Update a file in a repository if SHA is set, or create the file if SHA is not set. `PUT
+    * /repos/{owner}/{repo}/contents/{filepath}`.
+    */
   def repoUpdateFile(
       owner: String,
       repo: String,
@@ -118,7 +124,8 @@ trait ReposOperations:
       repo: String,
       body: contract.ApplyDiffPatchFileOptions
   ): IO[GiteaError, contract.FileResponse]
-  /** Get the EditorConfig definitions of a file in a repository. `GET /repos/{owner}/{repo}/editorconfig/{filepath}`. */
+  /** Get the EditorConfig definitions of a file in a repository. `GET /repos/{owner}/{repo}/editorconfig/{filepath}`.
+    */
   def repoGetEditorConfig(
       owner: String,
       repo: String,
@@ -280,8 +287,8 @@ trait ReposOperations:
       owner: String,
       repo: String,
       user: Option[String] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      before: Option[Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.TrackedTime]]

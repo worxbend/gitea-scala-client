@@ -2,6 +2,11 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** MigrateRepoOptions options for migrating repository's this is used to interact with api v1
+  *
+  * @param repoOwner the organization's name or individual user's name who will own the migrated repository
+  * @param uid deprecated (only for backwards compatibility, use repo_owner instead)
+  */
 final case class MigrateRepoOptions(
     @jsonField("auth_password") authPassword: Option[String] = None,
     @jsonField("auth_token") authToken: Option[String] = None,

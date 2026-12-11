@@ -116,11 +116,17 @@ object GeneratedNullToleranceSpec extends ZIOSpecDefault:
       },
       test("ChangeFileOperation") {
         val decoded = "{\"operation\":\"create\",\"path\":\"example\",\"content\":null,\"from_path\":null,\"sha\":null,\"__unknown\":1}".fromJson[ChangeFileOperation]
-        assertTrue(decoded.isRight, decoded == "{\"operation\":\"create\",\"path\":\"example\"}".fromJson[ChangeFileOperation])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"operation\":\"create\",\"path\":\"example\"}".fromJson[ChangeFileOperation]
+        )
       },
       test("ChangeFilesOptions") {
         val decoded = "{\"files\":[{\"content\":\"example\",\"from_path\":\"example\",\"operation\":\"create\",\"path\":\"example\",\"sha\":\"example\"}],\"author\":null,\"branch\":null,\"committer\":null,\"dates\":null,\"force_push\":null,\"message\":null,\"new_branch\":null,\"signoff\":null,\"__unknown\":1}".fromJson[ChangeFilesOptions]
-        assertTrue(decoded.isRight, decoded == "{\"files\":[{\"content\":\"example\",\"from_path\":\"example\",\"operation\":\"create\",\"path\":\"example\",\"sha\":\"example\"}]}".fromJson[ChangeFilesOptions])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"files\":[{\"content\":\"example\",\"from_path\":\"example\",\"operation\":\"create\",\"path\":\"example\",\"sha\":\"example\"}]}".fromJson[ChangeFilesOptions]
+        )
       },
       test("ChangedFile") {
         val decoded = "{\"additions\":null,\"changes\":null,\"contents_url\":null,\"deletions\":null,\"filename\":null,\"html_url\":null,\"previous_filename\":null,\"raw_url\":null,\"status\":null,\"__unknown\":1}".fromJson[ChangedFile]
@@ -208,7 +214,10 @@ object GeneratedNullToleranceSpec extends ZIOSpecDefault:
       },
       test("CreateHookOption") {
         val decoded = "{\"config\":{\"example\":\"example\"},\"type\":\"dingtalk\",\"active\":null,\"authorization_header\":null,\"branch_filter\":null,\"events\":null,\"name\":null,\"__unknown\":1}".fromJson[CreateHookOption]
-        assertTrue(decoded.isRight, decoded == "{\"config\":{\"example\":\"example\"},\"type\":\"dingtalk\"}".fromJson[CreateHookOption])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"config\":{\"example\":\"example\"},\"type\":\"dingtalk\"}".fromJson[CreateHookOption]
+        )
       },
       test("CreateIssueOption") {
         val decoded = "{\"title\":\"example\",\"assignee\":null,\"assignees\":null,\"body\":null,\"closed\":null,\"due_date\":null,\"labels\":null,\"milestone\":null,\"projects\":null,\"ref\":null,\"__unknown\":1}".fromJson[CreateIssueOption]
@@ -220,7 +229,10 @@ object GeneratedNullToleranceSpec extends ZIOSpecDefault:
       },
       test("CreateLabelOption") {
         val decoded = "{\"color\":\"example\",\"name\":\"example\",\"description\":null,\"exclusive\":null,\"is_archived\":null,\"__unknown\":1}".fromJson[CreateLabelOption]
-        assertTrue(decoded.isRight, decoded == "{\"color\":\"example\",\"name\":\"example\"}".fromJson[CreateLabelOption])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"color\":\"example\",\"name\":\"example\"}".fromJson[CreateLabelOption]
+        )
       },
       test("CreateMilestoneOption") {
         val decoded = "{\"description\":null,\"due_on\":null,\"state\":null,\"title\":null,\"__unknown\":1}".fromJson[CreateMilestoneOption]
@@ -284,7 +296,10 @@ object GeneratedNullToleranceSpec extends ZIOSpecDefault:
       },
       test("CreateUserOption") {
         val decoded = "{\"email\":\"example\",\"username\":\"example\",\"created_at\":null,\"full_name\":null,\"login_name\":null,\"must_change_password\":null,\"password\":null,\"restricted\":null,\"send_notify\":null,\"source_id\":null,\"visibility\":null,\"__unknown\":1}".fromJson[CreateUserOption]
-        assertTrue(decoded.isRight, decoded == "{\"email\":\"example\",\"username\":\"example\"}".fromJson[CreateUserOption])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"email\":\"example\",\"username\":\"example\"}".fromJson[CreateUserOption]
+        )
       },
       test("CreateVariableOption") {
         val decoded = "{\"value\":\"example\",\"description\":null,\"__unknown\":1}".fromJson[CreateVariableOption]
@@ -436,7 +451,10 @@ object GeneratedNullToleranceSpec extends ZIOSpecDefault:
       },
       test("GenerateRepoOption") {
         val decoded = "{\"name\":\"example\",\"owner\":\"example\",\"avatar\":null,\"default_branch\":null,\"description\":null,\"git_content\":null,\"git_hooks\":null,\"labels\":null,\"private\":null,\"protected_branch\":null,\"topics\":null,\"webhooks\":null,\"__unknown\":1}".fromJson[GenerateRepoOption]
-        assertTrue(decoded.isRight, decoded == "{\"name\":\"example\",\"owner\":\"example\"}".fromJson[GenerateRepoOption])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"name\":\"example\",\"owner\":\"example\"}".fromJson[GenerateRepoOption]
+        )
       },
       test("GetFilesOptions") {
         val decoded = "{\"files\":null,\"__unknown\":1}".fromJson[GetFilesOptions]
@@ -560,7 +578,10 @@ object GeneratedNullToleranceSpec extends ZIOSpecDefault:
       },
       test("MigrateRepoOptions") {
         val decoded = "{\"clone_addr\":\"example\",\"repo_name\":\"example\",\"auth_password\":null,\"auth_token\":null,\"auth_username\":null,\"aws_access_key_id\":null,\"aws_secret_access_key\":null,\"description\":null,\"issues\":null,\"labels\":null,\"lfs\":null,\"lfs_endpoint\":null,\"milestones\":null,\"mirror\":null,\"mirror_interval\":null,\"private\":null,\"pull_requests\":null,\"releases\":null,\"repo_owner\":null,\"service\":null,\"uid\":null,\"wiki\":null,\"__unknown\":1}".fromJson[MigrateRepoOptions]
-        assertTrue(decoded.isRight, decoded == "{\"clone_addr\":\"example\",\"repo_name\":\"example\"}".fromJson[MigrateRepoOptions])
+        assertTrue(
+          decoded.isRight,
+          decoded == "{\"clone_addr\":\"example\",\"repo_name\":\"example\"}".fromJson[MigrateRepoOptions]
+        )
       },
       test("Milestone") {
         val decoded = "{\"closed_at\":null,\"closed_issues\":null,\"created_at\":null,\"description\":null,\"due_on\":null,\"id\":null,\"open_issues\":null,\"state\":null,\"title\":null,\"updated_at\":null,\"__unknown\":1}".fromJson[Milestone]

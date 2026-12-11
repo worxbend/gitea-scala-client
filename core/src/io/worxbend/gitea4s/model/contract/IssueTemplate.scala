@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** IssueTemplate represents an issue template for a repository */
 final case class IssueTemplate(
     @jsonField("about") about: Option[String] = None,
     @jsonField("assignees") assignees: Option[IssueTemplateStringSlice] = None,

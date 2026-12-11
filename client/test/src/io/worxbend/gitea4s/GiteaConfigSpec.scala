@@ -2,6 +2,7 @@ package io.worxbend.gitea4s
 
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
+import sttp.model.Uri.UriContext
 import zio.ZIO
 import zio.test.*
 
@@ -77,13 +78,13 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           GiteaConfig.fromEnv(
             baseEnv ++ Map(GiteaConfig.Env.password -> "password-secret")
           )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
         assertTrue(
-          result.isLeft,
-          message.contains(GiteaConfig.Env.username),
-          message.contains(GiteaConfig.Env.password),
-          !message.contains("password-secret")
+          result == Left(
+            GiteaConfigError.InvalidCredentialEnv(
+              s"${GiteaConfig.Env.username} and ${GiteaConfig.Env.password} must be set together when ${GiteaConfig.Env.token} is absent"
+            )
+          ),
+          !failureText(result).contains("password-secret")
         )
       },
       test("keeps secret values out of validation errors") {
@@ -94,21 +95,17 @@ object GiteaConfigSpec extends ZIOSpecDefault:
               GiteaConfig.Env.pageSize -> "many"
             )
           )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
         assertTrue(
-          result.isLeft,
-          message.contains(GiteaConfig.Env.pageSize),
-          !message.contains("token-secret")
+          result == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.pageSize, "must be a positive integer")),
+          !failureText(result).contains("token-secret")
         )
       },
-      test("rejects invalid environment retry counts") {
-        val negative =
-          GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.maxRetries -> "-1"))
-        val decimal =
-          GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.maxRetries -> "1.5"))
+      test("rejects a non-integer environment retry count") {
+        val decimal = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.maxRetries -> "1.5"))
 
-        assertTrue(negative.isLeft, decimal.isLeft)
+        assertTrue(
+          decimal == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.maxRetries, "must be zero or a positive integer"))
+        )
       },
       test("environment integer settings enforce their distinct lower bounds") {
         val zeroPageSize = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.pageSize -> "0"))
@@ -141,7 +138,9 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val relative = GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> "gitea.local"))
         val ssh = GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> "ssh://gitea.example"))
 
-        assertTrue(relative.isLeft, ssh.isLeft)
+        val invalid = Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.url, "must be an absolute HTTP(S) URL"))
+
+        assertTrue(relative == invalid, ssh == invalid)
       },
       test("loads token auth and non-secret settings from Typesafe config") {
         val result =
@@ -225,13 +224,13 @@ object GiteaConfigSpec extends ZIOSpecDefault:
               |}
               |""".stripMargin
           )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
         assertTrue(
-          result.isLeft,
-          message.contains("gitea4s.username"),
-          message.contains("gitea4s.password"),
-          !message.contains("password-secret")
+          result == Left(
+            GiteaConfigError.InvalidCredentialEnv(
+              "gitea4s.username and gitea4s.password must be set together when gitea4s.token is absent"
+            )
+          ),
+          !failureText(result).contains("password-secret")
         )
       },
       test("reads the same settings from the environment as from HOCON") {
@@ -274,9 +273,9 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val otp = GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.otp -> "12\n34"))
 
         assertTrue(
-          agent.isLeft,
-          otp.isLeft,
-          !otp.left.toOption.map(_.toString).getOrElse("").contains("1234")
+          agent == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.userAgent, controlCharacterReason)),
+          otp == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.otp, controlCharacterReason)),
+          !failureText(otp).contains("1234")
         )
       },
       test("builds the basic-auth header the way HTTP specifies") {
@@ -300,11 +299,10 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           """gitea4s { url = "https://gitea.example", token = "t", timeout = "30" }"""
         )
 
-        assertTrue(
-          bare.isLeft,
-          quoted.isLeft,
-          bare.left.toOption.map(_.toString).getOrElse("").contains("30s")
-        )
+        val invalid =
+          Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", "must be a positive finite duration such as 30s"))
+
+        assertTrue(bare == invalid, quoted == invalid)
       },
       test("accepts the HOCON duration spellings Typesafe config allows") {
         // The check rejects only the unitless form. HOCON's own spellings must
@@ -347,9 +345,11 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val result = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", token = "t", maxRetries = 9 }"""
         )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
-        assertTrue(result.isLeft, message.contains("maxRetries"), message.contains("max-retries"))
+        assertTrue(
+          result == Left(
+            GiteaConfigError.InvalidConfig("gitea4s.maxRetries", "is not a known setting; did you mean 'max-retries'?")
+          )
+        )
       },
       test("catches a near-miss key containing I under a Turkish default locale") {
         // Default-locale lowercasing turns 'I' into a dotless 'ı' under tr-TR,
@@ -382,17 +382,14 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         assertTrue(result.map(_.maxRetries) == Right(GiteaConfig.defaultMaxRetries))
       },
       test("rejects a token with a control character in the middle") {
-        // Trimming only strips the ends. An embedded CR/LF used to survive
-        // into `Authorization: token ...` and fail later — as an untyped JDK
-        // exception quoting the credential, after being retried three times.
+        // Trimming only strips the ends, so an embedded CR/LF must be rejected
+        // at parse time as a typed error that names the setting and never the
+        // secret, before it can reach the `Authorization` header.
         val result = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.token -> "ghp_abc\r\ndef"))
-        val message = result.left.toOption.map(_.toString).getOrElse("")
 
         assertTrue(
-          result.isLeft,
-          message.contains(GiteaConfig.Env.token),
-          // The error names the setting, never the secret.
-          !message.contains("ghp_abc")
+          result == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.token, controlCharacterReason)),
+          !failureText(result).contains("ghp_abc")
         )
       },
       test("rejects basic credentials with a control character in the middle") {
@@ -403,9 +400,10 @@ object GiteaConfigSpec extends ZIOSpecDefault:
               GiteaConfig.Env.password -> "hun\u0000ter"
             )
           )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
-        assertTrue(result.isLeft, message.contains(GiteaConfig.Env.password), !message.contains("hun"))
+        assertTrue(
+          result == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.password, controlCharacterReason)),
+          !failureText(result).contains("hun")
+        )
       },
       test("accepts a password containing spaces") {
         // The guard rejects control characters, not everything unusual. A space
@@ -426,17 +424,16 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val result = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", token = "t", user-agent = "bad\nagent" }"""
         )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
-        assertTrue(result.isLeft, message.contains("user-agent"))
+        assertTrue(result == Left(GiteaConfigError.InvalidConfig("gitea4s.user-agent", controlCharacterReason)))
       },
       test("rejects a HOCON otp with a control character") {
         val result = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", token = "t", otp = "12\r\n34" }"""
         )
-        val message = result.left.toOption.map(_.toString).getOrElse("")
-
-        assertTrue(result.isLeft, message.contains("otp"), !message.contains("1234"))
+        assertTrue(
+          result == Left(GiteaConfigError.InvalidConfig("gitea4s.otp", controlCharacterReason)),
+          !failureText(result).contains("1234")
+        )
       },
       test("trims whitespace around a token read from the environment") {
         // A secret read out of a file keeps its trailing newline. Untrimmed,
@@ -486,7 +483,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
               |""".stripMargin
           )
 
-        val message = result.left.map(_.message).left.getOrElse("")
+        val message = failureText(result)
         assertTrue(result.isLeft, !message.contains("ghp_SUPERSECRET123"), message.contains("HOCON"))
       },
       test("retries idempotent requests by default") {
@@ -515,7 +512,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         assertTrue(!rendered.contains("hunter2"), rendered.contains("alice"))
       },
       test("redacts userinfo in a programmatic base URL from toString") {
-        val withUserInfo = Uri.parse("https://alice:hunter2@gitea.example/root").toOption.get
+        val withUserInfo = uri"https://alice:hunter2@gitea.example/root"
         val config = GiteaConfig.anonymous(withUserInfo)
         val rendered = config.toString
 
@@ -548,10 +545,9 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
       },
       test("sends the Accept value asked for, alongside the credentials") {
-        // A two-way switch here would have silently answered text/plain
-        // requests with the octet-stream header set. The arbitrary-media-type
-        // case this replaces is now unrepresentable: `Accept` is a closed type,
-        // so an unlisted content type does not compile.
+        // Every `Accept` case maps to its own header value, so a text/plain
+        // request never receives the octet-stream header set. `Accept` is a
+        // closed type: an unlisted content type does not compile.
         val config = GiteaConfig.withToken(uri, "t")
 
         assertTrue(
@@ -576,4 +572,10 @@ object GiteaConfigSpec extends ZIOSpecDefault:
       }
     ) @@ TestAspect.sequential
 
-  private lazy val uri: Uri = Uri.parse("https://gitea.example/root").toOption.get
+  private lazy val uri: Uri = uri"https://gitea.example/root"
+
+  private val controlCharacterReason = "must not contain control characters"
+
+  /** The rendered failure, so a test can assert that no secret value leaks into it. */
+  private def failureText(result: Either[GiteaConfigError, GiteaConfig]): String =
+    result.left.toOption.fold("")(_.message)

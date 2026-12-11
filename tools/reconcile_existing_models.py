@@ -14,8 +14,17 @@ from generate_contract import SPEC, identifier, scala_type
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "core/src/io/worxbend/gitea4s/model/GiteaModels.scala"
-TARGETS = ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team")
+MODELS = ROOT / "core/src/io/worxbend/gitea4s/model"
+SOURCE_FILES = {
+    "User": "User.scala",
+    "Repository": "Repository.scala",
+    "Issue": "Issue.scala",
+    "PullRequest": "PullRequest.scala",
+    "Comment": "Comment.scala",
+    "Release": "Release.scala",
+    "Team": "Organization.scala",
+}
+TARGETS = tuple(SOURCE_FILES)
 
 
 def model_bounds(source: str, name: str) -> tuple[int, int]:
@@ -63,7 +72,7 @@ def add_fields(source: str, name: str) -> str:
 
 def main() -> None:
     for name in TARGETS:
-        path = SOURCE.parent / "Repository.scala" if name == "Repository" else SOURCE
+        path = MODELS / SOURCE_FILES[name]
         source = path.read_text()
         updated = add_fields(source, name)
         if source != updated:

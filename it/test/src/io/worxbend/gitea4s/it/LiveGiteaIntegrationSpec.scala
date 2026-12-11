@@ -34,7 +34,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             refs <- client.repos.gitRefs(repository.owner, repository.name, ref)
           yield assertTrue(refs.exists(_.ref.exists(_.endsWith(ref))))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.ref),
+      } @@ requiresRepositoryEnv(Env.ref),
       test("loads an annotated Git tag through the live backend") {
         withLiveClient { client =>
           for
@@ -43,7 +43,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             tag <- client.repos.annotatedTag(repository.owner, repository.name, sha)
           yield assertTrue(tag.sha.contains(sha))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.annotatedTagSha),
+      } @@ requiresRepositoryEnv(Env.annotatedTagSha),
       test("loads repository contents for a configured filepath through the live backend") {
         withLiveClient { client =>
           for
@@ -53,7 +53,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             contents <- client.repos.contents(repository.owner, repository.name, filepath, params)
           yield assertTrue(contents.path.contains(filepath.stripPrefix("/")))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.contentsFilepath),
+      } @@ requiresRepositoryEnv(Env.contentsFilepath),
       test("downloads a configured raw repository file through the live backend") {
         withLiveClient { client =>
           for
@@ -62,10 +62,10 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             bytes <- client.repos.rawFile(repository.owner, repository.name, filepath, contentsParams(Env.rawRef))
           yield assertTrue(bytes.nonEmpty)
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.rawFilepath),
+      } @@ requiresRepositoryEnv(Env.rawFilepath),
       test("downloads a configured repository archive through the live backend") {
         withLiveClient { client =>
-          val params = archiveParams(sys.env.toMap)
+          val params = archiveParams(environment)
 
           for
             repository <- liveRepository
@@ -73,7 +73,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             bytes <- client.repos.archive(repository.owner, repository.name, archive, params)
           yield assertTrue(bytes.nonEmpty)
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.archive),
+      } @@ requiresRepositoryEnv(Env.archive),
       test("loads configured release metadata through the live backend") {
         withLiveClient { client =>
           for
@@ -82,7 +82,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             release <- client.releases.get(repository.owner, repository.name, releaseId)
           yield assertTrue(release.id.contains(releaseId))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseId),
+      } @@ requiresRepositoryEnv(Env.releaseId),
       test("loads configured release metadata by tag through the live backend") {
         withLiveClient { client =>
           for
@@ -91,7 +91,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             release <- client.releases.byTag(repository.owner, repository.name, tag)
           yield assertTrue(release.tagName.contains(tag))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseTag),
+      } @@ requiresRepositoryEnv(Env.releaseTag),
       test("loads the configured latest release through the live backend") {
         withLiveClient { client =>
           for
@@ -100,7 +100,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             release <- client.releases.latest(repository.owner, repository.name)
           yield assertTrue(release.tagName.contains(expectedTag))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.latestReleaseTag),
+      } @@ requiresRepositoryEnv(Env.latestReleaseTag),
       test("loads configured release asset metadata list through the live backend") {
         withLiveClient { client =>
           for
@@ -112,7 +112,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             case Some(assetId) => assertTrue(assets.exists(_.id.contains(assetId)))
             case None          => assertTrue(assets.forall(_.id.forall(_ > 0L)))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseId),
+      } @@ requiresRepositoryEnv(Env.releaseId),
       test("loads configured release asset metadata through the live backend") {
         withLiveClient { client =>
           for
@@ -122,7 +122,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             asset <- client.releases.asset(repository.owner, repository.name, releaseId, assetId)
           yield assertTrue(asset.id.contains(assetId))
         }
-      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseId, Env.releaseAssetId)
+      } @@ requiresRepositoryEnv(Env.releaseId, Env.releaseAssetId)
     ) @@ requiresEnv(Env.optIn, GiteaConfig.Env.url) @@
       // Not `ifEnv(GITEA_TOKEN)`: that aspect reads one variable, and basic
       // auth is an equal credential path here and in `GiteaConfig.fromEnv`.
@@ -149,11 +149,13 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
   /** A missing or malformed live setting, a Gitea call failure, or backend start-up failure. */
   private type LiveFailure = String | GiteaError | Throwable
 
+  /** The process environment, read once; it does not change while the suite runs. */
+  private val environment: Map[String, String] = sys.env.toMap
+
   private def liveConfig: Either[GiteaConfigError, Option[GiteaConfig]] =
-    val env = sys.env.toMap
-    if nonBlank(env, Env.optIn).isEmpty || nonBlank(env, GiteaConfig.Env.url).isEmpty then Right(None)
-    else if !credentialsConfigured(env) then Right(None)
-    else GiteaConfig.fromEnv(env).map(Some(_))
+    if nonBlank(environment, Env.optIn).isEmpty || nonBlank(environment, GiteaConfig.Env.url).isEmpty then Right(None)
+    else if !credentialsConfigured(environment) then Right(None)
+    else GiteaConfig.fromEnv(environment).map(Some(_))
 
   /** Runs the suite only when some credential path is configured.
     *
@@ -161,7 +163,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     * variable and so cannot express "a token, or a username *and* a password".
     */
   private val ifLiveCredentials: TestAspectPoly =
-    if credentialsConfigured(sys.env.toMap) then TestAspect.identity else TestAspect.ignore
+    if credentialsConfigured(environment) then TestAspect.identity else TestAspect.ignore
 
   /** Either credential path `GiteaConfig.fromEnv` accepts. */
   private def credentialsConfigured(env: Map[String, String]): Boolean =
@@ -169,7 +171,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       (nonBlank(env, GiteaConfig.Env.username).nonEmpty && nonBlank(env, GiteaConfig.Env.password).nonEmpty)
 
   private def liveEnv(name: String): ZIO[Any, String, String] =
-    ZIO.fromOption(nonBlank(sys.env.toMap, name)).orElseFail(s"$name must be configured for this live test")
+    ZIO.fromOption(nonBlank(environment, name)).orElseFail(s"$name must be configured for this live test")
 
   private def liveEnvLong(name: String): ZIO[Any, String, Long] =
     liveEnv(name).flatMap { value =>
@@ -177,7 +179,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     }
 
   private def optionalLiveEnvLong(name: String): ZIO[Any, String, Option[Long]] =
-    nonBlank(sys.env.toMap, name) match
+    nonBlank(environment, name) match
       case Some(value) =>
         ZIO.fromOption(value.toLongOption).map(Some(_)).orElseFail(s"$name must be a whole number for this live test")
       case None => ZIO.succeed(None)
@@ -199,7 +201,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     liveEnv(Env.owner).zipWith(liveEnv(Env.repo))(LiveRepository.apply)
 
   private def contentsParams(refEnv: String): ContentsParams =
-    nonBlank(sys.env.toMap, refEnv) match
+    nonBlank(environment, refEnv) match
       case Some(ref) => ContentsParams(ref = Some(ref))
       case None      => ContentsParams.default
 
@@ -208,6 +210,10 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     names.foldLeft[TestAspectPoly](TestAspect.identity)((aspect, name) =>
       aspect >>> TestAspect.ifEnv(name)(nonEmptyValue)
     )
+
+  /** Ignores a repository test unless the repository and every `extra` variable are set. */
+  private def requiresRepositoryEnv(extra: String*): TestAspectPoly =
+    requiresEnv((Env.owner +: Env.repo +: extra)*)
 
   private def nonEmptyValue(value: String): Boolean =
     value.trim.nonEmpty

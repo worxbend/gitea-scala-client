@@ -1177,7 +1177,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `notifyReadList`
 
-**PUT `/notifications`** — ``client.notifications.notifyReadList(lastReadAt: Option[java.time.Instant] = None, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
+**PUT `/notifications`** — ``client.notifications.notifyReadList(lastReadAt: Option[Instant] = None, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
 - `last_read_at` (query, optional, timestamp): Describes the last point that notifications were checked. Anything updated since this time will not be updated.
 - `all` (query, optional, string): If true, mark all notifications on this repo. Default value is false
@@ -1197,7 +1197,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `notifyGetRepoList`
 
-**GET `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyGetRepoList(owner: String, repo: String, all: Option[Boolean] = None, statusTypes: Option[List[String]] = None, subjectType: Option[List[contract.NotificationSubjectType]] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
+**GET `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyGetRepoList(owner: String, repo: String, all: Option[Boolean] = None, statusTypes: Option[List[String]] = None, subjectType: Option[List[contract.NotificationSubjectType]] = None, since: Option[Instant] = None, before: Option[Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1212,7 +1212,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `notifyReadRepoList`
 
-**PUT `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyReadRepoList(owner: String, repo: String, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None, lastReadAt: Option[java.time.Instant] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
+**PUT `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyReadRepoList(owner: String, repo: String, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None, lastReadAt: Option[Instant] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1615,7 +1615,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueSearchIssues`
 
-**GET `/repos/issues/search`** — ``client.issues.issueSearchIssues(state: Option[contract.IssueSearchState] = None, labels: Option[String] = None, milestones: Option[String] = None, q: Option[String] = None, `type`: Option[contract.IssueSearchType] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, assigned: Option[Boolean] = None, created: Option[Boolean] = None, mentioned: Option[Boolean] = None, reviewRequested: Option[Boolean] = None, reviewed: Option[Boolean] = None, owner: Option[String] = None, createdBy: Option[String] = None, team: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Issue]]``
+**GET `/repos/issues/search`** — ``client.issues.issueSearchIssues(state: Option[contract.IssueSearchState] = None, labels: Option[String] = None, milestones: Option[String] = None, q: Option[String] = None, `type`: Option[contract.IssueSearchType] = None, since: Option[Instant] = None, before: Option[Instant] = None, assigned: Option[Boolean] = None, created: Option[Boolean] = None, mentioned: Option[Boolean] = None, reviewRequested: Option[Boolean] = None, reviewed: Option[Boolean] = None, owner: Option[String] = None, createdBy: Option[String] = None, team: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Issue]]``
 
 - `state` (query, optional, string): State of the issue
 - `labels` (query, optional, string): Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent labels are discarded.
@@ -1760,7 +1760,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueGetCommentsAndTimeline`
 
-**GET `/repos/{owner}/{repo}/issues/{index}/timeline`** — ``client.issues.issueGetCommentsAndTimeline(owner: String, repo: String, index: Long, since: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None, before: Option[java.time.Instant] = None): IO[GiteaError, Chunk[contract.TimelineComment]]``
+**GET `/repos/{owner}/{repo}/issues/{index}/timeline`** — ``client.issues.issueGetCommentsAndTimeline(owner: String, repo: String, index: Long, since: Option[Instant] = None, page: Option[Int] = None, limit: Option[Int] = None, before: Option[Instant] = None): IO[GiteaError, Chunk[contract.TimelineComment]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1898,7 +1898,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetAllCommits`
 
-**GET `/repos/{owner}/{repo}/commits`** — ``client.repos.repoGetAllCommits(owner: String, repo: String, sha: Option[String] = None, path: Option[String] = None, since: Option[java.time.Instant] = None, until: Option[java.time.Instant] = None, stat: Option[Boolean] = None, verification: Option[Boolean] = None, files: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None, not: Option[String] = None): IO[GiteaError, Chunk[contract.Commit]]``
+**GET `/repos/{owner}/{repo}/commits`** — ``client.repos.repoGetAllCommits(owner: String, repo: String, sha: Option[String] = None, path: Option[String] = None, since: Option[Instant] = None, until: Option[Instant] = None, stat: Option[Boolean] = None, verification: Option[Boolean] = None, files: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None, not: Option[String] = None): IO[GiteaError, Chunk[contract.Commit]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2477,7 +2477,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoTrackedTimes`
 
-**GET `/repos/{owner}/{repo}/times`** — ``client.repos.repoTrackedTimes(owner: String, repo: String, user: Option[String] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
+**GET `/repos/{owner}/{repo}/times`** — ``client.repos.repoTrackedTimes(owner: String, repo: String, user: Option[String] = None, since: Option[Instant] = None, before: Option[Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -3185,7 +3185,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentTrackedTimes`
 
-**GET `/user/times`** — ``client.users.userCurrentTrackedTimes(page: Option[Int] = None, limit: Option[Int] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
+**GET `/user/times`** — ``client.users.userCurrentTrackedTimes(page: Option[Int] = None, limit: Option[Int] = None, since: Option[Instant] = None, before: Option[Instant] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results

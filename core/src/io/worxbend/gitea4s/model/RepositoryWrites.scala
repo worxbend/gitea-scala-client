@@ -65,6 +65,7 @@ final case class ExternalWiki(@jsonField("external_wiki_url") url: Option[String
 object ExternalWiki:
   given JsonCodec[ExternalWiki] = DeriveJsonCodec.gen[ExternalWiki]
 
+/** Edit-request shape; [[contract.InternalTracker]] is the read shape, with the same fields. */
 final case class InternalTracker(
     @jsonField("allow_only_contributors_to_track_time") allowOnlyContributorsToTrackTime: Option[Boolean] = None,
     @jsonField("enable_issue_dependencies") enableIssueDependencies: Option[Boolean] = None,

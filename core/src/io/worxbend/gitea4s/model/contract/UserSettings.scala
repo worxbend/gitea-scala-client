@@ -2,6 +2,10 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** UserSettings represents user settings
+  *
+  * @param hideEmail Privacy
+  */
 final case class UserSettings(
     @jsonField("description") description: Option[String] = None,
     @jsonField("diff_view_style") diffViewStyle: Option[String] = None,

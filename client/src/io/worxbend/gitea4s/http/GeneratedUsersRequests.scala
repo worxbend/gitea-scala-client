@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.http
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.model.contract
 import sttp.model.{StatusCode}
@@ -512,8 +514,8 @@ object GeneratedUsersRequests:
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None
+      since: Option[Instant] = None,
+      before: Option[Instant] = None
   ): GiteaRequest[Chunk[contract.TrackedTime]] =
     GiteaRequests.fromContract(
       config,

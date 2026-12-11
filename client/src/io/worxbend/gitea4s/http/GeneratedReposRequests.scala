@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.http
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.model.contract
 import sttp.model.{StatusCode}
@@ -147,8 +149,8 @@ object GeneratedReposRequests:
       repo: String,
       sha: Option[String] = None,
       path: Option[String] = None,
-      since: Option[java.time.Instant] = None,
-      until: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      until: Option[Instant] = None,
       stat: Option[Boolean] = None,
       verification: Option[Boolean] = None,
       files: Option[Boolean] = None,
@@ -189,7 +191,9 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "compare", basehead),
       List(output.map(value => ("output", value.value))).flatten,
       None,
-      response => if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok).map(Right(_)) else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, StatusCode.Ok).map(Left(_)),
+      response =>
+        if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok).map(Right(_))
+        else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, StatusCode.Ok).map(Left(_)),
       accept = if output.isDefined then Accept.TextPlain else Accept.Json
     )
 
@@ -238,7 +242,10 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents", filepath),
       Nil,
       Some(body.toJson),
-      response => if response.code.code == 200 || response.code.code == 201 then GiteaResponseMapper.decodeJson[contract.FileResponse](response) else Left(GiteaResponseMapper.toError(response))
+      response =>
+        if response.code.code == 200 || response.code.code == 201 then
+          GiteaResponseMapper.decodeJson[contract.FileResponse](response)
+        else Left(GiteaResponseMapper.toError(response))
     )
 
   def repoCreateFile(
@@ -869,8 +876,8 @@ object GeneratedReposRequests:
       owner: String,
       repo: String,
       user: Option[String] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      before: Option[Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): GiteaRequest[Chunk[contract.TrackedTime]] =

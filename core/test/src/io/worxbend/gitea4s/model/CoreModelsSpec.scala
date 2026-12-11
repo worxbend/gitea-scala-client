@@ -2494,26 +2494,25 @@ object CoreModelsSpec extends ZIOSpecDefault:
         )
       },
       test("rejects an unknown enum value where the field is not optional") {
-        // Optional enum fields deliberately tolerate an unknown value now — a
-        // newer Gitea must not be able to fail a whole page — and that
-        // behaviour is covered in EnumDriftSpec. What stays strict is a
-        // *required* enum field, where there is no `None` to fall back to and
-        // an unrecognised value means the payload cannot be honoured.
+        // Contract: an optional enum field reads an unknown value as `None`
+        // (see EnumDriftSpec), so a newer Gitea cannot fail a whole page. A
+        // required enum field has no `None` to fall back to, so an unknown
+        // value fails to decode, and `fromString` is strict for every enum.
         val mergeOption = """{ "do": "cherry-pick" }""".fromJson[MergePullRequestOption]
         val validMergeOption = """{ "do": "squash" }""".fromJson[MergePullRequestOption]
 
         assertTrue(
           mergeOption.isLeft,
           validMergeOption.map(_.mergeMethod) == Right(MergePullRequestMethod.Squash),
-          // The strict lookup every write path builds on is unchanged.
-          IssueState.fromString("paused").isLeft,
-          ObjectFormatName.fromString("md5").isLeft,
-          TeamPermission.fromString("maintain").isLeft,
-          NotificationSubjectState.fromString("stale").isLeft,
-          NotificationSubjectType.fromString("Message").isLeft,
-          PullReviewState.fromString("STALE").isLeft,
-          CommitStatusState.fromString("queued").isLeft,
-          MergePullRequestMethod.fromString("cherry-pick").isLeft
+          // The strict lookup every write path builds on.
+          IssueState.fromString("paused") == Left("Unknown issue state: paused"),
+          ObjectFormatName.fromString("md5") == Left("Unknown object format name: md5"),
+          TeamPermission.fromString("maintain") == Left("Unknown team permission: maintain"),
+          NotificationSubjectState.fromString("stale") == Left("Unknown notification subject state: stale"),
+          NotificationSubjectType.fromString("Message") == Left("Unknown notification subject type: Message"),
+          PullReviewState.fromString("STALE") == Left("Unknown pull review state: STALE"),
+          CommitStatusState.fromString("queued") == Left("Unknown commit status state: queued"),
+          MergePullRequestMethod.fromString("cherry-pick") == Left("Unknown merge pull request method: cherry-pick")
         )
       },
       test("models auth modes and core error ADT values") {

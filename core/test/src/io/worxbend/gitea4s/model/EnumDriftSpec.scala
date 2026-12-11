@@ -60,8 +60,8 @@ object EnumDriftSpec extends ZIOSpecDefault:
         // Sending a value the server will reject is worth failing on. These are
         // request bodies, so leniency would only hide a caller's mistake.
         assertTrue(
-          MergePullRequestMethod.fromString("teleport").isLeft,
-          IssueState.fromString("archived").isLeft,
+          MergePullRequestMethod.fromString("teleport") == Left("Unknown merge pull request method: teleport"),
+          IssueState.fromString("archived") == Left("Unknown issue state: archived"),
           """{"do":"teleport"}""".fromJson[MergePullRequestOption].isLeft
         )
       }

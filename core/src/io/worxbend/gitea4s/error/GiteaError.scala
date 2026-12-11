@@ -7,8 +7,14 @@ import java.time.Instant
   * HTTP failures keep the response body; resource-state statuses map to explicit
   * cases (`MethodNotAllowed` 405, `PreconditionFailed` 412, `Locked` 423, …);
   * `RateLimited` carries the reset time when Gitea sends one; `DecodeError` keeps
-  * the raw body; and `TransportError` preserves the underlying cause. Every
-  * `body` is the server response, truncated when it exceeds the mapper's limit.
+  * the raw body; and `TransportError` preserves the underlying cause.
+  *
+  * Every `body`, including `DecodeError.body`, is the server response
+  * truncated to at most 8192 characters; a binary error body has at most its
+  * first 8192 bytes decoded. Truncation never splits a character: it stops
+  * before a cut UTF-8 sequence or surrogate pair. A message lifted from an
+  * error body is bounded the same way; a `DecodeError.message` is the
+  * decoder's own description and is not truncated.
   */
 sealed trait GiteaError extends Product with Serializable:
   /** A one-line summary of what went wrong, defined for every case.
@@ -18,6 +24,10 @@ sealed trait GiteaError extends Product with Serializable:
   def message: String
 
 object GiteaError:
+  /** The 4xx cases that carry a server `message` and `body` and are never retried. */
+  private[gitea4s] type StatusFailure = BadRequest | Unauthorized | Forbidden | NotFound | MethodNotAllowed |
+    Conflict | PreconditionFailed | UnprocessableEntity | Locked
+
   /** HTTP 400. */
   final case class BadRequest(message: String, body: String) extends GiteaError
   /** HTTP 401: missing or rejected credentials. */

@@ -17,6 +17,7 @@ release; version 2.0.0 communicates this breaking change. The
 - Internal `GiteaResponseMapper.decodeJsonUnlessNoContent` (`private[gitea4s]`): `issueComment` and `editIssueComment` report Gitea's 204 for a non-plain comment as a named `DecodeError` instead of an empty-body decode failure.
 - `GiteaConfig.toString` and `GiteaDownloadRequest.toString` omit userinfo (`user:password@`) from the base URL and request URI; the values sent on the wire are unchanged. The HOCON near-miss key guard lowercases with `Locale.ROOT`. Internal `GiteaConfigParsing.IntRequirement` and `GiteaConfigParsing.stripUserInfo` (object is `private[gitea4s]`) back both config readers.
 - `GiteaError` messages fall back to `HTTP <code>` when the body, `message` header, and status text are all blank; `Retry-After` also accepts the rfc850 and asctime HTTP-date forms; attachment file names percent-encode control characters; `GiteaRequest.isReadOnly` returns `false` instead of throwing for a malformed verb.
+- Attachment file names also percent-encode double quotes, so a name cannot close `filename="..."` early. Endpoint verbs are trimmed the same way for request building and `isReadOnly`. A malformed trailing Link value no longer hides an earlier `rel="next"`.
 
 ## 2.0.0 — 2026-10-15
 

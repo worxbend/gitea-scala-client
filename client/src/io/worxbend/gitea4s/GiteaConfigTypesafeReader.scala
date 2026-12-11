@@ -52,12 +52,12 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       case other => safeMessage(other)
 
   private def typesafeSection(config: Config, path: String): Either[GiteaConfigError, Config] =
-    try
+    readSetting(path, safeMessage) {
       if config.hasPath(path) then
         val section = config.getConfig(path)
         misspelledKey(section, path).toLeft(section)
       else Left(GiteaConfigError.MissingRequiredConfig(path))
-    catch case error: ConfigException => Left(GiteaConfigError.InvalidConfig(path, safeMessage(error)))
+    }.flatten
 
   /** The settings this reader understands: the keys the near-miss guard compares against. */
   private val knownKeys: List[String] =
@@ -148,8 +148,8 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     if !config.hasPath(key.local) then Right(defaultValue)
     else if isUnitlessDuration(config, key.local) then Left(invalid)
     else
-      try positiveFinite(config.getDuration(key.local).toScala, invalid)
-      catch case _: ConfigException => Left(invalid)
+      readSetting(key.qualified, _ => durationRequirement)(config.getDuration(key.local).toScala)
+        .flatMap(positiveFinite(_, invalid))
 
   /** Whether a HOCON duration was written without a unit.
     *
@@ -180,12 +180,15 @@ private[gitea4s] object GiteaConfigTypesafeReader:
 
   private def optionalString(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
     if !config.hasPath(key.local) then Right(None)
-    else
-      try Right(Option(config.getString(key.local)).map(_.trim).filter(_.nonEmpty))
-      catch case error: ConfigException => Left(GiteaConfigError.InvalidConfig(key.qualified, safeMessage(error)))
+    else readSetting(key.qualified, safeMessage)(Option(config.getString(key.local)).map(_.trim).filter(_.nonEmpty))
 
   private def optionalInt(config: Config, key: SettingKey): Either[GiteaConfigError, Option[Int]] =
     if !config.hasPath(key.local) then Right(None)
-    else
-      try Right(Some(config.getInt(key.local)))
-      catch case _: ConfigException => Left(GiteaConfigError.InvalidConfig(key.qualified, "must be an integer"))
+    else readSetting(key.qualified, _ => "must be an integer")(Some(config.getInt(key.local)))
+
+  /** Runs one Typesafe Config read, reporting a [[ConfigException]] against `qualifiedKey`. */
+  private def readSetting[A](qualifiedKey: String, reason: ConfigException => String)(
+      read: => A
+  ): Either[GiteaConfigError, A] =
+    try Right(read)
+    catch case error: ConfigException => Left(GiteaConfigError.InvalidConfig(qualifiedKey, reason(error)))

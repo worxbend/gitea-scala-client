@@ -1,11 +1,16 @@
 package io.worxbend.gitea4s.model
 
+import java.math.BigDecimal
+
 import zio.json.*
 import zio.json.ast.Json
 
 final case class LanguageStatistics(bytesByLanguage: Map[String, Long] = Map.empty)
 
 object LanguageStatistics:
+  private val MaxLongDigits: Int = 19
+  private val LongBits: Int = java.lang.Long.SIZE
+
   private val encoder: JsonEncoder[LanguageStatistics] =
     summon[JsonEncoder[Map[String, Long]]].contramap(_.bytesByLanguage)
 
@@ -34,14 +39,12 @@ object LanguageStatistics:
       case _ =>
         Left(s"language byte count for '$language' must be a JSON integer")
 
-  private val MaxLongDigits = 19
-
   // The digit-count guard keeps huge exponents such as 1e999999999 from expanding into a BigInteger.
-  private def fitsInLong(number: java.math.BigDecimal): Boolean =
+  private def fitsInLong(number: BigDecimal): Boolean =
     val canonical = number.stripTrailingZeros
     val isIntegral = canonical.scale <= 0
     val integerDigits = canonical.precision - canonical.scale
-    isIntegral && integerDigits <= MaxLongDigits && canonical.toBigInteger.bitLength < java.lang.Long.SIZE
+    isIntegral && integerDigits <= MaxLongDigits && canonical.toBigInteger.bitLength < LongBits
 
   given JsonCodec[LanguageStatistics] =
     JsonCodec(encoder, decoder)

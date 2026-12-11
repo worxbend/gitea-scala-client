@@ -126,7 +126,9 @@ trait ActionsOperations:
       repo: String,
       disabled: Option[Boolean] = None
   ): IO[GiteaError, contract.ActionRunnersResponse]
-  /** Get a repository's actions runner registration token. `POST /repos/{owner}/{repo}/actions/runners/registration-token`. */
+  /** Get a repository's actions runner registration token. `POST
+    * /repos/{owner}/{repo}/actions/runners/registration-token`.
+    */
   def repoCreateRunnerRegistrationToken(owner: String, repo: String): IO[GiteaError, Unit]
   /** Get a repo-level runner. `GET /repos/{owner}/{repo}/actions/runners/{runner_id}`. */
   def getRepoRunner(owner: String, repo: String, runnerId: String): IO[GiteaError, contract.ActionRunner]

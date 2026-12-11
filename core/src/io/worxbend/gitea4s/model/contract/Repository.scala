@@ -1,7 +1,16 @@
 package io.worxbend.gitea4s.model.contract
 
+import java.time.Instant
+
 import zio.json.*
 
+/** Repository represents a repository
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.Repository`.
+  *
+  * @param objectFormatName ObjectFormatName of the underlying git repository sha1 ObjectFormatSHA1 sha256
+  *   ObjectFormatSHA256
+  */
 final case class Repository(
     @jsonField("allow_fast_forward_only_merge") allowFastForwardOnlyMerge: Option[Boolean] = None,
     @jsonField("allow_manual_merge") allowManualMerge: Option[Boolean] = None,
@@ -12,12 +21,12 @@ final case class Repository(
     @jsonField("allow_rebase_update") allowRebaseUpdate: Option[Boolean] = None,
     @jsonField("allow_squash_merge") allowSquashMerge: Option[Boolean] = None,
     @jsonField("archived") archived: Option[Boolean] = None,
-    @jsonField("archived_at") archivedAt: Option[java.time.Instant] = None,
+    @jsonField("archived_at") archivedAt: Option[Instant] = None,
     @jsonField("autodetect_manual_merge") autodetectManualMerge: Option[Boolean] = None,
     @jsonField("avatar_url") avatarUrl: Option[String] = None,
     @jsonField("branch_count") branchCount: Option[Long] = None,
     @jsonField("clone_url") cloneUrl: Option[String] = None,
-    @jsonField("created_at") createdAt: Option[java.time.Instant] = None,
+    @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("default_allow_maintainer_edit") defaultAllowMaintainerEdit: Option[Boolean] = None,
     @jsonField("default_branch") defaultBranch: Option[String] = None,
     @jsonField("default_delete_branch_after_merge") defaultDeleteBranchAfterMerge: Option[Boolean] = None,
@@ -50,8 +59,8 @@ final case class Repository(
     @jsonField("link") link: Option[String] = None,
     @jsonField("mirror") mirror: Option[Boolean] = None,
     @jsonField("mirror_interval") mirrorInterval: Option[String] = None,
-    @jsonField("mirror_last_sync_at") mirrorLastSyncAt: Option[java.time.Instant] = None,
-    @jsonField("mirror_updated") mirrorUpdated: Option[java.time.Instant] = None,
+    @jsonField("mirror_last_sync_at") mirrorLastSyncAt: Option[Instant] = None,
+    @jsonField("mirror_updated") mirrorUpdated: Option[Instant] = None,
     @jsonField("name") name: Option[String] = None,
     @jsonField("object_format_name") objectFormatName: Option[String] = None,
     @jsonField("open_issues_count") openIssuesCount: Option[Long] = None,
@@ -69,7 +78,7 @@ final case class Repository(
     @jsonField("stars_count") starsCount: Option[Long] = None,
     @jsonField("template") template: Option[Boolean] = None,
     @jsonField("topics") topics: Option[List[String]] = None,
-    @jsonField("updated_at") updatedAt: Option[java.time.Instant] = None,
+    @jsonField("updated_at") updatedAt: Option[Instant] = None,
     @jsonField("url") url: Option[String] = None,
     @jsonField("watchers_count") watchersCount: Option[Long] = None,
     @jsonField("website") website: Option[String] = None

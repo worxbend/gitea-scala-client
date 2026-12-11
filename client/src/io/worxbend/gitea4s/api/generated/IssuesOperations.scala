@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.api.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
@@ -19,8 +21,8 @@ trait IssuesOperations:
       milestones: Option[String] = None,
       q: Option[String] = None,
       `type`: Option[contract.IssueSearchType] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      before: Option[Instant] = None,
       assigned: Option[Boolean] = None,
       created: Option[Boolean] = None,
       mentioned: Option[Boolean] = None,
@@ -89,8 +91,8 @@ trait IssuesOperations:
       owner: String,
       repo: String,
       index: Long,
-      since: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None,
-      before: Option[java.time.Instant] = None
+      before: Option[Instant] = None
   ): IO[GiteaError, Chunk[contract.TimelineComment]]

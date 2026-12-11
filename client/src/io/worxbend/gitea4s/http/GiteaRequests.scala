@@ -119,14 +119,16 @@ object GiteaRequests:
     jsonCall(config, endpoint, request, response =>
       GiteaResponseMapper.decodeJsonAt[io.worxbend.gitea4s.model.contract.Attachment](response, StatusCode.Created))
 
-  /** Percent-encodes control characters, as OkHttp's MultipartBody does.
+  /** Percent-encodes control characters and double quotes, as OkHttp and browsers do.
     *
     * sttp writes the file name into `Content-Disposition` verbatim, so a CR or
-    * LF in it would start a new part header.
+    * LF in it would start a new part header and a double quote would end the
+    * quoted `filename` value early.
     */
   private def dispositionSafeFileName(fileName: String): String =
     fileName.flatMap { character =>
-      if Character.isISOControl(character) then f"%%${character.toInt}%02X" else character.toString
+      if Character.isISOControl(character) || character == '"' then f"%%${character.toInt}%02X"
+      else character.toString
     }
 
   def issueCreateIssueCommentAttachment(
@@ -381,10 +383,10 @@ object GiteaRequests:
       params.status.map("status" -> _),
       params.actor.map("actor" -> _),
       params.headSha.map("head_sha" -> _),
-      params.excludePullRequests.map(value => "exclude_pull_requests" -> value.toString),
-      params.scopedWorkflowSourceRepoId.map(value => "scoped_workflow_source_repo_id" -> value.toString),
-      params.page.map(value => "page" -> value.toString),
-      params.limit.map(value => "limit" -> value.toString)
+      optionalParam("exclude_pull_requests", params.excludePullRequests),
+      optionalParam("scoped_workflow_source_repo_id", params.scopedWorkflowSourceRepoId),
+      optionalParam("page", params.page),
+      optionalParam("limit", params.limit)
     ).flatten
     get(
       config,
@@ -419,8 +421,8 @@ object GiteaRequests:
   ): GiteaRequest[ActionWorkflowJobsResponse] =
     val query = List(
       params.status.map("status" -> _),
-      params.page.map(value => "page" -> value.toString),
-      params.limit.map(value => "limit" -> value.toString)
+      optionalParam("page", params.page),
+      optionalParam("limit", params.limit)
     ).flatten
     get(
       config,
@@ -1388,7 +1390,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoDownloadPullDiffOrPatch,
       List("repos", owner, repo, "pulls", s"$index.${diffType.pathValue}"),
-      binary.map(value => List("binary" -> value.toString)).getOrElse(Nil),
+      optionalParam("binary", binary).toList,
       GiteaResponseMapper.decodeString,
       accept = Accept.TextPlain
     )
@@ -2264,7 +2266,7 @@ object GiteaRequests:
       params.baseBranch.map("base_branch" -> _),
       params.state.map(state => "state" -> state.queryValue),
       params.sort.map(sort => "sort" -> sort.queryValue),
-      params.milestone.map(value => "milestone" -> value.toString),
+      optionalParam("milestone", params.milestone),
       params.poster.map("poster" -> _),
     ).flatten ++ pageQuery(page, pageSize) ++ params.labels.map(label => "labels" -> label.toString)
 

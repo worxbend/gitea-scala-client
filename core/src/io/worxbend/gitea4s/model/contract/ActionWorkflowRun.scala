@@ -1,10 +1,23 @@
 package io.worxbend.gitea4s.model.contract
 
+import java.time.Instant
+
 import zio.json.*
 
+/** ActionWorkflowRun represents a WorkflowRun
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.ActionWorkflowRun`.
+  *
+  * @param previousAttemptUrl PreviousAttemptURL is the API URL of the previous attempt of this run, e.g.
+  *   ".../actions/runs/{run_id}/attempts/{attempt-1}". It is set only when the current attempt is > 1 (i.e. a rerun).
+  *   For the first attempt, or for legacy runs that pre-date ActionRunAttempt, it is null.
+  * @param runAttempt RunAttempt is 1-based for runs created after ActionRunAttempt was introduced. A value of 0 is a
+  *   legacy-only sentinel for runs created before attempts existed and indicates no corresponding /attempts/{n}
+  *   resource is available.
+  */
 final case class ActionWorkflowRun(
     @jsonField("actor") actor: Option[User] = None,
-    @jsonField("completed_at") completedAt: Option[java.time.Instant] = None,
+    @jsonField("completed_at") completedAt: Option[Instant] = None,
     @jsonField("conclusion") conclusion: Option[String] = None,
     @jsonField("display_title") displayTitle: Option[String] = None,
     @jsonField("event") event: Option[String] = None,
@@ -20,7 +33,7 @@ final case class ActionWorkflowRun(
     @jsonField("repository_id") repositoryId: Option[Long] = None,
     @jsonField("run_attempt") runAttempt: Option[Long] = None,
     @jsonField("run_number") runNumber: Option[Long] = None,
-    @jsonField("started_at") startedAt: Option[java.time.Instant] = None,
+    @jsonField("started_at") startedAt: Option[Instant] = None,
     @jsonField("status") status: Option[String] = None,
     @jsonField("trigger_actor") triggerActor: Option[User] = None,
     @jsonField("url") url: Option[String] = None

@@ -2,6 +2,17 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** GeneralRepoSettings contains global repository settings exposed by API
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.GeneralRepoSettings`.
+  *
+  * @param httpGitDisabled HTTPGitDisabled indicates if HTTP Git operations are disabled
+  * @param lfsDisabled LFSDisabled indicates if Git LFS support is disabled
+  * @param migrationsDisabled MigrationsDisabled indicates if repository migrations are disabled
+  * @param mirrorsDisabled MirrorsDisabled indicates if repository mirroring is disabled
+  * @param starsDisabled StarsDisabled indicates if repository starring is disabled
+  * @param timeTrackingDisabled TimeTrackingDisabled indicates if time tracking is disabled
+  */
 final case class GeneralRepoSettings(
     @jsonField("http_git_disabled") httpGitDisabled: Option[Boolean] = None,
     @jsonField("lfs_disabled") lfsDisabled: Option[Boolean] = None,

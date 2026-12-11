@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.api.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
@@ -25,7 +27,9 @@ trait UsersOperations:
   def userGetOAuth2Application(id: Long): IO[GiteaError, contract.OAuth2Application]
   /** delete an OAuth2 Application. `DELETE /user/applications/oauth2/{id}`. */
   def userDeleteOAuth2Application(id: Long): IO[GiteaError, Unit]
-  /** update an OAuth2 Application, this includes regenerating the client secret. `PATCH /user/applications/oauth2/{id}`. */
+  /** update an OAuth2 Application, this includes regenerating the client secret. `PATCH
+    * /user/applications/oauth2/{id}`.
+    */
   def userUpdateOAuth2Application(
       id: Long,
       body: contract.CreateOAuth2ApplicationOptions
@@ -137,8 +141,8 @@ trait UsersOperations:
   def userCurrentTrackedTimes(
       page: Option[Int] = None,
       limit: Option[Int] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None
+      since: Option[Instant] = None,
+      before: Option[Instant] = None
   ): IO[GiteaError, Chunk[contract.TrackedTime]]
   /** List a user's activity feeds. `GET /users/{username}/activities/feeds`. */
   def userListActivityFeeds(

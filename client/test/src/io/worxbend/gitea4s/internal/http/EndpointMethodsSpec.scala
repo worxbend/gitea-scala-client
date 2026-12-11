@@ -20,6 +20,11 @@ object EndpointMethodsSpec extends ZIOSpecDefault:
 
         assertTrue(endpoint.httpMethod == Method.GET)
       },
+      test("trims a padded lower-case verb in both httpMethod and isReadOnly") {
+        val endpoint = GiteaEndpoint(" get ", "/x", "x", Nil, "")
+
+        assertTrue(endpoint.httpMethod == Method.GET, GiteaRequest.isReadOnly(endpoint))
+      },
       test("isReadOnly answers false for a malformed verb instead of throwing") {
         assertTrue(
           !GiteaRequest.isReadOnly(GiteaEndpoint("bad method", "/x", "x", Nil, "")),

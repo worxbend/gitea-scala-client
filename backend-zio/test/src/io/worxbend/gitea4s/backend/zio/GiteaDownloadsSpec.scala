@@ -2,22 +2,44 @@ package io.worxbend.gitea4s.backend.zio
 
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.http.{ContentsParams, GiteaRequests}
 import io.worxbend.gitea4s.model.Auth
+import sttp.capabilities.Effect
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StreamBackendStub}
-import sttp.model.StatusCode
+import sttp.model.{HeaderNames, StatusCode}
+import sttp.monad.MonadError
 import zio.{Chunk, Promise, Ref, Task, ZIO, durationInt}
 import zio.stream.ZStream
 import zio.test.*
 
+import java.util.concurrent.TimeoutException
+
 object GiteaDownloadsSpec extends ZIOSpecDefault:
   private val config = GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret"))
 
-  private def stubBackend(body: ZStream[Any, Throwable, Byte]): StreamBackend[Task, ZioStreams] =
+  private def streamStub =
     StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
-      .thenRespond(ResponseStub.adjust(body))
+
+  private def stubBackend(body: ZStream[Any, Throwable, Byte]): StreamBackend[Task, ZioStreams] =
+    streamStub.thenRespond(ResponseStub.adjust(body))
+
+  /** A backend that throws from `send` itself instead of returning a failed effect. */
+  private def throwingBackend(failure: Throwable): StreamBackend[Task, ZioStreams] =
+    new StreamBackend[Task, ZioStreams]:
+      override def send[T](request: GenericRequest[T, ZioStreams & Effect[Task]]): Task[Response[T]] =
+        throw failure
+      override def close(): Task[Unit] = ZIO.unit
+      override def monad: MonadError[Task] = new RIOMonadAsyncError[Any]
+
+  /** Answers every request with an empty body and remembers the last one sent. */
+  private def recordingBackend(
+      sent: Ref[Option[GenericRequest[?, ?]]]
+  ): StreamBackend[Task, ZioStreams] =
+    val body: ZStream[Any, Throwable, Byte] = ZStream.empty
+    streamStub.thenRespondF(request => sent.set(Some(request)).as(ResponseStub.adjust(body)))
 
   def spec =
     suite("GiteaDownloads")(
@@ -32,9 +54,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       },
       test("maps a request failure to a transport error retaining its cause") {
         val cause = new java.io.IOException("connection refused")
-        val backend =
-          StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
-            .thenRespondF(_ => ZIO.fail(cause))
+        val backend = streamStub.thenRespondF(_ => ZIO.fail(cause))
 
         ZioGiteaDownloads(config, backend)
           .rawFile("alice", "api", "README.md")
@@ -42,6 +62,18 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .either
           .map {
             case Left(GiteaError.TransportError(error)) => assertTrue(error.getCause == cause)
+            case other => assertNever(s"expected a transport error, got $other")
+          }
+      },
+      test("maps a backend whose send throws to a transport error retaining the thrown cause") {
+        val failure = new IllegalStateException("backend closed")
+
+        ZioGiteaDownloads(config, throwingBackend(failure))
+          .rawFile("alice", "api", "README.md")
+          .runCollect
+          .either
+          .map {
+            case Left(GiteaError.TransportError(cause)) => assertTrue(cause eq failure)
             case other => assertNever(s"expected a transport error, got $other")
           }
       },
@@ -72,12 +104,11 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
             ZIO.acquireRelease(ZIO.unit)(_ => released.update(_ + 1)).as(ZStream.never)
           }
           backend =
-            StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
-              .thenRespondF { _ =>
-                ZIO.uninterruptible {
-                  responseReady.succeed(()) *> untilInterrupted.as(ResponseStub.adjust(body))
-                }
+            streamStub.thenRespondF { _ =>
+              ZIO.uninterruptible {
+                responseReady.succeed(()) *> untilInterrupted.as(ResponseStub.adjust(body))
               }
+            }
           fiber <-
             ZioGiteaDownloads(config, backend).rawFile("alice", "api", "README.md").runDrain.fork
           _ <- responseReady.await
@@ -115,31 +146,23 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .archive("alice", "api", "main.zip")
           .runCollect
           .either
-          .map { result =>
-            assertTrue(
-              result.left.exists {
-                case GiteaError.TransportError(cause) => cause.isInstanceOf[java.util.concurrent.TimeoutException]
-                case _ => false
-              }
-            )
+          .map {
+            case Left(GiteaError.TransportError(cause: TimeoutException)) =>
+              assertTrue(cause.getMessage == "Gitea download produced no data for PT0.2S")
+            case other => assertNever(s"expected a stall timeout, got $other")
           }
       } @@ TestAspect.withLiveClock,
       test("maps a non-2xx download response to a typed GiteaError") {
         val errorBody = """{"message":"repository does not exist"}"""
-        val backend =
-          StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
-            .thenRespond(ResponseStub.adjust(errorBody, StatusCode.NotFound))
+        val backend = streamStub.thenRespond(ResponseStub.adjust(errorBody, StatusCode.NotFound))
 
         ZioGiteaDownloads(config, backend)
           .archive("alice", "api", "main.zip")
           .runCollect
           .either
-          .map {
-            // A typed error, not a TransportError wrapping a stream failure: the error body
-            // is read as a string before it ever reaches the stream.
-            case Left(GiteaError.NotFound(message, body)) => assertTrue(body == errorBody, message.nonEmpty)
-            case other => assertNever(s"expected a GiteaError.NotFound, got $other")
-          }
+          // A typed error, not a TransportError wrapping a stream failure: the error body
+          // is read as a string before it ever reaches the stream.
+          .map(result => assertTrue(result == Left(GiteaError.NotFound("repository does not exist", errorBody))))
       },
       test("does not follow redirects when a one-time password is set") {
         // sttp strips Authorization on a redirect but forwards X-Gitea-OTP.
@@ -150,12 +173,11 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
             followRedirects <- Ref.make(Option.empty[Boolean])
             otpHeader <- Ref.make(Option.empty[String])
             backend =
-              StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
-                .thenRespondF { request =>
-                  followRedirects.set(Some(request.options.followRedirects)) *>
-                    otpHeader.set(request.header("X-Gitea-OTP")) *>
-                    ZIO.succeed(ResponseStub.adjust(body))
-                }
+              streamStub.thenRespondF { request =>
+                followRedirects.set(Some(request.options.followRedirects)) *>
+                  otpHeader.set(request.header("X-Gitea-OTP")) *>
+                  ZIO.succeed(ResponseStub.adjust(body))
+              }
             _ <- ZioGiteaDownloads(downloadConfig, backend).rawFile("alice", "api", "README.md").runDrain
             followed <- followRedirects.get
             sentOtp <- otpHeader.get
@@ -167,6 +189,34 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         yield assertTrue(
           withOtp == (Some(false), Some("123456")),
           withoutOtp == (Some(true), None)
+        )
+      },
+      test("sends the raw file request its descriptor names") {
+        val params = ContentsParams(ref = Some("main"))
+        for
+          sent <- Ref.make(Option.empty[GenericRequest[?, ?]])
+          _ <- ZioGiteaDownloads(config, recordingBackend(sent)).rawFile("alice", "api", "README.md", params).runDrain
+          request <- sent.get
+        yield assertTrue(
+          request.map(_.uri) == Some(GiteaRequests.rawFileDownload(config, "alice", "api", "README.md", params).uri),
+          request.flatMap(_.header(HeaderNames.Authorization)) == Some("token secret"),
+          request.map(_.options.readTimeout) == Some(config.timeout)
+        )
+      },
+      test("sends the media file and archive requests their descriptors name") {
+        def sentUri(download: GiteaDownloads => ZStream[Any, GiteaError, Byte]) =
+          for
+            sent <- Ref.make(Option.empty[GenericRequest[?, ?]])
+            _ <- download(ZioGiteaDownloads(config, recordingBackend(sent))).runDrain
+            request <- sent.get
+          yield request.map(_.uri)
+
+        for
+          mediaUri <- sentUri(_.mediaFile("alice", "api", "image.png"))
+          archiveUri <- sentUri(_.archive("alice", "api", "main.zip"))
+        yield assertTrue(
+          mediaUri == Some(GiteaRequests.mediaFileDownload(config, "alice", "api", "image.png").uri),
+          archiveUri == Some(GiteaRequests.archiveDownload(config, "alice", "api", "main.zip").uri)
         )
       }
     )

@@ -231,10 +231,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         client.repos.commit("alice", "api", "abc123").either.map { result =>
           assertTrue(
-            result.left.exists {
-              case GiteaError.TransportError(cause) => cause eq failure
-              case _ => false
-            }
+            result == Left(GiteaError.TransportError(failure))
           )
         }
       },
@@ -1824,10 +1821,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         client.users.me.either.map { result =>
           assertTrue(
-            result.left.exists {
-              case GiteaError.TransportError(cause) => cause eq failure
-              case _ => false
-            }
+            result == Left(GiteaError.TransportError(failure))
           )
         }
       },
@@ -1923,10 +1917,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           result <- executor.send(GiteaRequests.currentUser(config).copy(retryable = false)).either
           remaining <- responses.get
         yield assertTrue(
-          result.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          result == Left(GiteaError.TransportError(failure)),
           remaining.size == 1
         )
       },
@@ -2774,10 +2765,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
       test("propagates commit status decode and transport errors through the facade") {
         val decodeBody = """{"sha":{"not":"a string"}}"""
         val decodeBackend =
-          // A type the model cannot accept, rather than an unknown enum value:
-          // optional enum fields now decode an unrecognised value as `None`
-          // instead of failing, so that no longer produces a DecodeError. This
-          // test is about the facade propagating one, not about how it arises.
+          // A field of the wrong JSON type forces a DecodeError; the facade must
+          // propagate it unchanged.
           taskStub.whenAnyRequest.thenRespond(ResponseStub.adjust(decodeBody))
         val failure = RuntimeException("connection refused")
         val transportBackend = taskStub.whenAnyRequest.thenThrow(failure)
@@ -2792,10 +2781,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             case GiteaError.DecodeError(_, body) => body == decodeBody
             case _ => false
           },
-          transportResult.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          }
+          transportResult == Left(GiteaError.TransportError(failure))
         )
       },
       test("does not retry create status because it is a non-retryable write") {
@@ -2819,10 +2805,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .either
           remaining <- responses.get
         yield assertTrue(
-          result.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          result == Left(GiteaError.TransportError(failure)),
           remaining.size == 1
         )
       },
@@ -2848,9 +2831,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("starts release-list streams at the requested page while preserving filters") {
-        // `page` used to be overwritten with 1 on every request, so of the two
-        // paging fields on the params only `limit` had any effect. A caller
-        // resuming at page 7 silently replayed pages 1 to 6.
+        // The first request carries the caller's `page` and `limit`; later pages
+        // advance from there instead of restarting at page 1.
         val twoPageHeaders = List(Header("x-total-count", "40"))
         val params =
           ReleaseListParams(draft = Some(true), preRelease = Some(false), page = Some(7), limit = Some(2))
@@ -3933,30 +3915,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
           updateResult <- updateClient.pulls.update("alice", "api", 2, PullRequestUpdateStyle.Rebase).either
           updateRemaining <- updateResponses.get
         yield assertTrue(
-          mergeResult.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          mergeResult == Left(GiteaError.TransportError(failure)),
           mergeRemaining.size == 1,
-          createResult.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          createResult == Left(GiteaError.TransportError(failure)),
           createRemaining.size == 1,
-          editResult.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          editResult == Left(GiteaError.TransportError(failure)),
           editRemaining.size == 1,
-          cancelResult.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          cancelResult == Left(GiteaError.TransportError(failure)),
           cancelRemaining.size == 1,
-          updateResult.left.exists {
-            case GiteaError.TransportError(cause) => cause eq failure
-            case _ => false
-          },
+          updateResult == Left(GiteaError.TransportError(failure)),
           updateRemaining.size == 1
         )
       },

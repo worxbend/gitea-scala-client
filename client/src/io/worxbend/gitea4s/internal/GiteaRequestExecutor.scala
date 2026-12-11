@@ -141,9 +141,7 @@ final class GiteaRequestExecutor(
         jitteredBackoff(attempt).map(Some(_))
       case GiteaError.ServerError(status, _) if GiteaRequestExecutor.retryableServerStatuses.contains(status) =>
         jitteredBackoff(attempt).map(Some(_))
-      case _: (GiteaError.BadRequest | GiteaError.Unauthorized | GiteaError.Forbidden | GiteaError.NotFound |
-            GiteaError.MethodNotAllowed | GiteaError.Conflict | GiteaError.PreconditionFailed |
-            GiteaError.UnprocessableEntity | GiteaError.Locked | GiteaError.DecodeError | GiteaError.ServerError) =>
+      case _: (GiteaError.StatusFailure | GiteaError.DecodeError | GiteaError.ServerError) =>
         ZIO.succeed(None)
 
   private def jitteredBackoff(attempt: Int): UIO[Duration] =
@@ -222,8 +220,7 @@ object GiteaRequestExecutor:
     */
   private def isPermanentTransportFailure(cause: Throwable): Boolean =
     Iterator
-      .iterate(cause)(_.getCause)
-      .takeWhile(_ != null)
+      .unfold(Option(cause))(current => current.map(c => (c, Option(c.getCause))))
       .take(maxCauseDepth)
       .exists {
         case _: (SttpClientException.TooManyRedirectsException | StreamMaxLengthExceededException) => true

@@ -5,7 +5,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ArchiveParams, ContentsParams, GiteaDownloadRequest, GiteaRequests, GiteaResponseMapper}
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
-import zio.{Chunk, Duration, Exit, Fiber, Task, Unsafe, ZIO, durationInt}
+import zio.{Chunk, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}
 import zio.stream.ZStream
 
 import java.util.concurrent.TimeoutException
@@ -110,7 +110,7 @@ final class ZioGiteaDownloads private (
 
   private def openResponse(
       response: Response[DownloadBody]
-  ): ZIO[zio.Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
+  ): ZIO[Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
     response.body match
       case Left(errorBody) =>
         ZIO.succeed(ZStream.fail(GiteaResponseMapper.toError(response.copy(body = errorBody))))
@@ -119,13 +119,13 @@ final class ZioGiteaDownloads private (
 
   private def armPull(
       pull: ZIO[Any, Option[GiteaError], Chunk[Byte]]
-  ): ZIO[zio.Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
+  ): ZIO[Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
     ZIO.runtime[Any].flatMap { runtime =>
       // toPull only registers executor close. The subscription finalizer is
       // created when the pull runs, which suspends at the first unread byte.
       // The pull must be interruptible: this region is not, and a child that
       // copied that flag would ignore the scope's fiber.interrupt.
-      Unsafe.unsafe { implicit unsafe =>
+      Unsafe.unsafe { unsafe ?=>
         runtime.unsafe.runOrFork(pull.interruptible)
       } match
         case Right(exit) => streamFromExit(pull, exit)
@@ -151,16 +151,22 @@ final class ZioGiteaDownloads private (
           case Left(None)        => ZIO.succeed(ZStream.empty)
           case Right(other)      => ZIO.failCause(other)
 
-  private def fetch(descriptor: GiteaDownloadRequest): zio.IO[GiteaError, Response[DownloadBody]] =
+  private def fetch(descriptor: GiteaDownloadRequest): IO[GiteaError, Response[DownloadBody]] =
     // The unsafe response description transfers the open body to the returned stream.
     // Safe variants close it when their callback returns; non-2xx bodies are still
-    // read fully as strings before the response is returned.
-    GiteaRequests.redirectPolicy(config, basicRequest)
-      .get(descriptor.uri)
-      .headers(descriptor.headers)
-      .readTimeout(descriptor.timeout)
-      .response(asStreamUnsafe(ZioStreams))
-      .send(backend)
+    // read fully as strings before the response is returned. Suspended so a
+    // backend whose send throws fails the stream with a TransportError instead
+    // of a defect.
+    ZIO
+      .suspend(
+        GiteaRequests
+          .redirectPolicy(config, basicRequest)
+          .get(descriptor.uri)
+          .headers(descriptor.headers)
+          .readTimeout(descriptor.timeout)
+          .response(asStreamUnsafe(ZioStreams))
+          .send(backend)
+      )
       .mapError(GiteaError.TransportError.apply)
 
   private def protectBody(bytes: ZStream[Any, GiteaError, Byte]): ZStream[Any, GiteaError, Byte] =

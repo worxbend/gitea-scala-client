@@ -1,7 +1,17 @@
 package io.worxbend.gitea4s.model.contract
 
+import java.time.Instant
+
 import zio.json.*
 
+/** BranchProtection represents a branch protection for a repository
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.BranchProtection`.
+  *
+  * @param branchName Deprecated: true
+  * @param priority Priority is the priority of this branch protection rule
+  * @param ruleName RuleName is the name of the branch protection rule
+  */
 final case class BranchProtection(
     @jsonField("approvals_whitelist_teams") approvalsWhitelistTeams: Option[List[String]] = None,
     @jsonField("approvals_whitelist_username") approvalsWhitelistUsername: Option[List[String]] = None,
@@ -12,7 +22,7 @@ final case class BranchProtection(
     @jsonField("branch_name") branchName: Option[String] = None,
     @jsonField("bypass_allowlist_teams") bypassAllowlistTeams: Option[List[String]] = None,
     @jsonField("bypass_allowlist_usernames") bypassAllowlistUsernames: Option[List[String]] = None,
-    @jsonField("created_at") createdAt: Option[java.time.Instant] = None,
+    @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("dismiss_stale_approvals") dismissStaleApprovals: Option[Boolean] = None,
     @jsonField("enable_approvals_whitelist") enableApprovalsWhitelist: Option[Boolean] = None,
     @jsonField("enable_bypass_allowlist") enableBypassAllowlist: Option[Boolean] = None,
@@ -38,7 +48,7 @@ final case class BranchProtection(
     @jsonField("rule_name") ruleName: Option[String] = None,
     @jsonField("status_check_contexts") statusCheckContexts: Option[List[String]] = None,
     @jsonField("unprotected_file_patterns") unprotectedFilePatterns: Option[String] = None,
-    @jsonField("updated_at") updatedAt: Option[java.time.Instant] = None
+    @jsonField("updated_at") updatedAt: Option[Instant] = None
 )
 
 object BranchProtection:

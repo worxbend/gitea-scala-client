@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.internal.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.api.generated.ReposOperations
 import io.worxbend.gitea4s.error.GiteaError
@@ -92,8 +94,8 @@ trait LiveReposOperations extends ReposOperations:
       repo: String,
       sha: Option[String],
       path: Option[String],
-      since: Option[java.time.Instant],
-      until: Option[java.time.Instant],
+      since: Option[Instant],
+      until: Option[Instant],
       stat: Option[Boolean],
       verification: Option[Boolean],
       files: Option[Boolean],
@@ -403,8 +405,8 @@ trait LiveReposOperations extends ReposOperations:
       owner: String,
       repo: String,
       user: Option[String],
-      since: Option[java.time.Instant],
-      before: Option[java.time.Instant],
+      since: Option[Instant],
+      before: Option[Instant],
       page: Option[Int],
       limit: Option[Int]
   ): IO[GiteaError, Chunk[contract.TrackedTime]] =

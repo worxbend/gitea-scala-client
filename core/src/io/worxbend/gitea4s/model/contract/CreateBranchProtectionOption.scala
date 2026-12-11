@@ -2,6 +2,12 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** CreateBranchProtectionOption options for creating a branch protection
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.CreateBranchProtectionOption`.
+  *
+  * @param branchName Deprecated: true
+  */
 final case class CreateBranchProtectionOption(
     @jsonField("approvals_whitelist_teams") approvalsWhitelistTeams: Option[List[String]] = None,
     @jsonField("approvals_whitelist_username") approvalsWhitelistUsername: Option[List[String]] = None,

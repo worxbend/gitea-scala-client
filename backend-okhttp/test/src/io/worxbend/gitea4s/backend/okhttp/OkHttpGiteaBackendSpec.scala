@@ -1,42 +1,72 @@
 package io.worxbend.gitea4s.backend.okhttp
 
-import com.sun.net.httpserver.{HttpHandler, HttpServer}
-import io.worxbend.gitea4s.model.Auth
+import com.sun.net.httpserver.HttpServer
+import io.worxbend.gitea4s.internal.GiteaRequestExecutor
+import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import okhttp3.{OkHttpClient, Request as OkHttpRequest}
 import sttp.client4.*
 import sttp.model.Uri
-import zio.{Task, ZIO}
+import zio.{IO, Task, UIO, ZIO, ZLayer}
 import zio.test.*
 
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
+import java.util.Base64
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.duration.*
 
 object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private val baseUrl = uri"https://gitea.example"
   private val config = GiteaConfig.default(baseUrl, Auth.Anonymous)
+  private val expectedUser = User(id = Some(42L), login = Some("octo"))
 
   def spec =
     suite("OkHttpGiteaBackend")(
-      test("builds a scoped live client layer") {
-        ZIO.service[GiteaClient]
-          .provideLayer(OkHttpGiteaBackend.configured(config))
-          .map(client => assertTrue(client != null))
+      test("serves a request through the scoped live client layer") {
+        withLocalServer { server =>
+          for
+            user <- currentUser(OkHttpGiteaBackend.configured(GiteaConfig.default(server.url, Auth.Anonymous)))
+            authorization <- server.authorization
+          yield assertTrue(user == expectedUser, authorization.isEmpty)
+        }
       },
-      test("builds a client layer from a caller-owned OkHttpClient") {
-        val okHttpClient = OkHttpClient()
+      test("serves a request through a caller-owned OkHttpClient and leaves it running") {
+        withLocalServer { server =>
+          val okHttpClient = OkHttpClient()
+          val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
 
-        ZIO.service[GiteaClient]
-          .provideLayer(OkHttpGiteaBackend.usingClient(config, okHttpClient))
-          .map(client => assertTrue(client != null))
+          currentUser(OkHttpGiteaBackend.usingClient(localConfig, okHttpClient)).map { user =>
+            assertTrue(user == expectedUser, !okHttpClient.dispatcher().executorService().isShutdown)
+          }
+        }
       },
-      test("builds token and anonymous convenience layers") {
-        for
-          tokenClient <- ZIO.service[GiteaClient].provideLayer(OkHttpGiteaBackend.withToken(baseUrl, "secret"))
-          anonymousClient <- ZIO.service[GiteaClient].provideLayer(OkHttpGiteaBackend.anonymous(baseUrl))
-        yield assertTrue(tokenClient != null, anonymousClient != null)
+      test("sends the token credential from the token convenience layer") {
+        withLocalServer { server =>
+          for
+            user <- currentUser(OkHttpGiteaBackend.withToken(server.url, "secret"))
+            authorization <- server.authorization
+          yield assertTrue(user == expectedUser, authorization.contains("token secret"))
+        }
+      },
+      test("sends the basic credential from the basic convenience layer") {
+        withLocalServer { server =>
+          val encoded = Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))
+          for
+            user <- currentUser(OkHttpGiteaBackend.withBasic(server.url, "alice", "pw"))
+            authorization <- server.authorization
+          yield assertTrue(user == expectedUser, authorization.contains(s"Basic $encoded"))
+        }
+      },
+      test("sends no credential from the anonymous convenience layer") {
+        withLocalServer { server =>
+          for
+            user <- currentUser(OkHttpGiteaBackend.anonymous(server.url))
+            authorization <- server.authorization
+          yield assertTrue(user == expectedUser, authorization.isEmpty)
+        }
       },
       test("gives its client the read timeout that requests will ask for") {
         // sttp compares the request's read timeout against the client's in
@@ -64,7 +94,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         // queues everything behind the five it runs per host.
         val client = OkHttpGiteaBackend.ownedClient(config)
 
-        assertTrue(client.callTimeoutMillis() > 0)
+        assertTrue(client.callTimeoutMillis().toLong == GiteaRequestExecutor.defaultAttemptTimeout.toMillis)
       },
       test("caps a whole call on a borrowed client that had no limit") {
         // Already carries the read timeout gitea4s wants, so the call timeout
@@ -74,7 +104,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         val derived = OkHttpGiteaBackend.withRequestReadTimeout(borrowed, config)
 
         assertTrue(
-          derived.callTimeoutMillis() > 0,
+          derived.callTimeoutMillis().toLong == GiteaRequestExecutor.defaultAttemptTimeout.toMillis,
           // The caller's own client is never mutated.
           borrowed.callTimeoutMillis() == 0
         )
@@ -96,7 +126,8 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         )
       },
       test("evicts the connection pool of the client it owns when the scope closes") {
-        withLocalServer { serverUrl =>
+        withLocalServer { server =>
+          val serverUrl = server.url
           val localConfig = GiteaConfig.default(serverUrl, Auth.Anonymous)
 
           ZIO
@@ -130,22 +161,32 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       finally response.close()
     }
 
-  private val emptyJsonHandler: HttpHandler = exchange =>
-    val body = "{}".getBytes(StandardCharsets.UTF_8)
-    exchange.sendResponseHeaders(200, body.length.toLong)
-    val out = exchange.getResponseBody
-    try out.write(body)
-    finally out.close()
+  private def currentUser(layer: ZLayer[Any, Throwable, GiteaClient]): IO[GiteaError | Throwable, User] =
+    ZIO.serviceWithZIO[GiteaClient](_.users.me).provideLayer(layer)
 
-  /** Serves `{}` on any path from a loopback port picked by the OS. */
-  private def withLocalServer[A](use: Uri => Task[A]): Task[A] =
+  /** A loopback server that answers every path with one user and remembers the last `Authorization`. */
+  private final class LocalServer(val url: Uri, lastAuthorization: AtomicReference[Option[String]]):
+    def authorization: UIO[Option[String]] = ZIO.succeed(lastAuthorization.get)
+
+  /** Serves the user on any path from a loopback port picked by the OS. */
+  private def withLocalServer[E, A](use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
+    val lastAuthorization = AtomicReference(Option.empty[String])
     ZIO.acquireReleaseWith(
       ZIO.attempt {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        val _ = server.createContext("/", emptyJsonHandler)
+        val _ = server.createContext(
+          "/",
+          exchange =>
+            lastAuthorization.set(Option(exchange.getRequestHeaders.getFirst("Authorization")))
+            val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
+            exchange.sendResponseHeaders(200, body.length.toLong)
+            val out = exchange.getResponseBody
+            try out.write(body)
+            finally out.close()
+        )
         server.start()
         server
       }
     )(server => ZIO.succeed(server.stop(0)))(server =>
-      use(Uri.unsafeParse(s"http://127.0.0.1:${server.getAddress.getPort}/"))
+      use(LocalServer(Uri.unsafeParse(s"http://127.0.0.1:${server.getAddress.getPort}/"), lastAuthorization))
     )

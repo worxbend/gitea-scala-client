@@ -5,7 +5,7 @@ import sttp.capabilities.zio.ZioStreams
 import sttp.client4.WebSocketStreamBackend
 import sttp.client4.httpclient.zio.HttpClientZioBackend
 import sttp.model.Uri
-import zio.{Task, ZIO, ZLayer}
+import zio.{Tag, Task, ZIO, ZLayer}
 
 import java.net.http.HttpClient
 
@@ -44,7 +44,7 @@ object ZioGiteaBackend:
     ZLayer.succeed(ZioGiteaDownloads(config, HttpClientZioBackend.usingClient(httpClient)))
 
   /** Builds a service over a backend this layer owns and closes with its scope. */
-  private def scopedBackendLayer[A: zio.Tag](
+  private def scopedBackendLayer[A: Tag](
       build: (GiteaConfig, WebSocketStreamBackend[Task, ZioStreams]) => A
   ): ZLayer[GiteaConfig, Throwable, A] =
     ZLayer.scoped {

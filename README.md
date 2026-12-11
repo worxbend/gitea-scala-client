@@ -284,6 +284,25 @@ The client is organized into resource namespaces; every call goes through one:
 | `client.users` | the current user (`users.me`), lookup, search, followers |
 | `client.orgs` | organizations and their members/repositories |
 
+## Models
+
+There are two model packages, and many types share a simple name across them
+(`Repository`, `Issue`, `User`, ...):
+
+- `io.worxbend.gitea4s.model` holds the hand-written models. The curated
+  namespace methods above return and accept these.
+- `io.worxbend.gitea4s.model.contract` holds the models generated from the
+  Gitea OpenAPI contract. The generated operations use these.
+
+Import one package and qualify the other, so a name always means one type:
+
+```scala
+import io.worxbend.gitea4s.model.*
+
+val repo: Repository = ???                    // hand-written model
+val raw: contract.Repository = ???            // generated contract model
+```
+
 ## Usage Cookbook
 
 Representative calls by namespace. The published surface is broader — see

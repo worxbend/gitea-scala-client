@@ -2,6 +2,10 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** MergePullRequestForm form for merging Pull Request
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.MergePullRequestOption`.
+  */
 final case class MergePullRequestOption(
     @jsonField("delete_branch_after_merge") deleteBranchAfterMerge: Option[Boolean] = None,
     @jsonField("do") `do`: String,

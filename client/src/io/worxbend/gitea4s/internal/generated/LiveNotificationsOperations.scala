@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.internal.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.api.generated.NotificationsOperations
 import io.worxbend.gitea4s.error.GiteaError
@@ -13,7 +15,7 @@ trait LiveNotificationsOperations extends NotificationsOperations:
   protected def executor: GiteaRequestExecutor
 
   override def notifyReadList(
-      lastReadAt: Option[java.time.Instant],
+      lastReadAt: Option[Instant],
       all: Option[String],
       statusTypes: Option[List[String]],
       toStatus: Option[String]
@@ -29,8 +31,8 @@ trait LiveNotificationsOperations extends NotificationsOperations:
       all: Option[Boolean],
       statusTypes: Option[List[String]],
       subjectType: Option[List[contract.NotificationSubjectType]],
-      since: Option[java.time.Instant],
-      before: Option[java.time.Instant],
+      since: Option[Instant],
+      before: Option[Instant],
       page: Option[Int],
       limit: Option[Int]
   ): IO[GiteaError, Chunk[contract.NotificationThread]] =
@@ -55,7 +57,7 @@ trait LiveNotificationsOperations extends NotificationsOperations:
       all: Option[String],
       statusTypes: Option[List[String]],
       toStatus: Option[String],
-      lastReadAt: Option[java.time.Instant]
+      lastReadAt: Option[Instant]
   ): IO[GiteaError, Chunk[contract.NotificationThread]] =
     executor.send(
       GeneratedNotificationsRequests.notifyReadRepoList(config, owner, repo, all, statusTypes, toStatus, lastReadAt)

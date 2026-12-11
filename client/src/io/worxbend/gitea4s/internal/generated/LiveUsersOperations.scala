@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.internal.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.api.generated.UsersOperations
 import io.worxbend.gitea4s.error.GiteaError
@@ -168,8 +170,8 @@ trait LiveUsersOperations extends UsersOperations:
   override def userCurrentTrackedTimes(
       page: Option[Int],
       limit: Option[Int],
-      since: Option[java.time.Instant],
-      before: Option[java.time.Instant]
+      since: Option[Instant],
+      before: Option[Instant]
   ): IO[GiteaError, Chunk[contract.TrackedTime]] =
     executor.send(GeneratedUsersRequests.userCurrentTrackedTimes(config, page, limit, since, before))
 

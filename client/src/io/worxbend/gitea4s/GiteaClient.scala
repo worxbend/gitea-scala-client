@@ -30,6 +30,10 @@ import zio.Task
   *   - [[tokens]] — current access-token metadata and revocation
   *   - [[actions]] — workflows, runs, and jobs
   *   - [[settings]] — public instance settings
+  *   - [[admin]] — site administration: users, organizations, hooks, cron tasks, emails
+  *   - [[teams]] — organization teams and their members/repositories
+  *   - [[packages]] — package registry entries, versions, and files
+  *   - [[catalog]] — instance-wide lookups: templates, markup rendering, signing keys, topics, version
   */
 trait GiteaClient:
   def admin: AdminOperations
@@ -48,5 +52,13 @@ trait GiteaClient:
   def orgs: OrgsApi
 
 object GiteaClient:
+
+  /** Builds a client that sends every request through `backend`.
+    *
+    * The caller owns `backend` and closes it; the client never does. Building
+    * the client sends nothing. Every operation returns a lazy `IO` that
+    * performs its request only when run and fails with
+    * [[io.worxbend.gitea4s.error.GiteaError]].
+    */
   def fromBackend(config: GiteaConfig, backend: Backend[Task]): GiteaClient =
     new SttpGiteaClient(config, backend)

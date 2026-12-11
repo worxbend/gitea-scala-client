@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.http
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
 import sttp.model.{StatusCode}
@@ -14,8 +16,8 @@ object GeneratedIssuesRequests:
       milestones: Option[String] = None,
       q: Option[String] = None,
       `type`: Option[contract.IssueSearchType] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      before: Option[Instant] = None,
       assigned: Option[Boolean] = None,
       created: Option[Boolean] = None,
       mentioned: Option[Boolean] = None,
@@ -212,7 +214,11 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "comments", id.toString),
       Nil,
       Some(body.toJson),
-      response => if response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.Comment](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
+      response =>
+        if response.code.code == 204 then Right(None)
+        else if response.code.code == 200 then
+          GiteaResponseMapper.decodeJson[contract.Comment](response).map(Some(_))
+        else Left(GiteaResponseMapper.toError(response))
     )
 
   def issueGetCommentsAndTimeline(
@@ -220,10 +226,10 @@ object GeneratedIssuesRequests:
       owner: String,
       repo: String,
       index: Long,
-      since: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None,
-      before: Option[java.time.Instant] = None
+      before: Option[Instant] = None
   ): GiteaRequest[Chunk[contract.TimelineComment]] =
     GiteaRequests.fromContract(
       config,

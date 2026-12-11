@@ -56,7 +56,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("ActionWorkflowJobsResponse") {
         val decoded = "{\"jobs\":[{\"completed_at\":\"2026-09-29T00:00:00Z\",\"conclusion\":\"example\",\"created_at\":\"2026-09-29T00:00:00Z\",\"head_branch\":\"example\",\"head_sha\":\"example\",\"html_url\":\"example\",\"id\":3,\"labels\":[\"example\"],\"name\":\"example\",\"run_attempt\":3,\"run_id\":3,\"run_url\":\"example\",\"runner_id\":3,\"runner_name\":\"example\",\"started_at\":\"2026-09-29T00:00:00Z\",\"status\":\"example\",\"steps\":[{\"completed_at\":\"2026-09-29T00:00:00Z\",\"conclusion\":\"example\",\"name\":\"example\",\"number\":3,\"started_at\":\"2026-09-29T00:00:00Z\",\"status\":\"example\"}],\"url\":\"example\"}],\"total_count\":3}".fromJson[ActionWorkflowJobsResponse]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[ActionWorkflowJobsResponse]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[ActionWorkflowJobsResponse]) == decoded
+        )
       },
       test("ActionWorkflowResponse") {
         val decoded = "{\"total_count\":3,\"workflows\":[{\"badge_url\":\"example\",\"created_at\":\"2026-09-29T00:00:00Z\",\"deleted_at\":\"2026-09-29T00:00:00Z\",\"html_url\":\"example\",\"id\":\"example\",\"name\":\"example\",\"path\":\"example\",\"state\":\"example\",\"updated_at\":\"2026-09-29T00:00:00Z\",\"url\":\"example\"}]}".fromJson[ActionWorkflowResponse]
@@ -68,7 +71,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("ActionWorkflowRunsResponse") {
         val decoded = "{\"total_count\":3,\"workflow_runs\":[{\"actor\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"completed_at\":\"2026-09-29T00:00:00Z\",\"conclusion\":\"example\",\"display_title\":\"example\",\"event\":\"example\",\"head_branch\":\"example\",\"head_repository\":{\"allow_fast_forward_only_merge\":false,\"allow_manual_merge\":false,\"allow_merge_commits\":false,\"allow_merge_update\":false,\"allow_rebase\":false,\"allow_rebase_explicit\":false,\"allow_rebase_update\":false,\"allow_squash_merge\":false,\"archived\":false,\"archived_at\":\"2026-09-29T00:00:00Z\",\"autodetect_manual_merge\":false,\"avatar_url\":\"example\",\"branch_count\":3,\"clone_url\":\"example\",\"created_at\":\"2026-09-29T00:00:00Z\",\"default_allow_maintainer_edit\":false,\"default_branch\":\"example\",\"default_delete_branch_after_merge\":false,\"default_merge_style\":\"example\",\"default_target_branch\":\"example\",\"default_update_style\":\"example\",\"description\":\"example\",\"empty\":false,\"external_tracker\":{\"external_tracker_format\":\"example\",\"external_tracker_regexp_pattern\":\"example\",\"external_tracker_style\":\"example\",\"external_tracker_url\":\"example\"},\"external_wiki\":{\"external_wiki_url\":\"example\"},\"fork\":false,\"forks_count\":3,\"full_name\":\"example\",\"has_actions\":false,\"has_code\":false,\"has_issues\":false,\"has_packages\":false,\"has_projects\":false,\"has_pull_requests\":false,\"has_releases\":false,\"has_wiki\":false,\"html_url\":\"example\",\"id\":3,\"ignore_whitespace_conflicts\":false,\"internal\":false,\"internal_tracker\":{\"allow_only_contributors_to_track_time\":false,\"enable_issue_dependencies\":false,\"enable_time_tracker\":false},\"language\":\"example\",\"languages_url\":\"example\",\"licenses\":[\"example\"],\"link\":\"example\",\"mirror\":false,\"mirror_interval\":\"example\",\"mirror_last_sync_at\":\"2026-09-29T00:00:00Z\",\"mirror_updated\":\"2026-09-29T00:00:00Z\",\"name\":\"example\",\"object_format_name\":\"sha1\",\"open_issues_count\":3,\"open_pr_counter\":3,\"original_url\":\"example\",\"owner\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"parent\":{},\"permissions\":{\"admin\":false,\"pull\":false,\"push\":false},\"private\":false,\"projects_mode\":\"example\",\"release_counter\":3,\"repo_transfer\":{\"doer\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"recipient\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"teams\":[{\"can_create_org_repo\":false,\"description\":\"example\",\"id\":3,\"includes_all_repositories\":false,\"name\":\"example\",\"organization\":{\"avatar_url\":\"example\",\"description\":\"example\",\"email\":\"example\",\"full_name\":\"example\",\"id\":3,\"location\":\"example\",\"name\":\"example\",\"repo_admin_change_team_access\":false,\"username\":\"example\",\"visibility\":\"public\",\"website\":\"example\"},\"permission\":\"none\",\"units\":[\"example\"],\"units_map\":{\"example\":\"example\"},\"visibility\":\"public\"}]},\"size\":3,\"ssh_url\":\"example\",\"stars_count\":3,\"template\":false,\"topics\":[\"example\"],\"updated_at\":\"2026-09-29T00:00:00Z\",\"url\":\"example\",\"watchers_count\":3,\"website\":\"example\"},\"head_sha\":\"example\",\"html_url\":\"example\",\"id\":3,\"path\":\"example\",\"previous_attempt_url\":\"example\",\"pull_requests\":[{\"base\":{\"ref\":\"example\",\"repo\":{\"id\":3,\"name\":\"example\",\"url\":\"example\"},\"sha\":\"example\"},\"head\":{\"ref\":\"example\",\"repo\":{\"id\":3,\"name\":\"example\",\"url\":\"example\"},\"sha\":\"example\"},\"id\":3,\"number\":3,\"url\":\"example\"}],\"repository\":{\"allow_fast_forward_only_merge\":false,\"allow_manual_merge\":false,\"allow_merge_commits\":false,\"allow_merge_update\":false,\"allow_rebase\":false,\"allow_rebase_explicit\":false,\"allow_rebase_update\":false,\"allow_squash_merge\":false,\"archived\":false,\"archived_at\":\"2026-09-29T00:00:00Z\",\"autodetect_manual_merge\":false,\"avatar_url\":\"example\",\"branch_count\":3,\"clone_url\":\"example\",\"created_at\":\"2026-09-29T00:00:00Z\",\"default_allow_maintainer_edit\":false,\"default_branch\":\"example\",\"default_delete_branch_after_merge\":false,\"default_merge_style\":\"example\",\"default_target_branch\":\"example\",\"default_update_style\":\"example\",\"description\":\"example\",\"empty\":false,\"external_tracker\":{\"external_tracker_format\":\"example\",\"external_tracker_regexp_pattern\":\"example\",\"external_tracker_style\":\"example\",\"external_tracker_url\":\"example\"},\"external_wiki\":{\"external_wiki_url\":\"example\"},\"fork\":false,\"forks_count\":3,\"full_name\":\"example\",\"has_actions\":false,\"has_code\":false,\"has_issues\":false,\"has_packages\":false,\"has_projects\":false,\"has_pull_requests\":false,\"has_releases\":false,\"has_wiki\":false,\"html_url\":\"example\",\"id\":3,\"ignore_whitespace_conflicts\":false,\"internal\":false,\"internal_tracker\":{\"allow_only_contributors_to_track_time\":false,\"enable_issue_dependencies\":false,\"enable_time_tracker\":false},\"language\":\"example\",\"languages_url\":\"example\",\"licenses\":[\"example\"],\"link\":\"example\",\"mirror\":false,\"mirror_interval\":\"example\",\"mirror_last_sync_at\":\"2026-09-29T00:00:00Z\",\"mirror_updated\":\"2026-09-29T00:00:00Z\",\"name\":\"example\",\"object_format_name\":\"sha1\",\"open_issues_count\":3,\"open_pr_counter\":3,\"original_url\":\"example\",\"owner\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"parent\":{},\"permissions\":{\"admin\":false,\"pull\":false,\"push\":false},\"private\":false,\"projects_mode\":\"example\",\"release_counter\":3,\"repo_transfer\":{\"doer\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"recipient\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"teams\":[{\"can_create_org_repo\":false,\"description\":\"example\",\"id\":3,\"includes_all_repositories\":false,\"name\":\"example\",\"organization\":{\"avatar_url\":\"example\",\"description\":\"example\",\"email\":\"example\",\"full_name\":\"example\",\"id\":3,\"location\":\"example\",\"name\":\"example\",\"repo_admin_change_team_access\":false,\"username\":\"example\",\"visibility\":\"public\",\"website\":\"example\"},\"permission\":\"none\",\"units\":[\"example\"],\"units_map\":{\"example\":\"example\"},\"visibility\":\"public\"}]},\"size\":3,\"ssh_url\":\"example\",\"stars_count\":3,\"template\":false,\"topics\":[\"example\"],\"updated_at\":\"2026-09-29T00:00:00Z\",\"url\":\"example\",\"watchers_count\":3,\"website\":\"example\"},\"repository_id\":3,\"run_attempt\":3,\"run_number\":3,\"started_at\":\"2026-09-29T00:00:00Z\",\"status\":\"example\",\"trigger_actor\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"},\"url\":\"example\"}]}".fromJson[ActionWorkflowRunsResponse]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[ActionWorkflowRunsResponse]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[ActionWorkflowRunsResponse]) == decoded
+        )
       },
       test("ActionWorkflowStep") {
         val decoded = "{\"completed_at\":\"2026-09-29T00:00:00Z\",\"conclusion\":\"example\",\"name\":\"example\",\"number\":3,\"started_at\":\"2026-09-29T00:00:00Z\",\"status\":\"example\"}".fromJson[ActionWorkflowStep]
@@ -96,7 +102,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("ApplyDiffPatchFileOptions") {
         val decoded = "{\"author\":{\"email\":\"example\",\"name\":\"example\"},\"branch\":\"example\",\"committer\":{\"email\":\"example\",\"name\":\"example\"},\"content\":\"example\",\"dates\":{\"author\":\"2026-09-29T00:00:00Z\",\"committer\":\"2026-09-29T00:00:00Z\"},\"force_push\":false,\"message\":\"example\",\"new_branch\":\"example\",\"signoff\":false}".fromJson[ApplyDiffPatchFileOptions]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[ApplyDiffPatchFileOptions]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[ApplyDiffPatchFileOptions]) == decoded
+        )
       },
       test("Attachment") {
         val decoded = "{\"browser_download_url\":\"example\",\"created_at\":\"2026-09-29T00:00:00Z\",\"download_count\":3,\"id\":3,\"name\":\"example\",\"size\":3,\"uuid\":\"example\"}".fromJson[Attachment]
@@ -180,11 +189,17 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("CreateActionWorkflowDispatch") {
         val decoded = "{\"inputs\":{\"example\":\"example\"},\"ref\":\"example\"}".fromJson[CreateActionWorkflowDispatch]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreateActionWorkflowDispatch]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreateActionWorkflowDispatch]) == decoded
+        )
       },
       test("CreateBranchProtectionOption") {
         val decoded = "{\"approvals_whitelist_teams\":[\"example\"],\"approvals_whitelist_username\":[\"example\"],\"block_admin_merge_override\":false,\"block_on_official_review_requests\":false,\"block_on_outdated_branch\":false,\"block_on_rejected_reviews\":false,\"branch_name\":\"example\",\"bypass_allowlist_teams\":[\"example\"],\"bypass_allowlist_usernames\":[\"example\"],\"dismiss_stale_approvals\":false,\"enable_approvals_whitelist\":false,\"enable_bypass_allowlist\":false,\"enable_force_push\":false,\"enable_force_push_allowlist\":false,\"enable_merge_whitelist\":false,\"enable_push\":false,\"enable_push_whitelist\":false,\"enable_status_check\":false,\"force_push_allowlist_deploy_keys\":false,\"force_push_allowlist_teams\":[\"example\"],\"force_push_allowlist_usernames\":[\"example\"],\"ignore_stale_approvals\":false,\"merge_whitelist_teams\":[\"example\"],\"merge_whitelist_usernames\":[\"example\"],\"priority\":3,\"protected_file_patterns\":\"example\",\"push_whitelist_deploy_keys\":false,\"push_whitelist_teams\":[\"example\"],\"push_whitelist_usernames\":[\"example\"],\"require_signed_commits\":false,\"required_approvals\":3,\"rule_name\":\"example\",\"status_check_contexts\":[\"example\"],\"unprotected_file_patterns\":\"example\"}".fromJson[CreateBranchProtectionOption]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreateBranchProtectionOption]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreateBranchProtectionOption]) == decoded
+        )
       },
       test("CreateBranchRepoOption") {
         val decoded = "{\"new_branch_name\":\"example\",\"old_branch_name\":\"example\",\"old_ref_name\":\"example\"}".fromJson[CreateBranchRepoOption]
@@ -216,7 +231,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("CreateIssueCommentOption") {
         val decoded = "{\"body\":\"example\"}".fromJson[CreateIssueCommentOption]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreateIssueCommentOption]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreateIssueCommentOption]) == decoded
+        )
       },
       test("CreateIssueOption") {
         val decoded = "{\"assignee\":\"example\",\"assignees\":[\"example\"],\"body\":\"example\",\"closed\":false,\"due_date\":\"2026-09-29T00:00:00Z\",\"labels\":[3],\"milestone\":3,\"projects\":[3],\"ref\":\"example\",\"title\":\"example\"}".fromJson[CreateIssueOption]
@@ -236,11 +254,17 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("CreateOAuth2ApplicationOptions") {
         val decoded = "{\"confidential_client\":false,\"name\":\"example\",\"redirect_uris\":[\"example\"],\"skip_secondary_authorization\":false}".fromJson[CreateOAuth2ApplicationOptions]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreateOAuth2ApplicationOptions]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreateOAuth2ApplicationOptions]) == decoded
+        )
       },
       test("CreateOrUpdateSecretOption") {
         val decoded = "{\"data\":\"example\",\"description\":\"example\"}".fromJson[CreateOrUpdateSecretOption]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreateOrUpdateSecretOption]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreateOrUpdateSecretOption]) == decoded
+        )
       },
       test("CreateOrgOption") {
         val decoded = "{\"description\":\"example\",\"email\":\"example\",\"full_name\":\"example\",\"location\":\"example\",\"repo_admin_change_team_access\":false,\"username\":\"example\",\"visibility\":\"public\",\"website\":\"example\"}".fromJson[CreateOrgOption]
@@ -256,7 +280,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("CreatePullReviewCommentReplyOptions") {
         val decoded = "{\"body\":\"example\"}".fromJson[CreatePullReviewCommentReplyOptions]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreatePullReviewCommentReplyOptions]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreatePullReviewCommentReplyOptions]) == decoded
+        )
       },
       test("CreatePullReviewOptions") {
         val decoded = "{\"body\":\"example\",\"comments\":[{\"body\":\"example\",\"new_position\":3,\"old_position\":3,\"path\":\"example\"}],\"commit_id\":\"example\",\"event\":\"APPROVED\"}".fromJson[CreatePullReviewOptions]
@@ -284,7 +311,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("CreateTagProtectionOption") {
         val decoded = "{\"name_pattern\":\"example\",\"whitelist_teams\":[\"example\"],\"whitelist_usernames\":[\"example\"]}".fromJson[CreateTagProtectionOption]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[CreateTagProtectionOption]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[CreateTagProtectionOption]) == decoded
+        )
       },
       test("CreateTeamOption") {
         val decoded = "{\"can_create_org_repo\":false,\"description\":\"example\",\"includes_all_repositories\":false,\"name\":\"example\",\"permission\":\"read\",\"units\":[\"example\"],\"units_map\":{\"example\":\"example\"},\"visibility\":\"public\"}".fromJson[CreateTeamOption]
@@ -324,7 +354,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("DismissPullReviewOptions") {
         val decoded = "{\"message\":\"example\",\"priors\":false}".fromJson[DismissPullReviewOptions]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[DismissPullReviewOptions]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[DismissPullReviewOptions]) == decoded
+        )
       },
       test("EditActionRunnerOption") {
         val decoded = "{\"disabled\":false}".fromJson[EditActionRunnerOption]
@@ -336,7 +369,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("EditBranchProtectionOption") {
         val decoded = "{\"approvals_whitelist_teams\":[\"example\"],\"approvals_whitelist_username\":[\"example\"],\"block_admin_merge_override\":false,\"block_on_official_review_requests\":false,\"block_on_outdated_branch\":false,\"block_on_rejected_reviews\":false,\"bypass_allowlist_teams\":[\"example\"],\"bypass_allowlist_usernames\":[\"example\"],\"dismiss_stale_approvals\":false,\"enable_approvals_whitelist\":false,\"enable_bypass_allowlist\":false,\"enable_force_push\":false,\"enable_force_push_allowlist\":false,\"enable_merge_whitelist\":false,\"enable_push\":false,\"enable_push_whitelist\":false,\"enable_status_check\":false,\"force_push_allowlist_deploy_keys\":false,\"force_push_allowlist_teams\":[\"example\"],\"force_push_allowlist_usernames\":[\"example\"],\"ignore_stale_approvals\":false,\"merge_whitelist_teams\":[\"example\"],\"merge_whitelist_usernames\":[\"example\"],\"priority\":3,\"protected_file_patterns\":\"example\",\"push_whitelist_deploy_keys\":false,\"push_whitelist_teams\":[\"example\"],\"push_whitelist_usernames\":[\"example\"],\"require_signed_commits\":false,\"required_approvals\":3,\"status_check_contexts\":[\"example\"],\"unprotected_file_patterns\":\"example\"}".fromJson[EditBranchProtectionOption]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[EditBranchProtectionOption]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[EditBranchProtectionOption]) == decoded
+        )
       },
       test("EditDeadlineOption") {
         val decoded = "{\"due_date\":\"2026-09-29T00:00:00Z\"}".fromJson[EditDeadlineOption]
@@ -444,7 +480,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("GeneralAttachmentSettings") {
         val decoded = "{\"allowed_types\":\"example\",\"enabled\":false,\"max_files\":3,\"max_size\":3}".fromJson[GeneralAttachmentSettings]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[GeneralAttachmentSettings]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[GeneralAttachmentSettings]) == decoded
+        )
       },
       test("GeneralRepoSettings") {
         val decoded = "{\"http_git_disabled\":false,\"lfs_disabled\":false,\"migrations_disabled\":false,\"mirrors_disabled\":false,\"stars_disabled\":false,\"time_tracking_disabled\":false}".fromJson[GeneralRepoSettings]
@@ -540,7 +579,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("IssueTemplateStringSlice") {
         val decoded = "[\"example\"]".fromJson[IssueTemplateStringSlice]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[IssueTemplateStringSlice]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[IssueTemplateStringSlice]) == decoded
+        )
       },
       test("Label") {
         val decoded = "{\"color\":\"example\",\"description\":\"example\",\"exclusive\":false,\"id\":3,\"is_archived\":false,\"name\":\"example\",\"url\":\"example\"}".fromJson[Label]
@@ -556,7 +598,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("LicensesTemplateListEntry") {
         val decoded = "{\"key\":\"example\",\"name\":\"example\",\"url\":\"example\"}".fromJson[LicensesTemplateListEntry]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[LicensesTemplateListEntry]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[LicensesTemplateListEntry]) == decoded
+        )
       },
       test("LockIssueOption") {
         val decoded = "{\"lock_reason\":\"example\"}".fromJson[LockIssueOption]
@@ -660,7 +705,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("PayloadCommitVerification") {
         val decoded = "{\"payload\":\"example\",\"reason\":\"example\",\"signature\":\"example\",\"signer\":{\"email\":\"example\",\"name\":\"example\",\"username\":\"example\"},\"verified\":false}".fromJson[PayloadCommitVerification]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[PayloadCommitVerification]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[PayloadCommitVerification]) == decoded
+        )
       },
       test("PayloadUser") {
         val decoded = "{\"email\":\"example\",\"name\":\"example\",\"username\":\"example\"}".fromJson[PayloadUser]
@@ -696,7 +744,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("PullRequestMinimalHeadRepo") {
         val decoded = "{\"id\":3,\"name\":\"example\",\"url\":\"example\"}".fromJson[PullRequestMinimalHeadRepo]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[PullRequestMinimalHeadRepo]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[PullRequestMinimalHeadRepo]) == decoded
+        )
       },
       test("PullReview") {
         val decoded = "{\"body\":\"example\",\"comments_count\":3,\"commit_id\":\"example\",\"dismissed\":false,\"html_url\":\"example\",\"id\":3,\"official\":false,\"pull_request_url\":\"example\",\"stale\":false,\"state\":\"APPROVED\",\"submitted_at\":\"2026-09-29T00:00:00Z\",\"team\":{\"can_create_org_repo\":false,\"description\":\"example\",\"id\":3,\"includes_all_repositories\":false,\"name\":\"example\",\"organization\":{\"avatar_url\":\"example\",\"description\":\"example\",\"email\":\"example\",\"full_name\":\"example\",\"id\":3,\"location\":\"example\",\"name\":\"example\",\"repo_admin_change_team_access\":false,\"username\":\"example\",\"visibility\":\"public\",\"website\":\"example\"},\"permission\":\"none\",\"units\":[\"example\"],\"units_map\":{\"example\":\"example\"},\"visibility\":\"public\"},\"updated_at\":\"2026-09-29T00:00:00Z\",\"user\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"}}".fromJson[PullReview]
@@ -708,7 +759,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("PullReviewRequestOptions") {
         val decoded = "{\"reviewers\":[\"example\"],\"team_reviewers\":[\"example\"]}".fromJson[PullReviewRequestOptions]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[PullReviewRequestOptions]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[PullReviewRequestOptions]) == decoded
+        )
       },
       test("PushMirror") {
         val decoded = "{\"created\":\"2026-09-29T00:00:00Z\",\"interval\":\"example\",\"last_error\":\"example\",\"last_update\":\"2026-09-29T00:00:00Z\",\"remote_address\":\"example\",\"remote_name\":\"example\",\"repo_name\":\"example\",\"sync_on_commit\":false}".fromJson[PushMirror]
@@ -740,7 +794,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("RepoCollaboratorPermission") {
         val decoded = "{\"permission\":\"none\",\"role_name\":\"example\",\"user\":{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"}}".fromJson[RepoCollaboratorPermission]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[RepoCollaboratorPermission]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[RepoCollaboratorPermission]) == decoded
+        )
       },
       test("RepoCommit") {
         val decoded = "{\"author\":{\"date\":\"example\",\"email\":\"example\",\"name\":\"example\"},\"committer\":{\"date\":\"example\",\"email\":\"example\",\"name\":\"example\"},\"message\":\"example\",\"tree\":{\"created\":\"2026-09-29T00:00:00Z\",\"sha\":\"example\",\"url\":\"example\"},\"url\":\"example\",\"verification\":{\"payload\":\"example\",\"reason\":\"example\",\"signature\":\"example\",\"signer\":{\"email\":\"example\",\"name\":\"example\",\"username\":\"example\"},\"verified\":false}}".fromJson[RepoCommit]
@@ -828,7 +885,10 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       },
       test("UpdateBranchProtectionPriories") {
         val decoded = "{\"ids\":[3]}".fromJson[UpdateBranchProtectionPriories]
-        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[UpdateBranchProtectionPriories]) == decoded)
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[UpdateBranchProtectionPriories]) == decoded
+        )
       },
       test("UpdateBranchRepoOption") {
         val decoded = "{\"force\":false,\"new_commit_id\":\"example\",\"old_commit_id\":\"example\"}".fromJson[UpdateBranchRepoOption]

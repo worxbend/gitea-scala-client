@@ -40,6 +40,8 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 
 object GiteaEndpointAuditSpec extends ZIOSpecDefault:
+  private lazy val swagger: SwaggerAudit = SwaggerAudit.load()
+
   private val config =
     GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret"))
 
@@ -876,7 +878,6 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
   def spec =
     suite("Gitea endpoint metadata audit")(
       test("every generated and exceptional response, parameter, and method matches the current contract") {
-        val swagger = SwaggerAudit.load()
         val endpoints = GeneratedEndpoints.all ++ List(
           GiteaEndpoints.downloadArtifact,
           GiteaEndpoints.issueCreateIssueCommentAttachment,
@@ -910,54 +911,45 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         assertTrue(endpoints.size == 312, failures.isEmpty) ?? failures.mkString("\n")
       },
       test("public settings reads match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = settingsRequests.flatMap(audit(swagger, _))
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("branch protection writes match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = branchProtectionWrites.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("tag protection writes match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = tagProtectionRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("branch and Git hook operations match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = branchAndHookRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository lifecycle operations match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repositoryLifecycleRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("current token operations match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = currentTokenRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("issue assignee operations match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = issueAssigneeRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository assignee check matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = audit(swagger, repositoryAssigneeCheck)
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("organization repository deletion matches both success statuses in v1.27.3") {
-        val swagger = SwaggerAudit.load()
         val endpoint = organizationRepositoryDeletion.request.endpoint
         val failures = audit(swagger, organizationRepositoryDeletion)
         val statuses = swagger.operation(endpoint.path, endpoint.method).map(_.successResponses.map(_.status))
@@ -965,19 +957,16 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         assertTrue(failures.isEmpty, statuses == Right(List("202", "204"))) ?? failures.mkString("\n")
       },
       test("pull-review comment replies match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = audit(swagger, pullReviewCommentReply)
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("workflow runs and attempt jobs match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = workflowAttemptRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("pull-review lifecycle metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures =
           pullReviewLifecycleRequests.flatMap(audit(swagger, _)) ++
             pullReviewNoBodyLifecyclePosts.flatMap(auditNoBodyLifecyclePost(swagger, _))
@@ -985,151 +974,126 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("commit-status metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = commitStatusRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("commit pull-request metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = commitPullRequestRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("single commit metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = singleCommitRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("commit note metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = commitNoteRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("git tree metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = gitTreeRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("git blob metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = gitBlobRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("annotated Git tag metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = annotatedTagRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("git refs metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = gitRefEndpoints.flatMap(auditEndpoint(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository contents metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = contentsRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository raw file metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = rawFileRequests.flatMap(auditRawFile(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository archive metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = archiveRequests.flatMap(auditArchive(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository release list/detail/latest metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = releaseRequests.flatMap(auditRelease(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository release asset metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = releaseAssetRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository release by tag metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = releaseByTagRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository tag lookup metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repoTagRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository languages metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repositoryLanguagesEndpoints.flatMap(auditEndpoint(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository GPG signing-key metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repositorySigningKeyRequests.flatMap(auditTextPlainString(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository assignees metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repositoryAssigneeRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository social metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repositorySocialMetadataRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository tag-protection metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = tagProtectionEndpoints.flatMap(auditEndpoint(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository branch-protection metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = branchProtectionRequests.flatMap(auditBranchProtection(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository collaborator metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = collaboratorRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("repository team metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = repositoryTeamRequests.flatMap(auditRepositoryTeam(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("commit diff or patch metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = commitDiffOrPatchRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("pull-request merge/update metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures =
           pullRequestMergeUpdateRequests.flatMap(audit(swagger, _)) ++
             auditNoBodyLifecyclePost(swagger, pullRequestUpdate)
@@ -1137,13 +1101,11 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("pull-request create/edit metadata matches gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = pullRequestCreateEditRequests.flatMap(audit(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("commit-status query enums match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures =
           List(
             compareSwagger(
@@ -1187,7 +1149,6 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("pull-request update query enums match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures =
           compareSwagger(
             "repoUpdatePullRequest style enum",
@@ -1202,7 +1163,6 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("path enum values match gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = pathEnumAudits.flatMap(auditPathEnum(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
@@ -1211,13 +1171,12 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       // register. These last two audit the catalog itself, so an endpoint
       // cannot be added without being checked against the contract at all.
       test("every endpoint in GiteaEndpoints.all resolves in gitea-v1.27.3.yaml") {
-        val swagger = SwaggerAudit.load()
         val failures = GiteaEndpoints.all.flatMap(auditEndpointIdentity(swagger, _))
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
       test("tracks full-spec operation coverage without calling partial support complete") {
-        val swaggerIds = SwaggerAudit.load().operationIds
+        val swaggerIds = swagger.operationIds
         val implemented = GiteaEndpoints.all.map(_.operationId)
         val missing = swaggerIds -- implemented
 
@@ -1589,19 +1548,25 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
           }
       yield parameter.enumValues
 
+    private lazy val pathLineIndex: Map[String, Int] =
+      lines.iterator.zipWithIndex
+        .map((line, index) => line.trim -> index)
+        .filter((key, _) => key.endsWith(":"))
+        .distinctBy((key, _) => key)
+        .toMap
+
     private def findPath(path: String): Either[String, Int] =
-      lines.indexWhere(_.trim == s"$path:") match
-        case -1    => Left(s"Swagger path lookup failed: path not found in gitea-v1.27.3.yaml: $path")
-        case index => Right(index)
+      pathLineIndex
+        .get(s"$path:")
+        .toRight(s"Swagger path lookup failed: path not found in gitea-v1.27.3.yaml: $path")
 
     private def findMethod(pathIndex: Int, method: String): Either[String, Int] =
       val needle = s"${method.toLowerCase}:"
       val path = lines(pathIndex).trim.stripSuffix(":")
       val nextPathIndex = lines.indexWhere(line => line.startsWith("  /") && line.trim.endsWith(":"), pathIndex + 1)
       val end = if nextPathIndex == -1 then lines.length else nextPathIndex
-      val index = lines.indexWhere(_.trim == needle, pathIndex + 1)
-      Option
-        .when(index != -1 && index < end)(index)
+      (pathIndex + 1 until end)
+        .find(index => lines(index).trim == needle)
         .toRight(s"Swagger method lookup failed: method ${method.toUpperCase} not found for path $path")
 
     private def blockAfter(index: Int, minimumIndent: Int): Vector[String] =
@@ -1655,11 +1620,13 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       grouped.flatMap(entry => responseStatus(entry.headOption.getOrElse("")).map(_ -> entry))
 
     private def entries(rawLines: Vector[String], entryStart: String => Boolean): List[Vector[String]] =
-      rawLines.foldLeft(List.empty[Vector[String]]) {
-        case (entries, line) if entryStart(line) => entries :+ Vector(line)
-        case (Nil, _)                            => Nil
-        case (entries, line)                     => entries.init :+ (entries.last :+ line)
-      }
+      rawLines
+        .foldLeft(List.empty[Vector[String]]) {
+          case (reversedEntries, line) if entryStart(line) => Vector(line) :: reversedEntries
+          case (Nil, _)                                    => Nil
+          case (current :: done, line)                     => (current :+ line) :: done
+        }
+        .reverse
 
     private def responseStatus(line: String): Option[String] =
       val trimmed = line.trim

@@ -81,6 +81,13 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
 
         assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="evil%0D%0AContent-Type: text/html.txt""""))
       },
+      test("double quotes in the file name are percent-encoded, so they cannot add disposition parameters") {
+        val hostile = AttachmentUpload("a\"; name=\"x\".txt", Chunk[Byte](1))
+        val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, hostile).request
+        val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
+
+        assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="a%22; name=%22x%22.txt""""))
+      },
       test("artifact download preserves binary bytes and does not invent a JSON response") {
         val built = GiteaRequests.downloadArtifact(config, "space owner", "repo", "id/slash")
         val request = built.request

@@ -7,13 +7,24 @@ private[gitea4s] object PaginationLinks:
     val Spaces: scala.util.matching.Regex = " +".r
 
   def hasNext(headers: Iterable[String]): Boolean =
-    headers.iterator.flatMap(splitOutsideValues(_, ',')).exists(hasNextRelation)
+    headers.iterator.flatMap(linkValues).exists(hasNextRelation)
+
+  // A malformed trailing link-value is dropped on its own, so it cannot hide
+  // a valid next relation earlier in the same field.
+  private def linkValues(field: String): List[String] =
+    val split = splitOutsideValues(field, ',')
+    split.closed ++ split.trailing.toList
 
   private def hasNextRelation(link: String): Boolean =
-    splitOutsideValues(link, ';') match
+    linkParts(link) match
       case target :: parameters if isUriReference(target) =>
         relParameter(parameters).exists(relationTypes(_).exists(_.equalsIgnoreCase("next")))
       case _ => false
+
+  // An unterminated target or quoted parameter makes the whole link-value malformed.
+  private def linkParts(link: String): List[String] =
+    val split = splitOutsideValues(link, ';')
+    split.trailing.fold(Nil)(trailing => split.closed :+ trailing)
 
   private def isUriReference(segment: String): Boolean =
     segment.startsWith("<") && segment.endsWith(">")
@@ -37,9 +48,12 @@ private[gitea4s] object PaginationLinks:
 
   private final case class LinkScan(position: Int, parts: List[String], mode: ScanMode)
 
+  /** Segments closed by a separator, then the trailing segment, absent when it ends inside a target or quoted value. */
+  private final case class SplitValues(closed: List[String], trailing: Option[String])
+
   // Commas and semicolons inside URI targets or quoted parameters are data,
   // not separators. A quoted-pair also prevents its quote from ending a value.
-  private def splitOutsideValues(value: String, separator: Char): List[String] =
+  private def splitOutsideValues(value: String, separator: Char): SplitValues =
     val scan =
       value.indices.foldLeft(LinkScan(0, List.empty[String], ScanMode.Outside)):
         (scan, index) =>
@@ -62,5 +76,5 @@ private[gitea4s] object PaginationLinks:
                   val segment = value.substring(scan.position, index).trim
                   scan.copy(position = index + 1, parts = segment :: scan.parts)
                 case _ => scan
-    if scan.mode == ScanMode.Outside then (value.substring(scan.position).trim :: scan.parts).reverse
-    else Nil
+    val trailing = Option.when(scan.mode == ScanMode.Outside)(value.substring(scan.position).trim)
+    SplitValues(scan.parts.reverse, trailing)

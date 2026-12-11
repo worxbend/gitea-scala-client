@@ -2,6 +2,10 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** CreatePullReviewOptions are options to create a pull request review
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.CreatePullReviewOptions`.
+  */
 final case class CreatePullReviewOptions(
     @jsonField("body") body: Option[String] = None,
     @jsonField("comments") comments: Option[List[CreatePullReviewComment]] = None,

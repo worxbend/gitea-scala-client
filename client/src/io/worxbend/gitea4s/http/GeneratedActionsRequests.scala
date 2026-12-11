@@ -327,7 +327,11 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "variables", variablename),
       Nil,
       None,
-      response => if response.code.code == 201 || response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
+      response =>
+        if response.code.code == 201 || response.code.code == 204 then Right(None)
+        else if response.code.code == 200 then
+          GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_))
+        else Left(GiteaResponseMapper.toError(response))
     )
 
   def getArtifacts(
@@ -761,7 +765,11 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "variables", variablename),
       Nil,
       None,
-      response => if response.code.code == 201 || response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
+      response =>
+        if response.code.code == 201 || response.code.code == 204 then Right(None)
+        else if response.code.code == 200 then
+          GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_))
+        else Left(GiteaResponseMapper.toError(response))
     )
 
   def ActionsListRepositoryWorkflows(
@@ -821,7 +829,11 @@ object GeneratedActionsRequests:
         scopedWorkflowSourceRepoId.map(value => ("scoped_workflow_source_repo_id", value.toString))
       ).flatten,
       Some(body.toJson),
-      response => if response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.RunDetails](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
+      response =>
+        if response.code.code == 204 then Right(None)
+        else if response.code.code == 200 then
+          GiteaResponseMapper.decodeJson[contract.RunDetails](response).map(Some(_))
+        else Left(GiteaResponseMapper.toError(response))
     )
 
   def ActionsEnableWorkflow(config: GiteaConfig, owner: String, repo: String, workflowId: String): GiteaRequest[Unit] =

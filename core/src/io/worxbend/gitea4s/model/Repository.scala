@@ -61,23 +61,80 @@ final case class Repository(
     @jsonField("has_releases") hasReleases: Option[Boolean] = None,
     @jsonField("has_wiki") hasWiki: Option[Boolean] = None,
     @jsonField("ignore_whitespace_conflicts") ignoreWhitespaceConflicts: Option[Boolean] = None,
-    @jsonField("internal") internal: Option[Boolean] = None,
-    /** The generated contract type; there is no hand-written counterpart. */
+    internal: Option[Boolean] = None,
+    /** Read shape, with contract field names; [[model.InternalTracker]] is the edit-request counterpart. */
     @jsonField("internal_tracker") internalTracker: Option[contract.InternalTracker] = None,
     @jsonField("languages_url") languagesUrl: Option[String] = None,
-    @jsonField("licenses") licenses: Option[List[String]] = None,
-    @jsonField("link") link: Option[String] = None,
+    licenses: Option[List[String]] = None,
+    link: Option[String] = None,
     @jsonField("mirror_interval") mirrorInterval: Option[String] = None,
     @jsonField("mirror_last_sync_at") mirrorLastSyncAt: Option[Instant] = None,
     @jsonField("mirror_updated") mirrorUpdated: Option[Instant] = None,
     @jsonField("open_pr_counter") openPrCounter: Option[Long] = None,
     @jsonField("original_url") originalUrl: Option[String] = None,
-    @jsonField("parent") parent: Option[contract.Repository] = None,
+    parent: Option[contract.Repository] = None,
     @jsonField("projects_mode") projectsMode: Option[String] = None,
     @jsonField("release_counter") releaseCounter: Option[Long] = None,
     @jsonField("repo_transfer") repoTransfer: Option[contract.RepoTransfer] = None,
-    @jsonField("website") website: Option[String] = None
+    website: Option[String] = None
 )
 
 object Repository:
   given JsonCodec[Repository] = DeriveJsonCodec.gen[Repository]
+
+final case class RepositoryMeta(
+    id: Option[Long] = None,
+    owner: Option[String] = None,
+    name: Option[String] = None,
+    @jsonField("full_name") fullName: Option[String] = None
+)
+
+object RepositoryMeta:
+  given JsonCodec[RepositoryMeta] = DeriveJsonCodec.gen[RepositoryMeta]
+
+final case class TopicNames(
+    topics: Option[List[String]] = None
+)
+
+object TopicNames:
+  given JsonCodec[TopicNames] = DeriveJsonCodec.gen[TopicNames]
+
+final case class WatchInfo(
+    @jsonField("created_at") createdAt: Option[Instant] = None,
+    ignored: Option[Boolean] = None,
+    reason: Option[String] = None,
+    @jsonField("repository_url") repositoryUrl: Option[String] = None,
+    subscribed: Option[Boolean] = None,
+    url: Option[String] = None
+)
+
+object WatchInfo:
+  given JsonCodec[WatchInfo] = DeriveJsonCodec.gen[WatchInfo]
+
+enum ObjectFormatName(val jsonValue: String):
+  case Sha1 extends ObjectFormatName("sha1")
+  case Sha256 extends ObjectFormatName("sha256")
+
+object ObjectFormatName:
+  private val json = JsonValueLookup(ObjectFormatName.values, "object format name", _.jsonValue)
+
+  def fromString(value: String): Either[String, ObjectFormatName] = json.fromString(value)
+
+  given JsonCodec[ObjectFormatName] = json.codec
+
+  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  given JsonDecoder[Option[ObjectFormatName]] = json.lenientOptionDecoder
+
+/** Commit-signature trust model for a new repository (`trust_model`); unknown values fail to decode. */
+enum RepoTrustModel(val jsonValue: String):
+  case Default extends RepoTrustModel("default")
+  case Collaborator extends RepoTrustModel("collaborator")
+  case Committer extends RepoTrustModel("committer")
+  case CollaboratorCommitter extends RepoTrustModel("collaboratorcommitter")
+
+object RepoTrustModel:
+  private val json = JsonValueLookup(RepoTrustModel.values, "repository trust model", _.jsonValue)
+
+  def fromString(value: String): Either[String, RepoTrustModel] = json.fromString(value)
+
+  given JsonCodec[RepoTrustModel] = json.codec

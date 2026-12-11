@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SPEC = yaml.safe_load((ROOT / "gitea-v1.27.3.yaml").read_text())
 MODELS = ROOT / "core/src/io/worxbend/gitea4s/model/contract"
 CLIENT = ROOT / "client/src/io/worxbend/gitea4s"
+HANDWRITTEN_MODELS = ROOT / "core/src/io/worxbend/gitea4s/model"
 EXCEPTIONAL_OPERATIONS = {
     "downloadArtifact",
     "issueCreateIssueCommentAttachment",
@@ -40,6 +42,18 @@ QUERY_ENUMS = {
 HANDWRITTEN_ENUMS = {"CompareOutput"}
 # Hand-written Scala sources that live beside generated output in the model package.
 HANDWRITTEN_MODEL_FILES = {"CompareOutput.scala", "TeamSearchResult.scala"}
+
+
+def query_enum_values(parameter: dict) -> list[str]:
+    """The allowed values of a QUERY_ENUMS parameter, whether scalar or multi-valued."""
+    return parameter.get("enum", parameter.get("items", {}).get("enum", []))
+
+
+def enum_case_name(value: str) -> str:
+    """The Scala enum case generated for one allowed query value, e.g. `pull-request` -> `PullRequest`."""
+    return "".join(part.capitalize() for part in re.split(r"[-_]", value))
+
+
 SUPPORTED_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 TEMPLATED_SEGMENT = re.compile(r"\{[^{}]+\}")
 SCALA_KEYWORDS = {
@@ -73,7 +87,7 @@ def scala_type(schema: dict) -> str:
         return schema["$ref"].split("/")[-1]
     kind = schema.get("type")
     if kind == "string":
-        return "java.time.Instant" if schema.get("format") == "date-time" else "String"
+        return "Instant" if schema.get("format") == "date-time" else "String"
     if kind == "integer":
         return "Long" if schema.get("format") in ("int64", "uint64") else "Int"
     if kind == "number":
@@ -85,11 +99,103 @@ def scala_type(schema: dict) -> str:
     if kind == "object" and schema.get("additionalProperties"):
         return f"Map[String, {scala_type(schema['additionalProperties'])}]"
     if kind == "object" and "additionalProperties" in schema:
-        return "Map[String, zio.json.ast.Json]"
-    return "zio.json.ast.Json"
+        return "Map[String, Json]"
+    return "Json"
+
+
+# Short type names scala_type emits, with the import each needs; no contract definition may shadow them.
+IMPORTED_TYPES = {"Instant": "java.time.Instant", "Json": "zio.json.ast.Json"}
+DOC_COMMENT = re.compile(r"/\*\*.*?\*/", re.DOTALL)
+
+
+def uses_type(source: str, name: str) -> bool:
+    """Whether code outside doc comments names `name` unqualified (keeps -Wunused:all clean)."""
+    return re.search(rf"(?<![\w.]){name}\b", DOC_COMMENT.sub("", source)) is not None
+
+
+def type_imports(source: str, qualified_prefix: str) -> str:
+    """Import lines for IMPORTED_TYPES the source uses, limited to those under `qualified_prefix`."""
+    return "".join(
+        f"import {qualified}\n"
+        for name, qualified in IMPORTED_TYPES.items()
+        if qualified.startswith(qualified_prefix) and uses_type(source, name)
+    )
+
+
+def java_imports(source: str) -> str:
+    """The java.* import group the source needs, set off by a blank line as hand-written sources do."""
+    lines = type_imports(source, "java.")
+    return f"{lines}\n" if lines else ""
+
+
+def doc_text(text: str) -> str:
+    """Spec prose as one Scaladoc-safe line: whitespace collapsed, `*/` unable to close the comment."""
+    return " ".join(text.split()).replace("*/", "*&#47;")
+
+
+def doc_comment(text: str, indent: int, tags: tuple[str, ...] = ()) -> str:
+    """A Scaladoc comment: one line when it fits, else wrapped to MAX_LINE with tags after a blank line.
+
+    Paragraphs in `text` are separated by blank lines; `tags` are complete lines such as `@param x ...`.
+    """
+    pad = " " * indent
+    paragraphs = [doc_text(paragraph) for paragraph in text.split("\n\n")]
+    one_line = f"{pad}/** {paragraphs[0]} */"
+    if len(paragraphs) == 1 and not tags and len(one_line) <= MAX_LINE:
+        return one_line + "\n"
+
+    def wrapped(line: str, first: str, rest: str) -> list[str]:
+        return textwrap.wrap(
+            line, MAX_LINE, initial_indent=first, subsequent_indent=rest,
+            break_long_words=False, break_on_hyphens=False,
+        )
+
+    star = f"{pad}  * "
+    lines = wrapped(paragraphs[0], f"{pad}/** ", star)
+    for paragraph in paragraphs[1:]:
+        lines += [star.rstrip(), *wrapped(paragraph, star, star)]
+    if tags:
+        lines.append(star.rstrip())
+        for tag in tags:
+            lines += wrapped(doc_text(tag), star, star + "  ")
+    return "\n".join([*lines, f"{pad}  */"]) + "\n"
+
+
+def handwritten_model_names() -> set[str]:
+    """Simple names of the top-level types declared in the hand-written `model` package."""
+    declaration = re.compile(r"^(?:final |sealed |abstract )*(?:case class|class|enum|trait|opaque type|type) (\w+)", re.M)
+    return {
+        name
+        for source in HANDWRITTEN_MODELS.glob("*.scala")
+        for name in declaration.findall(source.read_text())
+    }
+
+
+HANDWRITTEN_MODEL_NAMES = handwritten_model_names()
+
+
+def model_doc(name: str, schema: dict) -> str:
+    """Class Scaladoc from the spec description, the hand-written counterpart and property descriptions."""
+    paragraphs = [schema["description"]] if schema.get("description") else []
+    if name in HANDWRITTEN_MODEL_NAMES:
+        paragraphs.append(f"Hand-written counterpart: `io.worxbend.gitea4s.model.{name}`.")
+    tags = tuple(
+        f"@param {identifier(field).strip('`')} {definition['description']}"
+        for field, definition in schema.get("properties", {}).items()
+        if definition.get("description")
+    )
+    if not paragraphs and not tags:
+        return ""
+    if not paragraphs:
+        paragraphs.append(f"The `{name}` contract definition.")
+    return doc_comment("\n\n".join(paragraphs), 0, tags)
 
 
 def model(name: str, schema: dict) -> str:
+    return model_doc(name, schema) + model_definition(name, schema)
+
+
+def model_definition(name: str, schema: dict) -> str:
     if schema.get("type") != "object" or not schema.get("properties"):
         return alias_model(name, schema)
 
@@ -141,11 +247,16 @@ def alias_model(name: str, schema: dict) -> str:
 
 def generate_models() -> None:
     MODELS.mkdir(parents=True, exist_ok=True)
+    shadowing = set(IMPORTED_TYPES) & set(SPEC["definitions"])
+    assert not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}"
     for name, schema in SPEC["definitions"].items():
+        source = model(name, schema)
         text = (
             "package io.worxbend.gitea4s.model.contract\n\n"
-            "import zio.json.*\n\n"
-            f"{model(name, schema)}"
+            f"{java_imports(source)}"
+            "import zio.json.*\n"
+            f"{type_imports(source, 'zio.')}\n"
+            f"{source}"
         )
         (MODELS / f"{name}.scala").write_text(text)
 
@@ -158,9 +269,8 @@ def generate_query_enums() -> None:
         operation = spec_operation(operation_id)
         parameter = next(p for p in operation["parameters"] if p["name"] == key)
         lines.append(f"enum {enum_name}(val value: String):")
-        for value in parameter.get("enum", parameter.get("items", {}).get("enum", [])):
-            case_name = "".join(part.capitalize() for part in re.split(r"[-_]", value))
-            lines.append(f'  case {case_name} extends {enum_name}("{value}")')
+        for value in query_enum_values(parameter):
+            lines.append(f'  case {enum_case_name(value)} extends {enum_name}("{value}")')
         lines.append("")
     (MODELS / "QueryEnums.scala").write_text("\n".join(lines))
 
@@ -214,10 +324,11 @@ def generate_model_tests() -> None:
     for name, schema in SPEC["definitions"].items():
         fixture = json.dumps(sample_value(schema, frozenset({name})), separators=(",", ":"))
         literal = json.dumps(fixture)
+        assertion = Call("assertTrue", ("decoded.isRight", f"decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded"))
         cases.append(
             f'      test("{name}") {{\n'
             f'        val decoded = {literal}.fromJson[{name}]\n'
-            f'        assertTrue(decoded.isRight, decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded)\n'
+            f'        {render(assertion, 8)}\n'
             f'      }}'
         )
     lines.append(",\n".join(cases))
@@ -275,6 +386,11 @@ def packed(head: str, items: list[str], indent: int) -> str:
 REDACTION_SENTINEL = "s3cr3t"
 
 
+def scala_literal(value: str) -> str:
+    """`value` as a Scala string literal; JSON string escaping is valid Scala escaping."""
+    return json.dumps(value)
+
+
 def scala_string(value: object) -> str:
     """A Scala string literal holding `value` encoded as compact JSON."""
     return json.dumps(json.dumps(value, separators=(",", ":")))
@@ -289,11 +405,18 @@ def secret_fixture(name: str, schema: dict) -> object:
     return fixture
 
 
+def redaction_assertion(name: str) -> Call:
+    return Call(
+        "assertTrue",
+        (f'rendered == Right("{name}(<redacted>)")', f'!rendered.exists(_.contains("{REDACTION_SENTINEL}"))'),
+    )
+
+
 def generate_redaction_tests(tests: Path) -> None:
     cases = [
         f'      test("{name}") {{\n'
         f'        val rendered = {scala_string(secret_fixture(name, schema))}.fromJson[{name}].map(_.toString)\n'
-        f'        assertTrue(rendered == Right("{name}(<redacted>)"), !rendered.exists(_.contains("{REDACTION_SENTINEL}")))\n'
+        f'        {render(redaction_assertion(name), 8)}\n'
         f'      }}'
         for name, schema in SPEC["definitions"].items()
         if is_sensitive_model(name, schema)
@@ -321,10 +444,11 @@ def generate_null_tolerance_tests(tests: Path) -> None:
         fixture = sample_value(schema, frozenset({name}))
         minimal = {field: value for field, value in fixture.items() if field in required}
         nulls = {**minimal, **{field: None for field in optional}, "__unknown": 1}
+        assertion = Call("assertTrue", ("decoded.isRight", f"decoded == {scala_string(minimal)}.fromJson[{name}]"))
         cases.append(
             f'      test("{name}") {{\n'
             f'        val decoded = {scala_string(nulls)}.fromJson[{name}]\n'
-            f'        assertTrue(decoded.isRight, decoded == {scala_string(minimal)}.fromJson[{name}])\n'
+            f'        {render(assertion, 8)}\n'
             f'      }}'
         )
     (tests / "GeneratedNullToleranceSpec.scala").write_text(
@@ -417,13 +541,30 @@ def group_for(path: str) -> str:
     }.get(root, "Catalog")
 
 
-def parameters(operation: dict) -> tuple[list[dict], list[dict], dict | None, list[dict]]:
+GENERATED_PARAMETER_LOCATIONS = {"path", "query", "body"}
+
+
+def check_generated_parameters(operation: dict) -> None:
+    """Fails on a parameter location the generated request builders cannot send."""
+    operation_id = operation["operationId"]
+    for parameter in operation.get("parameters", ()):
+        location = parameter["in"]
+        assert location != "formData", (
+            f"{operation_id}: formData parameters must be hand-written (see EXCEPTIONAL_OPERATIONS)"
+        )
+        assert location in GENERATED_PARAMETER_LOCATIONS, (
+            f"{operation_id}: unsupported parameter location {location} for {parameter['name']}"
+        )
+
+
+def parameters(operation: dict) -> tuple[list[dict], list[dict], dict | None]:
+    """Path, query and body parameters of a generated operation."""
+    check_generated_parameters(operation)
     all_parameters = operation.get("parameters", ())
     return (
         [p for p in all_parameters if p["in"] == "path"],
         [p for p in all_parameters if p["in"] == "query"],
         next((p for p in all_parameters if p["in"] == "body"), None),
-        [p for p in all_parameters if p["in"] == "formData"],
     )
 
 
@@ -463,11 +604,10 @@ def query_arg(operation: dict, p: dict) -> Arg:
 
 
 def args_for(operation: dict) -> list[Arg]:
-    paths, queries, body, form = parameters(operation)
+    paths, queries, body = parameters(operation)
     args = [Arg(identifier(p["name"]), argument_type(p)) for p in paths]
     if body is not None:
         args.append(Arg("body", argument_type(body)))
-    args.extend(Arg(identifier(p["name"]), argument_type(p)) for p in form)
     args.extend(query_arg(operation, p) for p in queries)
     return args
 
@@ -480,10 +620,17 @@ def success_schema(response: dict) -> dict | None:
 
 STATUS = "StatusCode"
 MAX_LINE = 120
-COMPARE_DECODER = (
-    "response => if output.isDefined then "
-    f"GiteaResponseMapper.decodeStringAt(response, {STATUS}.Ok).map(Right(_)) "
-    f"else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, {STATUS}.Ok).map(Left(_))"
+ERROR_BRANCH = "else Left(GiteaResponseMapper.toError(response))"
+
+
+def lambda_block(*lines: str) -> str:
+    """A `response =>` decoder whose body lines sit one level deeper; render indents it in place."""
+    return "\n".join(["response =>", *(f"  {line}" for line in lines)])
+
+
+COMPARE_DECODER = lambda_block(
+    f"if output.isDefined then GiteaResponseMapper.decodeStringAt(response, {STATUS}.Ok).map(Right(_))",
+    f"else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, {STATUS}.Ok).map(Left(_))",
 )
 # Every per-operation deviation from what the spec alone implies, in one place.
 #   result:      (Scala result type, decoder expression) replacing the spec-derived pair
@@ -540,10 +687,19 @@ def success(operation: dict) -> tuple[str, str]:
     allowed = " || ".join(f"response.code.code == {status}" for status, _ in nonempty)
     if len(typed) != len(nonempty):
         no_content = " || ".join(f"response.code.code == {status}" for status, s in typed if s is None)
-        decoder = f"response => if {no_content} then Right(None) else if {allowed} then GiteaResponseMapper.decodeJson[{tpe}](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))"
+        decoder = lambda_block(
+            f"if {no_content} then Right(None)",
+            f"else if {allowed} then",
+            f"  GiteaResponseMapper.decodeJson[{tpe}](response).map(Some(_))",
+            ERROR_BRANCH,
+        )
         return f"Option[{tpe}]", decoder
     if len(nonempty) > 1:
-        return tpe, f"response => if {allowed} then GiteaResponseMapper.decodeJson[{tpe}](response) else Left(GiteaResponseMapper.toError(response))"
+        return tpe, lambda_block(
+            f"if {allowed} then",
+            f"  GiteaResponseMapper.decodeJson[{tpe}](response)",
+            ERROR_BRANCH,
+        )
     return tpe, f"response => GiteaResponseMapper.decodeJsonAt[{tpe}](response, {status_literal(code)})"
 
 
@@ -572,8 +728,12 @@ def flat(expr: object) -> str:
 
 
 def render(expr: object, indent: int) -> str:
+    """`expr` placed at column `indent`; continuation lines of a multi-line text are shifted to that column."""
     one_line = flat(expr)
-    if not isinstance(expr, Call) or not expr.args or indent + len(one_line) <= MAX_LINE:
+    if not isinstance(expr, Call):
+        return one_line.replace("\n", "\n" + " " * indent)
+    fits = "\n" not in one_line and indent + len(one_line) <= MAX_LINE
+    if not expr.args or fits:
         return one_line
     inner = indent + expr.step
     args = ",\n".join(" " * inner + render(arg, inner) for arg in expr.args)
@@ -682,29 +842,48 @@ def endpoint(path: str, method: str, op: dict) -> str:
     assert method in SUPPORTED_METHODS, f"{op['operationId']}: unsupported HTTP method {method}"
     name = identifier(op["operationId"])
     declared = tuple(
-        Call("GiteaParameter", (f'"{p["name"]}"', f'"{p["in"]}"', f'required = {str(p.get("required", False)).lower()}'))
+        Call(
+            "GiteaParameter",
+            (scala_literal(p["name"]), scala_literal(p["in"]), f'required = {str(p.get("required", False)).lower()}'),
+        )
         for p in op.get("parameters", [])
     )
     response = next(r for s, r in op["responses"].items() if s.startswith("2"))
-    label = response_label(response).replace("\n", " ").replace('"', '\\"')
+    label = response_label(response).replace("\n", " ")
     value = Call(
         f"val {name}: GiteaEndpoint = GiteaEndpoint",
-        (f'"{method}"', f'"{path}"', f'"{op["operationId"]}"', Call("List", declared), f'"{label}"'),
+        tuple(scala_literal(text) for text in (method, path, op["operationId"]))
+        + (Call("List", declared), scala_literal(label)),
     )
     return f"  {render(value, 2)}\n"
 
 
-def operation_groups() -> dict[str, list[tuple[str, str, dict]]]:
+def grouped(operations: list[tuple[str, str, dict]]) -> dict[str, list[tuple[str, str, dict]]]:
+    """Operations keyed by client namespace group, keeping spec order within and across groups."""
     groups: dict[str, list[tuple[str, str, dict]]] = {}
-    for path, method, op in remaining_operations():
+    for path, method, op in operations:
         groups.setdefault(group_for(path), []).append((path, method, op))
     return groups
 
 
+def operation_groups() -> dict[str, list[tuple[str, str, dict]]]:
+    return grouped(remaining_operations())
+
+
+def documented_operations() -> list[tuple[str, str, dict]]:
+    """Generated operations followed by the hand-written exceptional ones, as the docs and audit list them."""
+    exceptional = [
+        (path, method, operation)
+        for path, method, operation in spec_operations()
+        if operation["operationId"] in EXCEPTIONAL_OPERATIONS
+    ]
+    return remaining_operations() + exceptional
+
+
 def scaladoc(method: str, path: str, op: dict) -> str:
-    summary = " ".join(op.get("summary", "").split()).rstrip(".").replace("*/", "*&#47;")
+    summary = doc_text(op.get("summary", "")).rstrip(".")
     lead = f"{summary}. " if summary else ""
-    return f"  /** {lead}`{method} {path}`. */\n"
+    return doc_comment(f"{lead}`{method} {path}`.", 2)
 
 
 OPERATIONS_SCALADOC = (
@@ -750,11 +929,13 @@ def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     chunk = "import zio.Chunk\n" if re.search(r"\bChunk\b", methods) else ""
     return (
         "package io.worxbend.gitea4s.http\n\n"
+        f"{java_imports(methods)}"
         f"import io.worxbend.gitea4s.{{{', '.join(gitea)}}}\n"
         "import io.worxbend.gitea4s.model.contract\n"
         f"import sttp.model.{{{', '.join(sttp_model)}}}\n"
         f"{chunk}"
-        "import zio.json.*\n\n"
+        "import zio.json.*\n"
+        f"{type_imports(methods, 'zio.')}\n"
         f"object Generated{group}Requests:\n"
     ) + methods
 
@@ -772,9 +953,11 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         methods += scaladoc(method, path, op) + f"  {render(signature, 2)}\n"
     return (
         "package io.worxbend.gitea4s.api.generated\n\n"
+        f"{java_imports(methods)}"
         "import io.worxbend.gitea4s.error.GiteaError\n"
         "import io.worxbend.gitea4s.model.contract\n"
-        f"{zio_import(methods)}\n"
+        f"{zio_import(methods)}"
+        f"{type_imports(methods, 'zio.')}\n"
         f"{OPERATIONS_SCALADOC}"
         f"trait {group}Operations:\n"
     ) + methods
@@ -792,13 +975,15 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     body = "\n".join(methods)
     return (
         "package io.worxbend.gitea4s.internal.generated\n\n"
+        f"{java_imports(body)}"
         "import io.worxbend.gitea4s.GiteaConfig\n"
         f"import io.worxbend.gitea4s.api.generated.{group}Operations\n"
         "import io.worxbend.gitea4s.error.GiteaError\n"
         f"import io.worxbend.gitea4s.http.Generated{group}Requests\n"
         "import io.worxbend.gitea4s.internal.GiteaRequestExecutor\n"
         "import io.worxbend.gitea4s.model.contract\n"
-        f"{zio_import(body)}\n"
+        f"{zio_import(body)}"
+        f"{type_imports(body, 'zio.')}\n"
         f"trait Live{group}Operations extends {group}Operations:\n"
         "  protected def config: GiteaConfig\n"
         "  protected def executor: GiteaRequestExecutor\n\n"
@@ -815,9 +1000,7 @@ def test_argument(parameter: dict, operation_id: str) -> str:
         return f"fixture[{tpe}]({scala_string(value)})"
     enum_name = QUERY_ENUMS.get((operation_id, parameter["name"]))
     if enum_name:
-        values = parameter.get("enum", parameter.get("items", {}).get("enum", []))
-        case_name = "".join(part.capitalize() for part in re.split(r"[-_]", values[0]))
-        value = f"contract.{enum_name}.{case_name}"
+        value = f"contract.{enum_name}.{enum_case_name(query_enum_values(parameter)[0])}"
         return f"Some(List({value}))" if parameter.get("type") == "array" else f"Some({value})"
     if schema.get("type") == "array":
         value = "List(\"one\", \"two\")"
@@ -849,18 +1032,18 @@ def expected_query(op: dict) -> list[tuple[str, str]]:
     for query in parameters(op)[1]:
         key = query["name"]
         schema = query.get("schema", query)
+        is_enum = (op["operationId"], key) in QUERY_ENUMS
         if schema.get("type") == "array":
             check_query_collection_format(op, query)
-            is_enum = (op["operationId"], key) in QUERY_ENUMS
-            expected.extend([(key, schema["items"]["enum"][0])] if is_enum else [(key, "one"), (key, "two")])
+            expected.extend([(key, query_enum_values(query)[0])] if is_enum else [(key, "one"), (key, "two")])
         elif schema.get("type") == "boolean":
             expected.append((key, "true"))
         elif schema.get("type") == "integer":
             expected.append((key, "11"))
         elif schema.get("format") == "date-time":
             expected.append((key, "2026-09-29T00:00:00Z"))
-        elif (op["operationId"], key) in QUERY_ENUMS:
-            expected.append((key, query["enum"][0]))
+        elif is_enum:
+            expected.append((key, query_enum_values(query)[0]))
         else:
             expected.append((key, "example"))
     return expected
@@ -869,8 +1052,8 @@ def expected_query(op: dict) -> list[tuple[str, str]]:
 def wire_case(path: str, method: str, op: dict) -> str:
     name = identifier(op["operationId"])
     group = group_for(path)
-    path_params, queries, body, form = parameters(op)
-    args = [*path_params, *([body] if body else []), *form, *queries]
+    path_params, queries, body = parameters(op)
+    args = [*path_params, *([body] if body else []), *queries]
     args_text = ", ".join(test_argument(p, op["operationId"]) for p in args)
     by_name = {p["name"]: p for p in path_params}
     expected_path = re.sub(
@@ -1022,12 +1205,7 @@ def response_label(response: dict) -> str:
 
 
 def generate_audit_expectations() -> None:
-    operations = remaining_operations() + [
-        (path, method.upper(), operation)
-        for path, methods in SPEC["paths"].items()
-        for method, operation in methods.items()
-        if isinstance(operation, dict) and operation.get("operationId") in EXCEPTIONAL_OPERATIONS
-    ]
+    operations = documented_operations()
     entries = []
     for _, _, op in operations:
         labels = ", ".join(
@@ -1059,19 +1237,11 @@ def render_type(schema: dict) -> str:
 
 def generate_docs() -> None:
     docs = ROOT / "docs"
-    operations = remaining_operations() + [
-        (path, method.upper(), operation)
-        for path, methods in SPEC["paths"].items()
-        for method, operation in methods.items()
-        if isinstance(operation, dict) and operation.get("operationId") in EXCEPTIONAL_OPERATIONS
-    ]
-    groups: dict[str, list[tuple[str, str, dict]]] = {}
-    for path, method, op in operations:
-        groups.setdefault(group_for(path), []).append((path, method, op))
+    operations = documented_operations()
     text = [
         "# Gitea 1.27.3 operation reference",
         "",
-        "This page covers the 312 operations added after the initial handwritten client surface.",
+        f"This page covers the {len(operations)} operations added after the initial handwritten client surface.",
         "Every method is available on the ordinary `GiteaClient` namespace named below.",
         "The wire models live in `io.worxbend.gitea4s.model.contract`; see [contract models](contract-models.md).",
         "Path arguments are escaped as individual segments. Optional query arguments default to `None`.",
@@ -1090,7 +1260,7 @@ def generate_docs() -> None:
         "issueCreateIssueAttachment": "createIssueAttachment(owner: String, repo: String, index: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]",
         "repoCreateReleaseAttachment": "createAttachment(owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]",
     }
-    for group, entries in groups.items():
+    for group, entries in grouped(operations).items():
         text.extend([f"## {group}", ""])
         for path, method, op in entries:
             op_id = op["operationId"]

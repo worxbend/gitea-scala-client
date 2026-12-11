@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.http
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
 import sttp.model.{StatusCode}
@@ -9,7 +11,7 @@ import zio.json.*
 object GeneratedNotificationsRequests:
   def notifyReadList(
       config: GiteaConfig,
-      lastReadAt: Option[java.time.Instant] = None,
+      lastReadAt: Option[Instant] = None,
       all: Option[String] = None,
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None
@@ -48,8 +50,8 @@ object GeneratedNotificationsRequests:
       all: Option[Boolean] = None,
       statusTypes: Option[List[String]] = None,
       subjectType: Option[List[contract.NotificationSubjectType]] = None,
-      since: Option[java.time.Instant] = None,
-      before: Option[java.time.Instant] = None,
+      since: Option[Instant] = None,
+      before: Option[Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): GiteaRequest[Chunk[contract.NotificationThread]] =
@@ -79,7 +81,7 @@ object GeneratedNotificationsRequests:
       all: Option[String] = None,
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None,
-      lastReadAt: Option[java.time.Instant] = None
+      lastReadAt: Option[Instant] = None
   ): GiteaRequest[Chunk[contract.NotificationThread]] =
     GiteaRequests.fromContract(
       config,

@@ -4409,12 +4409,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         )
       },
       test("every verb carries the configured read timeout") {
-        // The response type, read timeout, common headers and retry flag used
-        // to be repeated in each verb helper; they are now applied in one
-        // place. Nothing else asserts the read timeout, so dropping it during
-        // that merge would have been silent — a request would simply have
-        // fallen back to sttp's default instead of honouring GiteaConfig.
-        // One request per verb helper, so no helper can lose the timeout unnoticed.
+        // Every verb helper must honour GiteaConfig's read timeout, not sttp's
+        // default. One request per helper, so none can lose it unnoticed.
         val requests: List[GiteaRequest[?]] = List(
           GiteaRequests.currentUser(config),
           GiteaRequests.stopIssueStopwatch(config, "owner", "repo", 1),

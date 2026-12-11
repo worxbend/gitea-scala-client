@@ -378,9 +378,8 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           assertTrue(result == Left(GiteaError.ServerError(500, "x" * 8192)))
         },
         test("truncates an oversized message carried inside the error body") {
-          // The body cap alone was defeated by moving the payload into the
-          // JSON: `body` was clipped while `message`, lifted out of the same
-          // untrusted response, kept the whole thing.
+          // The message parsed from an untrusted body obeys the same size cap
+          // as the body itself.
           val message = "y" * (100 * 1024)
           val error = GiteaResponseMapper.toError(raw(s"""{"message":"$message"}""", StatusCode.UnprocessableEntity))
 

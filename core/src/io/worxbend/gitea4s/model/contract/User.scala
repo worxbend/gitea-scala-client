@@ -1,11 +1,36 @@
 package io.worxbend.gitea4s.model.contract
 
+import java.time.Instant
+
 import zio.json.*
 
+/** User represents a user
+  *
+  * Hand-written counterpart: `io.worxbend.gitea4s.model.User`.
+  *
+  * @param active Is user active
+  * @param avatarUrl URL to the user's avatar
+  * @param description the user's description
+  * @param followersCount user counts
+  * @param fullName the user's full name
+  * @param htmlUrl URL to the user's gitea page
+  * @param id the user's id
+  * @param isAdmin Is the user an administrator
+  * @param language User locale
+  * @param location the user's location
+  * @param login login of the user, same as `username`
+  * @param loginName identifier of the user, provided by the external authenticator (if configured)
+  * @param prohibitLogin Is user login prohibited
+  * @param restricted Is user restricted
+  * @param sourceId The ID of the user's Authentication Source
+  * @param visibility User visibility level option: public, limited, private public UserVisibilityPublic limited
+  *   UserVisibilityLimited private UserVisibilityPrivate
+  * @param website the user's website
+  */
 final case class User(
     @jsonField("active") active: Option[Boolean] = None,
     @jsonField("avatar_url") avatarUrl: Option[String] = None,
-    @jsonField("created") created: Option[java.time.Instant] = None,
+    @jsonField("created") created: Option[Instant] = None,
     @jsonField("description") description: Option[String] = None,
     @jsonField("email") email: Option[String] = None,
     @jsonField("followers_count") followersCount: Option[Long] = None,
@@ -15,7 +40,7 @@ final case class User(
     @jsonField("id") id: Option[Long] = None,
     @jsonField("is_admin") isAdmin: Option[Boolean] = None,
     @jsonField("language") language: Option[String] = None,
-    @jsonField("last_login") lastLogin: Option[java.time.Instant] = None,
+    @jsonField("last_login") lastLogin: Option[Instant] = None,
     @jsonField("location") location: Option[String] = None,
     @jsonField("login") login: Option[String] = None,
     @jsonField("login_name") loginName: Option[String] = None,

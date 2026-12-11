@@ -62,12 +62,17 @@ private[examples] object ExampleSupport:
   def runRepositoryExample(failureLabel: String, purpose: String)(
       use: (GiteaClient, RepositoryRef) => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    val repositoryHint = s"Set $ownerEnv and $repoEnv to $purpose."
-    runExample(failureLabel, repositoryHint) { client =>
-      repositoryFromEnv match
-        case None             => ZIO.succeed(Seq(repositoryHint))
-        case Some(repository) => use(client, repository)
-    }
+    runConfiguredExample(failureLabel, s"Set $ownerEnv and $repoEnv to $purpose.", repositoryFromEnv)(use)
+
+  /** Runs an example that needs the environment variable `envName`.
+    *
+    * `purpose` completes the hint "Set <envName> to ...", printed both when credentials are absent and when the
+    * variable is not configured.
+    */
+  def runEnvExample(failureLabel: String, envName: String, purpose: String)(
+      use: (GiteaClient, String) => ZIO[Any, GiteaError, Seq[String]]
+  ): ZIO[Any, ExampleFailure, Unit] =
+    runConfiguredExample(failureLabel, s"Set $envName to $purpose.", optionalEnv(envName))(use)
 
   /** A counted heading followed by one bullet line per item. */
   def listing[A](title: String, items: Seq[A])(summary: A => String): Seq[String] =
@@ -75,7 +80,7 @@ private[examples] object ExampleSupport:
 
   /** Reads an environment variable that an example needs, ignoring blanks. */
   def optionalEnv(name: String): Option[String] =
-    nonBlank(sys.env.toMap, name)
+    nonBlank(environment, name)
 
   /** The repository named by `GITEA_OWNER` and `GITEA_REPO`, when both are set. */
   def repositoryFromEnv: Option[RepositoryRef] =
@@ -84,24 +89,37 @@ private[examples] object ExampleSupport:
       repo <- optionalEnv(repoEnv)
     yield RepositoryRef(owner, repo)
 
-  private def printLines(lines: Seq[String]): ZIO[Any, Nothing, Unit] =
-    ZIO.foreachDiscard(lines)(line => Console.printLine(line).orDie)
-
   def liveConfigFromEnv: Either[GiteaConfigError, Option[GiteaConfig]] =
-    val env = sys.env.toMap
-    if nonBlank(env, GiteaConfig.Env.url).isEmpty then Right(None)
-    else if hasNoCredentials(env) then Right(None)
-    else GiteaConfig.fromEnv(env).map(Some(_))
+    if nonBlank(environment, GiteaConfig.Env.url).isEmpty then Right(None)
+    else if !hasCredentials(environment) then Right(None)
+    else GiteaConfig.fromEnv(environment).map(Some(_))
 
   def describeFailure(error: GiteaError | Throwable): String =
     error match
       case giteaError: GiteaError => s"${giteaError.message}${detail(giteaError)}"
       case throwable: Throwable => s"backend initialization failed: ${throwable.getMessage}"
 
-  private def hasNoCredentials(env: Map[String, String]): Boolean =
-    nonBlank(env, GiteaConfig.Env.token).isEmpty &&
-      nonBlank(env, GiteaConfig.Env.username).isEmpty &&
-      nonBlank(env, GiteaConfig.Env.password).isEmpty
+  /** The process environment, read once; it does not change while an example runs. */
+  private lazy val environment: Map[String, String] = sys.env.toMap
+
+  /** Shared by the env-gated runners: prints `hint` when credentials or the `setting` are absent. */
+  private def runConfiguredExample[A](failureLabel: String, hint: String, setting: => Option[A])(
+      use: (GiteaClient, A) => ZIO[Any, GiteaError, Seq[String]]
+  ): ZIO[Any, ExampleFailure, Unit] =
+    runExample(failureLabel, hint) { client =>
+      setting match
+        case None        => ZIO.succeed(Seq(hint))
+        case Some(value) => use(client, value)
+    }
+
+  private def printLines(lines: Seq[String]): ZIO[Any, Nothing, Unit] =
+    ZIO.foreachDiscard(lines)(line => Console.printLine(line).orDie)
+
+  /** Any one credential variable counts; `GiteaConfig.fromEnv` then reports an incomplete pair. */
+  private def hasCredentials(env: Map[String, String]): Boolean =
+    nonBlank(env, GiteaConfig.Env.token).nonEmpty ||
+      nonBlank(env, GiteaConfig.Env.username).nonEmpty ||
+      nonBlank(env, GiteaConfig.Env.password).nonEmpty
 
   private def nonBlank(env: Map[String, String], name: String): Option[String] =
     env.get(name).map(_.trim).filter(_.nonEmpty)

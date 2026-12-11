@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.internal.generated
 
+import java.time.Instant
+
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.api.generated.IssuesOperations
 import io.worxbend.gitea4s.error.GiteaError
@@ -18,8 +20,8 @@ trait LiveIssuesOperations extends IssuesOperations:
       milestones: Option[String],
       q: Option[String],
       `type`: Option[contract.IssueSearchType],
-      since: Option[java.time.Instant],
-      before: Option[java.time.Instant],
+      since: Option[Instant],
+      before: Option[Instant],
       assigned: Option[Boolean],
       created: Option[Boolean],
       mentioned: Option[Boolean],
@@ -134,10 +136,10 @@ trait LiveIssuesOperations extends IssuesOperations:
       owner: String,
       repo: String,
       index: Long,
-      since: Option[java.time.Instant],
+      since: Option[Instant],
       page: Option[Int],
       limit: Option[Int],
-      before: Option[java.time.Instant]
+      before: Option[Instant]
   ): IO[GiteaError, Chunk[contract.TimelineComment]] =
     executor.send(
       GeneratedIssuesRequests.issueGetCommentsAndTimeline(config, owner, repo, index, since, page, limit, before)
