@@ -5,11 +5,6 @@ import zio.Chunk
 
 import java.time.Instant
 
-enum NotificationStatusType(val queryValue: String):
-  case Unread extends NotificationStatusType("unread")
-  case Read extends NotificationStatusType("read")
-  case Pinned extends NotificationStatusType("pinned")
-
 final case class NotificationListParams(
     all: Option[Boolean] = None,
     statusTypes: Chunk[NotificationStatusType] = Chunk.empty,

@@ -24,7 +24,7 @@ import zio.json.*
   * @param restricted Is user restricted
   * @param sourceId The ID of the user's Authentication Source
   * @param visibility User visibility level option: public, limited, private public UserVisibilityPublic limited
-  *   UserVisibilityLimited private UserVisibilityPrivate
+  *   UserVisibilityLimited private UserVisibilityPrivate. Allowed values: `public`, `limited`, `private`.
   * @param website the user's website
   */
 final case class User(

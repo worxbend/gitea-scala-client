@@ -67,8 +67,9 @@ import zio.stream.ZStream
   * reports no next page. Each page is a separate read of a live collection, so
   * concurrent writes can make an item repeat or be skipped.
   *
-  * Methods returning `Chunk` issue one request and return that single
-  * response; they do not follow further pages.
+  * Unless stated otherwise, methods returning `Chunk` issue one request and
+  * return that single response; they do not follow further pages. `topics` is
+  * the exception, see its doc.
   */
 trait ReposApi extends ReposOperations:
   def createForCurrentUser(body: CreateRepoOption): IO[GiteaError, Repository]
@@ -86,12 +87,30 @@ trait ReposApi extends ReposOperations:
   def editGitHook(owner: String, repo: String, id: String, body: EditGitHookOption): IO[GiteaError, GitHook]
   def deleteGitHook(owner: String, repo: String, id: String): IO[GiteaError, Unit]
   def createTagProtection(owner: String, repo: String, body: CreateTagProtectionOption): IO[GiteaError, TagProtection]
-  def editTagProtection(owner: String, repo: String, id: Long, body: EditTagProtectionOption): IO[GiteaError, TagProtection]
+  def editTagProtection(
+      owner: String,
+      repo: String,
+      id: Long,
+      body: EditTagProtectionOption
+  ): IO[GiteaError, TagProtection]
   def deleteTagProtection(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
-  def createBranchProtection(owner: String, repo: String, body: CreateBranchProtectionOption): IO[GiteaError, BranchProtection]
-  def editBranchProtection(owner: String, repo: String, name: String, body: EditBranchProtectionOption): IO[GiteaError, BranchProtection]
+  def createBranchProtection(
+      owner: String,
+      repo: String,
+      body: CreateBranchProtectionOption
+  ): IO[GiteaError, BranchProtection]
+  def editBranchProtection(
+      owner: String,
+      repo: String,
+      name: String,
+      body: EditBranchProtectionOption
+  ): IO[GiteaError, BranchProtection]
   def deleteBranchProtection(owner: String, repo: String, name: String): IO[GiteaError, Unit]
-  def updateBranchProtectionPriorities(owner: String, repo: String, body: UpdateBranchProtectionPriorities): IO[GiteaError, Unit]
+  def updateBranchProtectionPriorities(
+      owner: String,
+      repo: String,
+      body: UpdateBranchProtectionPriorities
+  ): IO[GiteaError, Unit]
   /** Requests transfer of repository ownership to `newOwner`. */
   def transfer(owner: String, repo: String, body: TransferRepoOption): IO[GiteaError, Repository]
   def acceptTransfer(owner: String, repo: String): IO[GiteaError, Repository]

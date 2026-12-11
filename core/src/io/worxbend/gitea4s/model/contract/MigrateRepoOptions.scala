@@ -5,6 +5,8 @@ import zio.json.*
 /** MigrateRepoOptions options for migrating repository's this is used to interact with api v1
   *
   * @param repoOwner the organization's name or individual user's name who will own the migrated repository
+  * @param service Allowed values: `git`, `github`, `gitea`, `gitlab`, `gogs`, `onedev`, `gitbucket`, `codebase`,
+  *   `codecommit`.
   * @param uid deprecated (only for backwards compatibility, use repo_owner instead)
   */
 final case class MigrateRepoOptions(

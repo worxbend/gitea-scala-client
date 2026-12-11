@@ -13,7 +13,7 @@ import zio.json.*
   * @param id ID is the unique identifier for the milestone
   * @param openIssues OpenIssues is the number of open issues in this milestone
   * @param state State indicates if the milestone is open or closed open StateOpen pr is opened closed StateClosed pr is
-  *   closed
+  *   closed. Allowed values: `open`, `closed`.
   * @param title Title is the title of the milestone
   */
 final case class Milestone(

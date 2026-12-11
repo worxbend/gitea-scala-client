@@ -16,7 +16,7 @@ import zio.json.*
   * @param repoAdminChangeTeamAccess Whether repository administrators can change team access
   * @param username username of the organization deprecated
   * @param visibility The visibility level of the organization (public, limited, private) public UserVisibilityPublic
-  *   limited UserVisibilityLimited private UserVisibilityPrivate
+  *   limited UserVisibilityLimited private UserVisibilityPrivate. Allowed values: `public`, `limited`, `private`.
   * @param website The website URL of the organization
   */
 final case class Organization(

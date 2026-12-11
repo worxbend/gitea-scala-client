@@ -81,8 +81,17 @@ object RequestEvent:
 trait GiteaObserver:
   def onComplete(event: RequestEvent): UIO[Unit]
 
-  /** Run this observer and then `that` for each event; a failure in this one does not skip `that`. */
+  /** Run this observer and then `that` for each event; a failure in this one does not skip `that`.
+    *
+    * Combining with [[GiteaObserver.noop]] returns the other observer itself,
+    * so `noop ++ noop` stays `noop` and keeps the executor's short-circuit.
+    */
   final def ++(that: GiteaObserver): GiteaObserver =
+    if this eq GiteaObserver.noop then that
+    else if that eq GiteaObserver.noop then this
+    else sequence(that)
+
+  private def sequence(that: GiteaObserver): GiteaObserver =
     val self = this
     new GiteaObserver:
       def onComplete(event: RequestEvent): UIO[Unit] =

@@ -11,7 +11,7 @@ import zio.json.*
   * @param repoAdminChangeTeamAccess Whether repository administrators can change team access
   * @param username username of the organization
   * @param visibility possible values are `public` (default), `limited` or `private` public UserVisibilityPublic limited
-  *   UserVisibilityLimited private UserVisibilityPrivate
+  *   UserVisibilityLimited private UserVisibilityPrivate. Allowed values: `public`, `limited`, `private`.
   * @param website The website URL of the organization
   */
 final case class CreateOrgOption(

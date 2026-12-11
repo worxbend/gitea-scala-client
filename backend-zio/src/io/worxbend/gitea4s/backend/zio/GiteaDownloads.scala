@@ -42,6 +42,12 @@ import java.util.concurrent.TimeoutException
   * [[ZioGiteaDownloads.stallTimeout]].
   */
 trait GiteaDownloads:
+  /** Streams `filepath` of `owner/repo` from `GET /repos/{owner}/{repo}/raw/{filepath}`,
+    * at the ref named in `params` (the default branch when unset).
+    *
+    * A non-2xx answer fails the stream with the `GiteaError` its status maps to;
+    * a body that stalls fails it with `TransportError(TimeoutException)`.
+    */
   def rawFile(
       owner: String,
       repo: String,
@@ -49,6 +55,12 @@ trait GiteaDownloads:
       params: ContentsParams = ContentsParams.default
   ): ZStream[Any, GiteaError, Byte]
 
+  /** Streams `filepath` of `owner/repo` from `GET /repos/{owner}/{repo}/media/{filepath}`,
+    * resolving Git LFS pointers to their content, at the ref named in `params`.
+    *
+    * Fails like [[rawFile]]: a non-2xx answer with its mapped `GiteaError`, a
+    * stalled body with `TransportError(TimeoutException)`.
+    */
   def mediaFile(
       owner: String,
       repo: String,
@@ -56,6 +68,12 @@ trait GiteaDownloads:
       params: ContentsParams = ContentsParams.default
   ): ZStream[Any, GiteaError, Byte]
 
+  /** Streams an archive of `owner/repo` from `GET /repos/{owner}/{repo}/archive/{archive}`,
+    * where `archive` names a ref plus format, such as `main.zip` or `v1.0.tar.gz`.
+    *
+    * Fails like [[rawFile]]: a non-2xx answer with its mapped `GiteaError`, a
+    * stalled body with `TransportError(TimeoutException)`.
+    */
   def archive(
       owner: String,
       repo: String,

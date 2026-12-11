@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.backend.zio.ZioGiteaBackend
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ArchiveParams, ContentsParams, RepoListParams}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig, GiteaConfigError}
-import zio.{Chunk, ZIO}
+import zio.{Chunk, ZIO, durationInt}
 import zio.test.*
 
 object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
@@ -128,7 +128,9 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       // auth is an equal credential path here and in `GiteaConfig.fromEnv`.
       // Gating on the token alone would ignore every test under a
       // username/password configuration and still report a green SUCCESS.
-      ifLiveCredentials
+      ifLiveCredentials @@
+      // Generous: a real server and network, but a hung call must not stall CI.
+      TestAspect.timeout(10.minutes)
 
   private def withLiveClient(
       run: GiteaClient => ZIO[Any, LiveFailure, TestResult]

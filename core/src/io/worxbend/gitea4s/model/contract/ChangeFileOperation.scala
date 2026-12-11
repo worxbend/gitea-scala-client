@@ -8,7 +8,7 @@ import zio.json.*
   * @param fromPath old path of the file to move
   * @param operation indicates what to do with the file: "create" for creating a new file, "update" for updating an
   *   existing file, "upload" for creating or updating a file, "rename" for renaming a file, and "delete" for deleting
-  *   an existing file.
+  *   an existing file. Allowed values: `create`, `update`, `upload`, `rename`, `delete`.
   * @param path path to the existing or new file
   * @param sha the blob ID (SHA) for the file that already exists, required for changing existing files
   */

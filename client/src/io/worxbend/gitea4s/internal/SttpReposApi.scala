@@ -54,8 +54,11 @@ import io.worxbend.gitea4s.model.{
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
-private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, protected val executor: GiteaRequestExecutor)
-    extends ReposApi with generated.LiveReposOperations:
+private[gitea4s] final class SttpReposApi(
+    protected val config: GiteaConfig,
+    protected val executor: GiteaRequestExecutor
+) extends ReposApi
+    with generated.LiveReposOperations:
   override def createForCurrentUser(body: CreateRepoOption): IO[GiteaError, Repository] =
     executor.send(GiteaRequests.createCurrentUserRepo(config, body))
 
@@ -77,10 +80,20 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
   override def getBranch(owner: String, repo: String, branch: String): IO[GiteaError, Branch] =
     executor.send(GiteaRequests.getBranch(config, owner, repo, branch))
 
-  override def updateBranch(owner: String, repo: String, branch: String, body: UpdateBranchRepoOption): IO[GiteaError, Unit] =
+  override def updateBranch(
+      owner: String,
+      repo: String,
+      branch: String,
+      body: UpdateBranchRepoOption
+  ): IO[GiteaError, Unit] =
     executor.send(GiteaRequests.updateBranch(config, owner, repo, branch, body))
 
-  override def renameBranch(owner: String, repo: String, branch: String, body: RenameBranchRepoOption): IO[GiteaError, Unit] =
+  override def renameBranch(
+      owner: String,
+      repo: String,
+      branch: String,
+      body: RenameBranchRepoOption
+  ): IO[GiteaError, Unit] =
     executor.send(GiteaRequests.renameBranch(config, owner, repo, branch, body))
 
   override def gitHooks(owner: String, repo: String): IO[GiteaError, Chunk[GitHook]] =
@@ -95,25 +108,47 @@ private[gitea4s] final class SttpReposApi(protected val config: GiteaConfig, pro
   override def deleteGitHook(owner: String, repo: String, id: String): IO[GiteaError, Unit] =
     executor.send(GiteaRequests.deleteGitHook(config, owner, repo, id))
 
-  override def createTagProtection(owner: String, repo: String, body: CreateTagProtectionOption): IO[GiteaError, TagProtection] =
+  override def createTagProtection(
+      owner: String,
+      repo: String,
+      body: CreateTagProtectionOption
+  ): IO[GiteaError, TagProtection] =
     executor.send(GiteaRequests.createTagProtection(config, owner, repo, body))
 
-  override def editTagProtection(owner: String, repo: String, id: Long, body: EditTagProtectionOption): IO[GiteaError, TagProtection] =
+  override def editTagProtection(
+      owner: String,
+      repo: String,
+      id: Long,
+      body: EditTagProtectionOption
+  ): IO[GiteaError, TagProtection] =
     executor.send(GiteaRequests.editTagProtection(config, owner, repo, id, body))
 
   override def deleteTagProtection(owner: String, repo: String, id: Long): IO[GiteaError, Unit] =
     executor.send(GiteaRequests.deleteTagProtection(config, owner, repo, id))
 
-  override def createBranchProtection(owner: String, repo: String, body: CreateBranchProtectionOption): IO[GiteaError, BranchProtection] =
+  override def createBranchProtection(
+      owner: String,
+      repo: String,
+      body: CreateBranchProtectionOption
+  ): IO[GiteaError, BranchProtection] =
     executor.send(GiteaRequests.createBranchProtection(config, owner, repo, body))
 
-  override def editBranchProtection(owner: String, repo: String, name: String, body: EditBranchProtectionOption): IO[GiteaError, BranchProtection] =
+  override def editBranchProtection(
+      owner: String,
+      repo: String,
+      name: String,
+      body: EditBranchProtectionOption
+  ): IO[GiteaError, BranchProtection] =
     executor.send(GiteaRequests.editBranchProtection(config, owner, repo, name, body))
 
   override def deleteBranchProtection(owner: String, repo: String, name: String): IO[GiteaError, Unit] =
     executor.send(GiteaRequests.deleteBranchProtection(config, owner, repo, name))
 
-  override def updateBranchProtectionPriorities(owner: String, repo: String, body: UpdateBranchProtectionPriorities): IO[GiteaError, Unit] =
+  override def updateBranchProtectionPriorities(
+      owner: String,
+      repo: String,
+      body: UpdateBranchProtectionPriorities
+  ): IO[GiteaError, Unit] =
     executor.send(GiteaRequests.updateBranchProtectionPriorities(config, owner, repo, body))
 
   override def transfer(owner: String, repo: String, body: TransferRepoOption): IO[GiteaError, Repository] =

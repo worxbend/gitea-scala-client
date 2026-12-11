@@ -8,8 +8,11 @@ import io.worxbend.gitea4s.model.{AttachmentUpload, Release, ReleaseAsset, contr
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
-private[gitea4s] final class SttpReleasesApi(protected val config: GiteaConfig, protected val executor: GiteaRequestExecutor)
-    extends ReleasesApi with generated.LiveReleasesOperations:
+private[gitea4s] final class SttpReleasesApi(
+    protected val config: GiteaConfig,
+    protected val executor: GiteaRequestExecutor
+) extends ReleasesApi
+    with generated.LiveReleasesOperations:
   override def createAttachment(
       owner: String,
       repo: String,

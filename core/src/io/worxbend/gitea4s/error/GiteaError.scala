@@ -17,9 +17,11 @@ import java.time.Instant
   * decoder's own description and is not truncated.
   */
 sealed trait GiteaError extends Product with Serializable:
-  /** A one-line summary of what went wrong, defined for every case.
+  /** A short summary of what went wrong, defined for every case.
     *
-    * It is not a replacement for the server response: match on the case and read `body`.
+    * It is not a replacement for the server response: match on the case and read `body`. For the 4xx cases and
+    * `TransportError` it is server or exception text, truncated but not sanitised, so it can span lines or hold
+    * control characters. Escape it before writing it to a line-oriented log.
     */
   def message: String
 
@@ -59,6 +61,6 @@ object GiteaError:
 
   /** The request never produced a response; `cause` keeps the underlying failure. */
   final case class TransportError(cause: Throwable) extends GiteaError:
-    // A `Throwable` may have a null message, and `getClass.getName` is more use
-    // to a reader than the word "null".
-    def message: String = Option(cause.getMessage).getOrElse(cause.toString)
+    // A `Throwable` may have a null or blank message; its class name is more use
+    // to a reader than "null" or an empty string.
+    def message: String = Option(cause.getMessage).filter(_.trim.nonEmpty).getOrElse(cause.getClass.getName)

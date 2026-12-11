@@ -5,7 +5,7 @@ import sttp.model.Uri
 
 import scala.concurrent.duration.*
 
-/** Validation shared by the environment and HOCON readers of [[GiteaConfig]]. */
+/** Validation shared by the environment and HOCON readers of [[GiteaConfig]] and by [[GiteaConfig.validated]]. */
 private[gitea4s] object GiteaConfigParsing:
 
   /** Every setting a reader produces, before defaults are applied.
@@ -35,6 +35,8 @@ private[gitea4s] object GiteaConfigParsing:
   final case class CredentialLabels(token: String, username: String, password: String)
 
   val durationRequirement: String = "must be a finite duration between 1ms and 24 days such as 30s"
+
+  val baseUrlRequirement: String = "must be an absolute HTTP(S) URL"
 
   /** The lower bound an integer setting must meet, and how a reader explains a breach. */
   enum IntRequirement(val isValid: Int => Boolean, val message: String):
@@ -75,11 +77,13 @@ private[gitea4s] object GiteaConfigParsing:
     Uri.parse(raw.trim)
       .left
       .map(_ => invalid)
-      .flatMap { uri =>
-        val validScheme = uri.scheme.exists(s => s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"))
-        if uri.isAbsolute && uri.host.exists(_.nonEmpty) && validScheme then Right(stripUserInfo(uri))
-        else Left(invalid)
-      }
+      .filterOrElse(isHttpBaseUrl, invalid)
+      .map(stripUserInfo)
+
+  /** Whether `uri` is absolute, names a host, and uses the `http` or `https` scheme. */
+  def isHttpBaseUrl(uri: Uri): Boolean =
+    val validScheme = uri.scheme.exists(s => s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"))
+    uri.isAbsolute && uri.host.exists(_.nonEmpty) && validScheme
 
   /** Rejects a value that cannot legally become an HTTP header.
     *
@@ -93,9 +97,10 @@ private[gitea4s] object GiteaConfigParsing:
     * setting is named. It covers the values that become header content: the
     * credentials, the user agent, and the one-time password.
     *
-    * Scope limit: `GiteaConfig.withToken` and `Auth.Token(...)` are public and
-    * construct a config without going through here, so this hardens the two
-    * parsing entry points, not every way to build a `GiteaConfig`.
+    * Scope limit: `GiteaConfig.withToken`, `Auth.Token(...)` and the
+    * `GiteaConfig` constructor are public and build a config without going
+    * through here. The two parsing entry points always check; a config built in
+    * code is checked only when the caller asks for [[GiteaConfig.validated]].
     */
   def headerSafe(
       value: Option[String],
@@ -106,6 +111,49 @@ private[gitea4s] object GiteaConfigParsing:
         // Names the setting, never the value: this runs on secrets.
         Left(invalid("must not contain control characters"))
       case other => Right(other)
+
+  /** Applies the readers' rules to a config built in code, reporting the first breach.
+    *
+    * Each failure is an [[GiteaConfigError.InvalidConfig]] whose `path` is the
+    * `GiteaConfig` field name (`auth.token`, `auth.username` and
+    * `auth.password` for credentials). The config is returned unchanged.
+    */
+  def validate(config: GiteaConfig): Either[GiteaConfigError, GiteaConfig] =
+    def invalid(field: String)(reason: String): GiteaConfigError = GiteaConfigError.InvalidConfig(field, reason)
+
+    for
+      _ <- Either.cond(isHttpBaseUrl(config.baseUrl), (), invalid("baseUrl")(baseUrlRequirement))
+      _ <- positiveFinite(config.timeout, invalid("timeout")(durationRequirement))
+      _ <- meets(config.pageSize, IntRequirement.Positive, invalid("pageSize"))
+      _ <- meets(config.maxRetries, IntRequirement.NonNegative, invalid("maxRetries"))
+      _ <- headerSafeCredentials(config.auth, invalid)
+      _ <- headerSafe(config.userAgent, invalid("userAgent"))
+      _ <- headerSafe(config.otp, invalid("otp"))
+    yield config
+
+  private def meets(
+      value: Int,
+      requirement: IntRequirement,
+      invalid: String => GiteaConfigError
+  ): Either[GiteaConfigError, Int] =
+    Either.cond(requirement.isValid(value), value, invalid(requirement.message))
+
+  private def headerSafeCredentials(
+      auth: Auth,
+      invalid: String => String => GiteaConfigError
+  ): Either[GiteaConfigError, Auth] =
+    credentialFields(auth)
+      .map((field, value) => headerSafe(Some(value), invalid(field)))
+      .collectFirst { case Left(error) => error }
+      .toLeft(auth)
+
+  /** Each credential value that becomes header content, keyed by the name a validation error uses. */
+  private def credentialFields(auth: Auth): List[(String, String)] =
+    auth match
+      case Auth.Token(value) => List("auth.token" -> value)
+      case Auth.OAuth2(token) => List("auth.token" -> token)
+      case Auth.Basic(username, password) => List("auth.username" -> username, "auth.password" -> password)
+      case Auth.Anonymous => Nil
 
   def safeMessage(error: Throwable): String =
     Option(error.getMessage).getOrElse(error.getClass.getName)

@@ -29,6 +29,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$ implements scala.derivi
   public int ordinal(java.lang.Object);
   public static final java.lang.String io$worxbend$gitea4s$error$GiteaError$RateLimited$$_$message$$anonfun$1();
   public static final java.lang.String io$worxbend$gitea4s$error$GiteaError$RateLimited$$_$message$$anonfun$2(java.time.Instant);
+  public static final boolean io$worxbend$gitea4s$error$GiteaError$TransportError$$_$message$$anonfun$3(java.lang.String);
 }
 
 ## io.worxbend.gitea4s.error.GiteaError$BadRequest
@@ -1109,7 +1110,6 @@ public final class io.worxbend.gitea4s.model.AttachmentUpload implements scala.P
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public java.lang.String toString();
   public boolean canEqual(java.lang.Object);
   public int productArity();
   public java.lang.String productPrefix();
@@ -1117,6 +1117,7 @@ public final class io.worxbend.gitea4s.model.AttachmentUpload implements scala.P
   public java.lang.String productElementName(int);
   public java.lang.String fileName();
   public zio.Chunk<java.lang.Object> content();
+  public java.lang.String toString();
   public io.worxbend.gitea4s.model.AttachmentUpload copy(java.lang.String, zio.Chunk<java.lang.Object>);
   public java.lang.String copy$default$1();
   public zio.Chunk<java.lang.Object> copy$default$2();

@@ -19,7 +19,7 @@ import zio.json.*
   * @param prohibitLogin Whether the user is prohibited from logging in
   * @param restricted Whether the user has restricted access privileges
   * @param visibility User visibility level: public, limited, or private public UserVisibilityPublic limited
-  *   UserVisibilityLimited private UserVisibilityPrivate
+  *   UserVisibilityLimited private UserVisibilityPrivate. Allowed values: `public`, `limited`, `private`.
   * @param website The user's personal website URL
   */
 final case class EditUserOption(

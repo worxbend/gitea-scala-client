@@ -15,7 +15,7 @@ import zio.json.*
   *   for when the CommitStatus is Pending success CommitStatusSuccess is for when the CommitStatus is Success error
   *   CommitStatusError is for when the CommitStatus is Error failure CommitStatusFailure is for when the CommitStatus
   *   is Failure warning CommitStatusWarning is for when the CommitStatus is Warning skipped CommitStatusSkipped is for
-  *   when CommitStatus is Skipped
+  *   when CommitStatus is Skipped. Allowed values: `pending`, `success`, `error`, `failure`, `warning`, `skipped`.
   * @param targetUrl TargetURL is the URL to link to for more details
   * @param url URL is the API URL for this status
   */

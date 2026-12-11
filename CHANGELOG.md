@@ -9,6 +9,10 @@ release; version 2.0.0 communicates this breaking change. The
 
 ## Unreleased
 
+- `ZioGiteaBackend.downloadsUsingClient(httpClient)` reads `GiteaConfig` from the environment, like `usingClient(httpClient)`; the two-argument overload delegates to it. Both borrowed-client layers (`usingClient`, `downloadsUsingClient`) now die when built if the caller's `HttpClient` does not use `HttpClient.Redirect.NEVER`, because a client that follows redirects itself would forward `X-Gitea-OTP` to the redirect target. `ZioGiteaBackend`, the `withToken`/`withBasic`/`anonymous` layers of both backends, and the `GiteaDownloads` methods carry Scaladoc.
+- `GiteaObserver.++` returns the other observer when either side is `GiteaObserver.noop`, so `noop ++ noop` keeps the executor's no-observer short-circuit.
+- `GiteaConfig.validated` applies the environment and HOCON readers' checks (HTTP(S) base URL with a host, timeout range, positive `pageSize`, non-negative `maxRetries`, no control characters in credentials, `userAgent` or `otp`) to a config built in code, reporting the first breach as `GiteaConfigError.InvalidConfig` named by field. The constructor and `with*` methods still accept any value. `GiteaConfig`, its factories and layers now carry Scaladoc. Internal `GiteaConfig.Typesafe.settingKeys` and `GiteaConfigParsing.baseUrlRequirement`, `isHttpBaseUrl` and `validate` (all `private[gitea4s]`) back the HOCON near-miss key guard and the shared checks.
+- Internal `GiteaResponseMapper.decodeJsonAt` overload taking a `Set[StatusCode]` and `decodeOptionalJsonAt` (both `private[gitea4s]`) replace the inline multi-status decoders in generated request builders; accepted statuses and error mapping are unchanged. Generated contract-model Scaladoc lists each closed-set field's allowed values and notes when a model encodes as a bare JSON value. A new generated `GeneratedRequiredFieldsSpec` pins rejection of missing or null required fields.
 - `GiteaConfig.attemptTimeoutCeiling` publishes the five-minute per-attempt ceiling; `backend-okhttp` uses it instead of an internal client symbol. `GiteaConfig.fromEnvironment` reads the environment through `zio.System`, so `TestSystem` can drive it; live behaviour is unchanged.
 - `AddTimeOption.seconds` and `TrackedTime.seconds` name a duration whose JSON field stays `time`.
 - Internal `GiteaResponseMapper` helpers `decodeUnitAt`, `decodeStringAt`, and `toError`/`retryAt` overloads taking an explicit `Instant`; `GiteaRequests.redirectPolicy` is shared with `backend-zio` downloads. All are `private[gitea4s]`.
@@ -25,6 +29,9 @@ release; version 2.0.0 communicates this breaking change. The
 - The executor anchors a relative `Retry-After` delay to ZIO's `Clock` instead of the wall clock, so a non-live clock waits the stated delay rather than the 60 s cap; `GiteaResponseMapper.toError` still anchors to `Instant.now()`. Internal `GiteaResponseMapper.retryAtFromHeaders` (`private[gitea4s]`) reads the reset time from any response's headers.
 - Attachment file names also percent-encode backslashes (`%5C`), so a trailing `\` cannot escape the closing quote of `filename="..."`.
 - `IssuesApi.createComment(owner, repo, index, body)` names the write that the `comment` overload with a body performs; both `comment` overloads, the 204/404 boolean checks (`isAssignee`, `isCollaborator`, `isMerged`), and the test-double-only implementation policy for `GiteaClient` and the `api` traits are now documented.
+- `LanguageStatistics` rejects counts such as `1e2147483647` with the usual decode error instead of an `ArithmeticException` defect; `0e100` still decodes as `0`.
+- `GiteaError.TransportError.message` falls back to the cause's class name when its message is blank, not only when it is null. The `GiteaError.message` Scaladoc now warns that 4xx and transport messages are unsanitised server or exception text that can span lines.
+- `AttachmentUpload.toString` renders `AttachmentUpload(<fileName>, <n> bytes)` instead of every byte; fields, equality, and `copy` are unchanged; the API snapshot only reorders its `toString` member.
 
 ## 2.0.0 — 2026-10-15
 

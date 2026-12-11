@@ -17,13 +17,13 @@ trait LiveReleasesOperations extends ReleasesOperations:
       repo: String,
       body: contract.CreateReleaseOption
   ): IO[GiteaError, contract.Release] =
-    executor.send(GeneratedReleasesRequests.repoCreateRelease(config, owner, repo, body))
+    executor.send(GeneratedReleasesRequests.repoCreateRelease(config, owner = owner, repo = repo, body = body))
 
   override def repoDeleteReleaseByTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit] =
-    executor.send(GeneratedReleasesRequests.repoDeleteReleaseByTag(config, owner, repo, tag))
+    executor.send(GeneratedReleasesRequests.repoDeleteReleaseByTag(config, owner = owner, repo = repo, tag = tag))
 
   override def repoDeleteRelease(owner: String, repo: String, id: Long): IO[GiteaError, Unit] =
-    executor.send(GeneratedReleasesRequests.repoDeleteRelease(config, owner, repo, id))
+    executor.send(GeneratedReleasesRequests.repoDeleteRelease(config, owner = owner, repo = repo, id = id))
 
   override def repoEditRelease(
       owner: String,
@@ -31,7 +31,7 @@ trait LiveReleasesOperations extends ReleasesOperations:
       id: Long,
       body: contract.EditReleaseOption
   ): IO[GiteaError, contract.Release] =
-    executor.send(GeneratedReleasesRequests.repoEditRelease(config, owner, repo, id, body))
+    executor.send(GeneratedReleasesRequests.repoEditRelease(config, owner = owner, repo = repo, id = id, body = body))
 
   override def repoDeleteReleaseAttachment(
       owner: String,
@@ -39,7 +39,15 @@ trait LiveReleasesOperations extends ReleasesOperations:
       id: Long,
       attachmentId: Long
   ): IO[GiteaError, Unit] =
-    executor.send(GeneratedReleasesRequests.repoDeleteReleaseAttachment(config, owner, repo, id, attachmentId))
+    executor.send(
+      GeneratedReleasesRequests.repoDeleteReleaseAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        id = id,
+        attachmentId = attachmentId
+      )
+    )
 
   override def repoEditReleaseAttachment(
       owner: String,
@@ -48,4 +56,13 @@ trait LiveReleasesOperations extends ReleasesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment] =
-    executor.send(GeneratedReleasesRequests.repoEditReleaseAttachment(config, owner, repo, id, attachmentId, body))
+    executor.send(
+      GeneratedReleasesRequests.repoEditReleaseAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        id = id,
+        attachmentId = attachmentId,
+        body = body
+      )
+    )

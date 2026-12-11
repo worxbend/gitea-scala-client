@@ -9,6 +9,7 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.Issue`.
   *
   * @param contentVersion The version of the issue content for optimistic locking
+  * @param state Allowed values: `open`, `closed`.
   */
 final case class Issue(
     assets: Option[List[Attachment]] = None,

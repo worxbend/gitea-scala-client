@@ -12,7 +12,7 @@ import zio.json.*
   *   Pending success CommitStatusSuccess is for when the CommitStatus is Success error CommitStatusError is for when
   *   the CommitStatus is Error failure CommitStatusFailure is for when the CommitStatus is Failure warning
   *   CommitStatusWarning is for when the CommitStatus is Warning skipped CommitStatusSkipped is for when CommitStatus
-  *   is Skipped
+  *   is Skipped. Allowed values: `pending`, `success`, `error`, `failure`, `warning`, `skipped`.
   * @param statuses Statuses contains all individual commit statuses
   * @param totalCount TotalCount is the total number of statuses
   * @param url URL is the API URL for this combined status

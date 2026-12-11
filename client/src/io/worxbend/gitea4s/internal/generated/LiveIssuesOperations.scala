@@ -36,23 +36,23 @@ trait LiveIssuesOperations extends IssuesOperations:
     executor.send(
       GeneratedIssuesRequests.issueSearchIssues(
         config,
-        state,
-        labels,
-        milestones,
-        q,
-        `type`,
-        since,
-        before,
-        assigned,
-        created,
-        mentioned,
-        reviewRequested,
-        reviewed,
-        owner,
-        createdBy,
-        team,
-        page,
-        limit
+        state = state,
+        labels = labels,
+        milestones = milestones,
+        q = q,
+        `type` = `type`,
+        since = since,
+        before = before,
+        assigned = assigned,
+        created = created,
+        mentioned = mentioned,
+        reviewRequested = reviewRequested,
+        reviewed = reviewed,
+        owner = owner,
+        createdBy = createdBy,
+        team = team,
+        page = page,
+        limit = limit
       )
     )
 
@@ -61,7 +61,7 @@ trait LiveIssuesOperations extends IssuesOperations:
       repo: String,
       id: Long
   ): IO[GiteaError, Chunk[contract.Attachment]] =
-    executor.send(GeneratedIssuesRequests.issueListIssueCommentAttachments(config, owner, repo, id))
+    executor.send(GeneratedIssuesRequests.issueListIssueCommentAttachments(config, owner = owner, repo = repo, id = id))
 
   override def issueGetIssueCommentAttachment(
       owner: String,
@@ -69,7 +69,15 @@ trait LiveIssuesOperations extends IssuesOperations:
       id: Long,
       attachmentId: Long
   ): IO[GiteaError, contract.Attachment] =
-    executor.send(GeneratedIssuesRequests.issueGetIssueCommentAttachment(config, owner, repo, id, attachmentId))
+    executor.send(
+      GeneratedIssuesRequests.issueGetIssueCommentAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        id = id,
+        attachmentId = attachmentId
+      )
+    )
 
   override def issueDeleteIssueCommentAttachment(
       owner: String,
@@ -77,7 +85,15 @@ trait LiveIssuesOperations extends IssuesOperations:
       id: Long,
       attachmentId: Long
   ): IO[GiteaError, Unit] =
-    executor.send(GeneratedIssuesRequests.issueDeleteIssueCommentAttachment(config, owner, repo, id, attachmentId))
+    executor.send(
+      GeneratedIssuesRequests.issueDeleteIssueCommentAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        id = id,
+        attachmentId = attachmentId
+      )
+    )
 
   override def issueEditIssueCommentAttachment(
       owner: String,
@@ -86,14 +102,23 @@ trait LiveIssuesOperations extends IssuesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment] =
-    executor.send(GeneratedIssuesRequests.issueEditIssueCommentAttachment(config, owner, repo, id, attachmentId, body))
+    executor.send(
+      GeneratedIssuesRequests.issueEditIssueCommentAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        id = id,
+        attachmentId = attachmentId,
+        body = body
+      )
+    )
 
   override def issueListIssueAttachments(
       owner: String,
       repo: String,
       index: Long
   ): IO[GiteaError, Chunk[contract.Attachment]] =
-    executor.send(GeneratedIssuesRequests.issueListIssueAttachments(config, owner, repo, index))
+    executor.send(GeneratedIssuesRequests.issueListIssueAttachments(config, owner = owner, repo = repo, index = index))
 
   override def issueGetIssueAttachment(
       owner: String,
@@ -101,7 +126,15 @@ trait LiveIssuesOperations extends IssuesOperations:
       index: Long,
       attachmentId: Long
   ): IO[GiteaError, contract.Attachment] =
-    executor.send(GeneratedIssuesRequests.issueGetIssueAttachment(config, owner, repo, index, attachmentId))
+    executor.send(
+      GeneratedIssuesRequests.issueGetIssueAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        index = index,
+        attachmentId = attachmentId
+      )
+    )
 
   override def issueDeleteIssueAttachment(
       owner: String,
@@ -109,7 +142,15 @@ trait LiveIssuesOperations extends IssuesOperations:
       index: Long,
       attachmentId: Long
   ): IO[GiteaError, Unit] =
-    executor.send(GeneratedIssuesRequests.issueDeleteIssueAttachment(config, owner, repo, index, attachmentId))
+    executor.send(
+      GeneratedIssuesRequests.issueDeleteIssueAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        index = index,
+        attachmentId = attachmentId
+      )
+    )
 
   override def issueEditIssueAttachment(
       owner: String,
@@ -118,10 +159,21 @@ trait LiveIssuesOperations extends IssuesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment] =
-    executor.send(GeneratedIssuesRequests.issueEditIssueAttachment(config, owner, repo, index, attachmentId, body))
+    executor.send(
+      GeneratedIssuesRequests.issueEditIssueAttachment(
+        config,
+        owner = owner,
+        repo = repo,
+        index = index,
+        attachmentId = attachmentId,
+        body = body
+      )
+    )
 
   override def issueDeleteCommentDeprecated(owner: String, repo: String, index: Int, id: Long): IO[GiteaError, Unit] =
-    executor.send(GeneratedIssuesRequests.issueDeleteCommentDeprecated(config, owner, repo, index, id))
+    executor.send(
+      GeneratedIssuesRequests.issueDeleteCommentDeprecated(config, owner = owner, repo = repo, index = index, id = id)
+    )
 
   override def issueEditCommentDeprecated(
       owner: String,
@@ -130,7 +182,16 @@ trait LiveIssuesOperations extends IssuesOperations:
       id: Long,
       body: contract.EditIssueCommentOption
   ): IO[GiteaError, Option[contract.Comment]] =
-    executor.send(GeneratedIssuesRequests.issueEditCommentDeprecated(config, owner, repo, index, id, body))
+    executor.send(
+      GeneratedIssuesRequests.issueEditCommentDeprecated(
+        config,
+        owner = owner,
+        repo = repo,
+        index = index,
+        id = id,
+        body = body
+      )
+    )
 
   override def issueGetCommentsAndTimeline(
       owner: String,
@@ -142,5 +203,14 @@ trait LiveIssuesOperations extends IssuesOperations:
       before: Option[Instant]
   ): IO[GiteaError, Chunk[contract.TimelineComment]] =
     executor.send(
-      GeneratedIssuesRequests.issueGetCommentsAndTimeline(config, owner, repo, index, since, page, limit, before)
+      GeneratedIssuesRequests.issueGetCommentsAndTimeline(
+        config,
+        owner = owner,
+        repo = repo,
+        index = index,
+        since = since,
+        page = page,
+        limit = limit,
+        before = before
+      )
     )

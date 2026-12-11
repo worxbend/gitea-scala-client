@@ -254,4 +254,4 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           archiveUri == Some(GiteaRequests.archiveDownload(config, "alice", "api", "main.zip").uri)
         )
       }
-    )
+    ) @@ TestAspect.timeout(60.seconds)

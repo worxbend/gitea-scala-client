@@ -217,11 +217,11 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "comments", id.toString),
       Nil,
       Some(body.toJson),
-      response =>
-        if response.code.code == 204 then Right(None)
-        else if response.code.code == 200 then
-          GiteaResponseMapper.decodeJson[contract.Comment](response).map(Some(_))
-        else Left(GiteaResponseMapper.toError(response))
+      response => GiteaResponseMapper.decodeOptionalJsonAt[contract.Comment](
+        response,
+        Set(StatusCode(200)),
+        Set(StatusCode(204))
+      )
     )
 
   def issueGetCommentsAndTimeline(

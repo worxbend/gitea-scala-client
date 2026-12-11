@@ -26,7 +26,7 @@ private[gitea4s] object GiteaConfigEnvReader:
     nonBlank(env, Env.url) match
       case None => Left(GiteaConfigError.MissingRequiredEnv(Env.url))
       case Some(raw) =>
-        parseBaseUrl(raw, GiteaConfigError.InvalidEnv(Env.url, "must be an absolute HTTP(S) URL"))
+        parseBaseUrl(raw, GiteaConfigError.InvalidEnv(Env.url, baseUrlRequirement))
 
   private def authFromEnv(env: Map[String, String]): Either[GiteaConfigError, Auth] =
     for

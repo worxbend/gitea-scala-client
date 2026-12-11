@@ -14,11 +14,12 @@ import zio.json.*
   * @param license License to use
   * @param name Name of the repository to create
   * @param objectFormatName ObjectFormatName of the underlying git repository, empty string for default (sha1) sha1
-  *   ObjectFormatSHA1 sha256 ObjectFormatSHA256
+  *   ObjectFormatSHA1 sha256 ObjectFormatSHA256. Allowed values: `sha1`, `sha256`.
   * @param private Whether the repository is private
   * @param readme Readme of the repository to create
   * @param template Whether the repository is template
-  * @param trustModel TrustModel of the repository
+  * @param trustModel TrustModel of the repository. Allowed values: `default`, `collaborator`, `committer`,
+  *   `collaboratorcommitter`.
   */
 final case class CreateRepoOption(
     @jsonField("auto_init") autoInit: Option[Boolean] = None,

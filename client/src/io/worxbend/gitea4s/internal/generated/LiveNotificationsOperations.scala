@@ -20,10 +20,18 @@ trait LiveNotificationsOperations extends NotificationsOperations:
       statusTypes: Option[List[String]],
       toStatus: Option[String]
   ): IO[GiteaError, Chunk[contract.NotificationThread]] =
-    executor.send(GeneratedNotificationsRequests.notifyReadList(config, lastReadAt, all, statusTypes, toStatus))
+    executor.send(
+      GeneratedNotificationsRequests.notifyReadList(
+        config,
+        lastReadAt = lastReadAt,
+        all = all,
+        statusTypes = statusTypes,
+        toStatus = toStatus
+      )
+    )
 
   override def notifyReadThread(id: String, toStatus: Option[String]): IO[GiteaError, contract.NotificationThread] =
-    executor.send(GeneratedNotificationsRequests.notifyReadThread(config, id, toStatus))
+    executor.send(GeneratedNotificationsRequests.notifyReadThread(config, id = id, toStatus = toStatus))
 
   override def notifyGetRepoList(
       owner: String,
@@ -39,15 +47,15 @@ trait LiveNotificationsOperations extends NotificationsOperations:
     executor.send(
       GeneratedNotificationsRequests.notifyGetRepoList(
         config,
-        owner,
-        repo,
-        all,
-        statusTypes,
-        subjectType,
-        since,
-        before,
-        page,
-        limit
+        owner = owner,
+        repo = repo,
+        all = all,
+        statusTypes = statusTypes,
+        subjectType = subjectType,
+        since = since,
+        before = before,
+        page = page,
+        limit = limit
       )
     )
 
@@ -60,5 +68,13 @@ trait LiveNotificationsOperations extends NotificationsOperations:
       lastReadAt: Option[Instant]
   ): IO[GiteaError, Chunk[contract.NotificationThread]] =
     executor.send(
-      GeneratedNotificationsRequests.notifyReadRepoList(config, owner, repo, all, statusTypes, toStatus, lastReadAt)
+      GeneratedNotificationsRequests.notifyReadRepoList(
+        config,
+        owner = owner,
+        repo = repo,
+        all = all,
+        statusTypes = statusTypes,
+        toStatus = toStatus,
+        lastReadAt = lastReadAt
+      )
     )

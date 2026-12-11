@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
+/** Encodes as the bare JSON array value, not as an object with a `value` field. */
 final case class IssueTemplateStringSlice(value: List[String])
 
 object IssueTemplateStringSlice:

@@ -10,6 +10,7 @@ import zio.json.*
   *
   * @param htmlUrl HTMLURL is the web URL for viewing the review
   * @param pullRequestUrl HTMLPullURL is the web URL for the pull request
+  * @param state Allowed values: `APPROVED`, `PENDING`, `COMMENT`, `REQUEST_CHANGES`, `REQUEST_REVIEW`.
   */
 final case class PullReview(
     body: Option[String] = None,

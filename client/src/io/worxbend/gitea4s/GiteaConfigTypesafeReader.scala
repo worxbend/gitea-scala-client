@@ -59,20 +59,6 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       else Left(GiteaConfigError.MissingRequiredConfig(path))
     }.flatten
 
-  /** The settings this reader understands: the keys the near-miss guard compares against. */
-  private val knownKeys: List[String] =
-    List(
-      Typesafe.url,
-      Typesafe.token,
-      Typesafe.username,
-      Typesafe.password,
-      Typesafe.pageSize,
-      Typesafe.timeout,
-      Typesafe.userAgent,
-      Typesafe.otp,
-      Typesafe.maxRetries
-    )
-
   /** Catches a setting spelled the way the environment spells it.
     *
     * Typesafe Config does no normalisation, so `maxRetries` in a `gitea4s { }`
@@ -90,7 +76,7 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   private def misspelledKey(section: Config, path: String): Option[GiteaConfigError] =
     def normalise(key: String): String = key.toLowerCase(Locale.ROOT).filter(_.isLetterOrDigit)
 
-    val knownByNormalised = knownKeys.map(key => normalise(key) -> key).toMap
+    val knownByNormalised = Typesafe.settingKeys.map(key => normalise(key) -> key).toMap
 
     section
       .root()
@@ -111,7 +97,7 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     optionalString(config, key).flatMap {
       case None => Left(GiteaConfigError.MissingRequiredConfig(key.qualified))
       case Some(raw) =>
-        parseBaseUrl(raw, GiteaConfigError.InvalidConfig(key.qualified, "must be an absolute HTTP(S) URL"))
+        parseBaseUrl(raw, GiteaConfigError.InvalidConfig(key.qualified, baseUrlRequirement))
     }
 
   private def authFromConfig(config: Config, rootPath: String): Either[GiteaConfigError, Auth] =

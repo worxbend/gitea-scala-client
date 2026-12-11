@@ -16,31 +16,31 @@ trait LiveCatalogOperations extends CatalogOperations:
     executor.send(GeneratedCatalogRequests.listGitignoresTemplates(config))
 
   override def getGitignoreTemplateInfo(name: String): IO[GiteaError, contract.GitignoreTemplateInfo] =
-    executor.send(GeneratedCatalogRequests.getGitignoreTemplateInfo(config, name))
+    executor.send(GeneratedCatalogRequests.getGitignoreTemplateInfo(config, name = name))
 
   override def listLabelTemplates(): IO[GiteaError, Chunk[String]] =
     executor.send(GeneratedCatalogRequests.listLabelTemplates(config))
 
   override def getLabelTemplateInfo(name: String): IO[GiteaError, Chunk[contract.LabelTemplate]] =
-    executor.send(GeneratedCatalogRequests.getLabelTemplateInfo(config, name))
+    executor.send(GeneratedCatalogRequests.getLabelTemplateInfo(config, name = name))
 
   override def listLicenseTemplates(): IO[GiteaError, Chunk[contract.LicensesTemplateListEntry]] =
     executor.send(GeneratedCatalogRequests.listLicenseTemplates(config))
 
   override def getLicenseTemplateInfo(name: String): IO[GiteaError, contract.LicenseTemplateInfo] =
-    executor.send(GeneratedCatalogRequests.getLicenseTemplateInfo(config, name))
+    executor.send(GeneratedCatalogRequests.getLicenseTemplateInfo(config, name = name))
 
   override def renderMarkdown(body: contract.MarkdownOption): IO[GiteaError, String] =
-    executor.send(GeneratedCatalogRequests.renderMarkdown(config, body))
+    executor.send(GeneratedCatalogRequests.renderMarkdown(config, body = body))
 
   override def renderMarkdownRaw(body: String): IO[GiteaError, String] =
-    executor.send(GeneratedCatalogRequests.renderMarkdownRaw(config, body))
+    executor.send(GeneratedCatalogRequests.renderMarkdownRaw(config, body = body))
 
   override def renderMarkup(body: contract.MarkupOption): IO[GiteaError, String] =
-    executor.send(GeneratedCatalogRequests.renderMarkup(config, body))
+    executor.send(GeneratedCatalogRequests.renderMarkup(config, body = body))
 
   override def repoGetByID(id: Long): IO[GiteaError, contract.Repository] =
-    executor.send(GeneratedCatalogRequests.repoGetByID(config, id))
+    executor.send(GeneratedCatalogRequests.repoGetByID(config, id = id))
 
   override def getSigningKey(): IO[GiteaError, String] =
     executor.send(GeneratedCatalogRequests.getSigningKey(config))
@@ -53,7 +53,7 @@ trait LiveCatalogOperations extends CatalogOperations:
       page: Option[Int],
       limit: Option[Int]
   ): IO[GiteaError, contract.TopicListResponse] =
-    executor.send(GeneratedCatalogRequests.topicSearch(config, q, page, limit))
+    executor.send(GeneratedCatalogRequests.topicSearch(config, q = q, page = page, limit = limit))
 
   override def getVersion(): IO[GiteaError, contract.ServerVersion] =
     executor.send(GeneratedCatalogRequests.getVersion(config))

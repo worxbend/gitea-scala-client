@@ -22,6 +22,7 @@ public final class io.worxbend.gitea4s.backend.zio.ZioGiteaBackend {
   public static zio.ZLayer<io.worxbend.gitea4s.GiteaConfig, java.lang.Throwable, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloads();
   public static zio.ZLayer<java.lang.Object, java.lang.Throwable, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloadsConfigured(io.worxbend.gitea4s.GiteaConfig);
   public static zio.ZLayer<java.lang.Object, scala.runtime.Nothing$, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloadsUsingClient(io.worxbend.gitea4s.GiteaConfig, java.net.http.HttpClient);
+  public static zio.ZLayer<io.worxbend.gitea4s.GiteaConfig, scala.runtime.Nothing$, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloadsUsingClient(java.net.http.HttpClient);
   public static zio.ZLayer<io.worxbend.gitea4s.GiteaConfig, java.lang.Throwable, io.worxbend.gitea4s.GiteaClient> live();
   public static zio.ZLayer<java.lang.Object, scala.runtime.Nothing$, io.worxbend.gitea4s.GiteaClient> usingClient(io.worxbend.gitea4s.GiteaConfig, java.net.http.HttpClient);
   public static zio.ZLayer<io.worxbend.gitea4s.GiteaConfig, scala.runtime.Nothing$, io.worxbend.gitea4s.GiteaClient> usingClient(java.net.http.HttpClient);
@@ -42,6 +43,7 @@ public final class io.worxbend.gitea4s.backend.zio.ZioGiteaBackend$ implements j
   public zio.ZLayer<java.lang.Object, scala.runtime.Nothing$, io.worxbend.gitea4s.GiteaClient> usingClient(io.worxbend.gitea4s.GiteaConfig, java.net.http.HttpClient);
   public zio.ZLayer<io.worxbend.gitea4s.GiteaConfig, java.lang.Throwable, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloads();
   public zio.ZLayer<java.lang.Object, java.lang.Throwable, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloadsConfigured(io.worxbend.gitea4s.GiteaConfig);
+  public zio.ZLayer<io.worxbend.gitea4s.GiteaConfig, scala.runtime.Nothing$, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloadsUsingClient(java.net.http.HttpClient);
   public zio.ZLayer<java.lang.Object, scala.runtime.Nothing$, io.worxbend.gitea4s.backend.zio.GiteaDownloads> downloadsUsingClient(io.worxbend.gitea4s.GiteaConfig, java.net.http.HttpClient);
 }
 

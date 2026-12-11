@@ -9,7 +9,7 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.Repository`.
   *
   * @param objectFormatName ObjectFormatName of the underlying git repository sha1 ObjectFormatSHA1 sha256
-  *   ObjectFormatSHA256
+  *   ObjectFormatSHA256. Allowed values: `sha1`, `sha256`.
   */
 final case class Repository(
     @jsonField("allow_fast_forward_only_merge") allowFastForwardOnlyMerge: Option[Boolean] = None,

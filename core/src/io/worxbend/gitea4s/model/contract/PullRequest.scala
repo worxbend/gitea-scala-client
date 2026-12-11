@@ -33,7 +33,8 @@ import zio.json.*
   * @param requestedReviewersTeams The teams requested to review the pull request
   * @param reviewComments number of review comments made on the diff of a PR review (not including comments on commits
   *   or issues in a PR)
-  * @param state The current state of the pull request open StateOpen pr is opened closed StateClosed pr is closed
+  * @param state The current state of the pull request open StateOpen pr is opened closed StateClosed pr is closed.
+  *   Allowed values: `open`, `closed`.
   * @param title The title of the pull request
   * @param url The API URL of the pull request
   */

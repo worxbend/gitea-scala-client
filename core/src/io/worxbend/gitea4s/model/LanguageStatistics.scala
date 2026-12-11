@@ -44,12 +44,16 @@ object LanguageStatistics:
       case _ =>
         Left(s"language byte count for '$language' must be a JSON integer")
 
-  // The digit-count guard keeps huge exponents such as 1e999999999 from expanding into a BigInteger.
+  // The digit-count guard runs first, in Long arithmetic, so huge exponents such as 1e2147483647 neither overflow
+  // the count nor expand into a BigInteger. Zero is exempt: 0e100 counts many digits but is still zero.
   private def fitsInLong(number: BigDecimal): Boolean =
-    val canonical = number.stripTrailingZeros
-    val isIntegral = canonical.scale <= 0
-    val integerDigits = canonical.precision - canonical.scale
-    isIntegral && integerDigits <= MaxLongDigits && canonical.toBigInteger.bitLength < LongBits
+    number.signum == 0 || (hasAtMostLongDigits(number) && isIntegralLong(number.stripTrailingZeros))
+
+  private def hasAtMostLongDigits(number: BigDecimal): Boolean =
+    number.precision.toLong - number.scale <= MaxLongDigits
+
+  private def isIntegralLong(canonical: BigDecimal): Boolean =
+    canonical.scale <= 0 && canonical.toBigInteger.bitLength < LongBits
 
   given JsonCodec[LanguageStatistics] =
     JsonCodec(encoder, decoder)

@@ -9,7 +9,7 @@ import sttp.client4.*
 import sttp.client4.testing.ResponseStub
 import sttp.model.StatusCode
 import zio.metrics.{Metric, MetricLabel}
-import zio.{Chunk, Duration, LogLevel, Ref, Task, ZIO}
+import zio.{Chunk, Duration, LogLevel, Ref, Task, ZIO, durationInt}
 import zio.test.*
 
 object GiteaObserverSpec extends ZIOSpecDefault:
@@ -33,6 +33,15 @@ object GiteaObserverSpec extends ZIOSpecDefault:
 
   def spec =
     suite("GiteaObserver")(
+      test("combining noop with noop yields noop itself, keeping the executor short-circuit") {
+        assertTrue((GiteaObserver.noop ++ GiteaObserver.noop) eq GiteaObserver.noop)
+      },
+      test("combining noop with another observer yields that observer itself, on either side") {
+        assertTrue(
+          (GiteaObserver.noop ++ GiteaObserver.logging) eq GiteaObserver.logging,
+          (GiteaObserver.logging ++ GiteaObserver.noop) eq GiteaObserver.logging
+        )
+      },
       test("notifies a success event with the called endpoint when a request succeeds") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)
         for
@@ -142,4 +151,4 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           .either
           .map(result => assertTrue(result.map(_.login) == Right(Some("alice"))))
       }
-    )
+    ) @@ TestAspect.timeout(60.seconds)

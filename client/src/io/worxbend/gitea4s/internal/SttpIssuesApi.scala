@@ -37,8 +37,11 @@ import io.worxbend.gitea4s.model.{
 import zio.{Chunk, IO}
 import zio.stream.ZStream
 
-private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, protected val executor: GiteaRequestExecutor)
-    extends IssuesApi with generated.LiveIssuesOperations:
+private[gitea4s] final class SttpIssuesApi(
+    protected val config: GiteaConfig,
+    protected val executor: GiteaRequestExecutor
+) extends IssuesApi
+    with generated.LiveIssuesOperations:
   override def createCommentAttachment(
       owner: String,
       repo: String,
@@ -60,7 +63,12 @@ private[gitea4s] final class SttpIssuesApi(protected val config: GiteaConfig, pr
   override def addAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue] =
     executor.send(GiteaRequests.issueAddAssignees(config, owner, repo, index, IssueAssigneesOption(assignees)))
 
-  override def removeAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue] =
+  override def removeAssignees(
+      owner: String,
+      repo: String,
+      index: Long,
+      assignees: Chunk[String]
+  ): IO[GiteaError, Issue] =
     executor.send(GiteaRequests.issueRemoveAssignees(config, owner, repo, index, IssueAssigneesOption(assignees)))
 
   override def isAssignee(owner: String, repo: String, index: Long, assignee: String): IO[GiteaError, Boolean] =

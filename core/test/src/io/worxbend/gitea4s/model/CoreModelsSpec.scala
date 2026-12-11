@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.model
 
-import zio.Chunk
+import zio.{Chunk, ZIO}
 import zio.json.*
 import zio.json.ast.Json
 import zio.test.*
@@ -694,8 +694,8 @@ object CoreModelsSpec extends ZIOSpecDefault:
       },
       test("accepts integral language byte counts written with a fraction or exponent") {
         assertTrue(
-          """{"Scala":2.0,"Java":1e3,"Go":0.0}""".fromJson[LanguageStatistics] ==
-            Right(LanguageStatistics(Map("Scala" -> 2L, "Java" -> 1000L, "Go" -> 0L)))
+          """{"Scala":2.0,"Java":1e3,"Go":0.0,"Rust":0e100}""".fromJson[LanguageStatistics] ==
+            Right(LanguageStatistics(Map("Scala" -> 2L, "Java" -> 1000L, "Go" -> 0L, "Rust" -> 0L)))
         )
       },
       test("rejects non-integral, overflowing and non-numeric language byte counts with the failing branch") {
@@ -706,6 +706,9 @@ object CoreModelsSpec extends ZIOSpecDefault:
           """{"Scala":9223372036854775808}""" -> fit,
           """{"Scala":-9223372036854775809}""" -> fit,
           """{"Scala":1e999999999}""" -> fit,
+          // precision - scale overflows Int for these; the guard must count digits in Long.
+          """{"Scala":1e2147483647}""" -> fit,
+          """{"Scala":100e2147483647}""" -> fit,
           """{"Scala":"12"}""" -> integer,
           """{"Scala":true}""" -> integer,
           """{"Scala":{}}""" -> integer,
@@ -731,29 +734,34 @@ object CoreModelsSpec extends ZIOSpecDefault:
         val workers = 8
         val ready = new CountDownLatch(workers)
         val start = new CountDownLatch(1)
-        val executor = Executors.newFixedThreadPool(workers)
         val baseCodec = summon[JsonCodec[Int]]
         val elementCodec = JsonCodec(baseCodec.encoder, baseCodec.decoder)
 
-        try
-          val requests = Vector.fill(workers) {
-            executor.submit(new Callable[JsonCodec[Page[Int]]]:
-              def call(): JsonCodec[Page[Int]] =
-                given JsonCodec[Int] = elementCodec
-                ready.countDown()
-                if !start.await(10, TimeUnit.SECONDS) then
-                  throw IllegalStateException("Page codec requests did not start")
-                summon[JsonCodec[Page[Int]]]
-            )
-          }
-          val allReady = ready.await(10, TimeUnit.SECONDS)
-          start.countDown()
-          val codecs = requests.map(_.get(10, TimeUnit.SECONDS))
+        def request: Callable[JsonCodec[Page[Int]]] =
+          () =>
+            given JsonCodec[Int] = elementCodec
+            ready.countDown()
+            if !start.await(10, TimeUnit.SECONDS) then
+              throw IllegalStateException("Page codec requests did not start")
+            summon[JsonCodec[Page[Int]]]
 
-          assertTrue(allReady, codecs.forall(_ eq codecs.head))
-        finally
-          start.countDown()
-          val _ = executor.shutdownNow()
+        // Real threads, not fibers: the race under test is on the JVM-level codec cache.
+        ZIO.acquireReleaseWith(ZIO.succeed(Executors.newFixedThreadPool(workers)))(executor =>
+          ZIO.succeed(executor.shutdownNow()).unit
+        ) { executor =>
+          ZIO.attemptBlocking {
+            val requests = Vector.fill(workers)(executor.submit(request))
+            val allReady = ready.await(10, TimeUnit.SECONDS)
+            start.countDown()
+            val codecs = requests.map(_.get(10, TimeUnit.SECONDS))
+            assertTrue(allReady, codecs.nonEmpty, codecs.forall(_ eq codecs(0)))
+          }.ensuring(ZIO.succeed(start.countDown()))
+        }
+      },
+      test("AttachmentUpload renders its file name and size, not its bytes") {
+        val upload = AttachmentUpload("report.txt", Chunk[Byte](1, 2, 3))
+
+        assertTrue(upload.toString == "AttachmentUpload(report.txt, 3 bytes)")
       },
       test("rejects non-numeric language byte counts") {
         val stringValue = """{"Scala":"1234"}"""

@@ -156,7 +156,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
             .send(GiteaRequests.currentUser(config))
           events <- ref.get
         yield assertTrue(result.login.contains("alice"), events.map(_.attempts) == Chunk(2))
-      } @@ TestAspect.timeout(zio.Duration.fromSeconds(60)),
+      },
       test("treats a negative retry count as no retries") {
         for
           sent <- Ref.make(0)
@@ -214,7 +214,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- TestClock.adjust(Duration.fromSeconds(5))
           _ <- fiber.join
         yield assertTrue(attempts == 3)
-      } @@ TestAspect.timeout(zio.Duration.fromSeconds(60)),
+      },
       test("does not retry an error that cannot be retried") {
         for
           backend <- respondWith(ResponseStub.adjust("""{"message":"nope"}""", StatusCode.NotFound))
@@ -308,6 +308,23 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
       }
     ),
     suite("transport failures")(
+      test("keeps a programmatic baseUrl's password out of a transport error") {
+        val credentialed = GiteaConfig.anonymous(uri"https://alice:hunter2@gitea.example")
+        val backend = taskStub.whenAnyRequest.thenRespondF { request =>
+          ZIO.fail(new SttpClientException.ConnectException(request, new java.net.ConnectException("refused")))
+        }
+
+        GiteaRequestExecutor(backend, maxRetries = 0).send(GiteaRequests.currentUser(credentialed)).either.map {
+          result =>
+            val error = result.swap.toOption
+            assertTrue(
+              error.exists(_.isInstanceOf[GiteaError.TransportError]),
+              error.exists(_.message.contains("gitea.example")),
+              !error.exists(_.message.contains("hunter2")),
+              !error.exists(_.toString.contains("hunter2"))
+            )
+        }
+      },
       test("a backend whose send throws fails with a TransportError, not a defect") {
         val failure = new IllegalStateException("backend closed")
 
@@ -520,4 +537,4 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         yield assertTrue(events.size == 1, events.forall(_.status.isEmpty), events.headOption.map(_.attempts) == Some(1))
       }
     )
-  )
+  ) @@ TestAspect.timeout(Duration.fromSeconds(60))

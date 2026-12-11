@@ -7,7 +7,8 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.RepoCollaboratorPermission`.
   *
   * @param permission Permission level of the collaborator none AccessLevelNameNone read AccessLevelNameRead write
-  *   AccessLevelNameWrite admin AccessLevelNameAdmin owner AccessLevelNameOwner
+  *   AccessLevelNameWrite admin AccessLevelNameAdmin owner AccessLevelNameOwner. Allowed values: `none`, `read`,
+  *   `write`, `admin`, `owner`.
   * @param roleName RoleName is the name of the permission role
   */
 final case class RepoCollaboratorPermission(

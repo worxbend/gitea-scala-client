@@ -36,15 +36,16 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       },
       test("serves a request through a caller-owned OkHttpClient and leaves it running") {
         withLocalServer { server =>
-          val okHttpClient = OkHttpClient()
           val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
 
-          (for
-            user <- currentUser(OkHttpGiteaBackend.usingClient(localConfig, okHttpClient))
-            requestLine <- server.methodAndPath
-            // Sampled before the release below: assertTrue reads its operands lazily.
-            stillRunning <- ZIO.succeed(!okHttpClient.dispatcher().executorService().isShutdown)
-          yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), stillRunning)).ensuring(shutDown(okHttpClient))
+          ZIO.acquireReleaseWith(ZIO.succeed(OkHttpClient()))(shutDown) { okHttpClient =>
+            for
+              user <- currentUser(OkHttpGiteaBackend.usingClient(localConfig, okHttpClient))
+              requestLine <- server.methodAndPath
+              // Sampled before the release: assertTrue reads its operands lazily.
+              stillRunning <- ZIO.succeed(!okHttpClient.dispatcher().executorService().isShutdown)
+            yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), stillRunning)
+          }
         }
       },
       test("sends the token credential from the token convenience layer") {
@@ -211,7 +212,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
             }
         }
       }
-    )
+    ) @@ TestAspect.timeout(zio.Duration.fromSeconds(60))
 
   private val proxyAuthenticator =
     OkHttpGiteaBackend.proxyAuthenticator(BackendOptions.ProxyAuth("proxy-user", "proxy-pw"))
@@ -229,13 +230,16 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
 
   /** Runs one real request so that a keep-alive connection lands in the pool. */
   private def fetchOnce(client: OkHttpClient, url: Uri): Task[Unit] =
-    ZIO.attemptBlocking {
-      val response = client.newCall(OkHttpRequest.Builder().url(url.toString).build()).execute()
-      try
-        // The connection only goes back to the pool once the body has been read
-        // to the end and closed, so drain it rather than discarding the response.
-        val _ = response.body().string()
-      finally response.close()
+    ZIO.suspendSucceed {
+      val call = client.newCall(OkHttpRequest.Builder().url(url.toString).build())
+      ZIO.attemptBlockingCancelable {
+        val response = call.execute()
+        try
+          // The connection only goes back to the pool once the body has been read
+          // to the end and closed, so drain it rather than discarding the response.
+          val _ = response.body().string()
+        finally response.close()
+      }(ZIO.succeed(call.cancel()))
     }
 
   /** Releases a caller-owned client the way OkHttp documents: stop the dispatcher, evict the pool. */

@@ -60,12 +60,15 @@ object OkHttpGiteaBackend:
   def configured(config: GiteaConfig): ZLayer[Any, Throwable, GiteaClient] =
     ZLayer.succeed(config) >>> live
 
+  /** [[configured]] with `GiteaConfig.withToken`; the client is owned the same way. */
   def withToken(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withToken(baseUrl, token))
 
+  /** [[configured]] with `GiteaConfig.withBasic`; the client is owned the same way. */
   def withBasic(baseUrl: Uri, username: String, password: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withBasic(baseUrl, username, password))
 
+  /** [[configured]] with `GiteaConfig.anonymous`; the client is owned the same way. */
   def anonymous(baseUrl: Uri): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.anonymous(baseUrl))
 

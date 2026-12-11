@@ -8,6 +8,8 @@ import zio.json.*
   * @param branchFilter Branch filter pattern to determine which branches trigger the webhook
   * @param events List of events that will trigger this webhook
   * @param name Optional human-readable name for the webhook
+  * @param type Allowed values: `dingtalk`, `discord`, `gitea`, `gogs`, `msteams`, `slack`, `telegram`, `feishu`,
+  *   `wechatwork`, `packagist`.
   */
 final case class CreateHookOption(
     active: Option[Boolean] = None,

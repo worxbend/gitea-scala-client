@@ -60,6 +60,20 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
 
   def spec =
     suite("Gitea request layer")(
+      test("every verb helper sends the method its endpoint declares") {
+        val mismatches = verbHelperRequests.collect {
+          case built if built.request.method.method != built.endpoint.method.toUpperCase =>
+            s"${built.endpoint.operationId}: sent ${built.request.method} for ${built.endpoint.method}"
+        }
+        assertTrue(mismatches.isEmpty) ?? mismatches.mkString("\n")
+      },
+      test("every verb helper sends a path matching its endpoint template") {
+        val mismatches = verbHelperRequests.collect {
+          case built if !matchesTemplate(built) =>
+            s"${built.endpoint.operationId}: sent ${built.request.uri.path} for ${built.endpoint.path}"
+        }
+        assertTrue(mismatches.isEmpty) ?? mismatches.mkString("\n")
+      },
       test("builds /user request with auth and JSON accept headers") {
         val built = GiteaRequests.currentUser(config)
         val request = built.request
@@ -4438,6 +4452,34 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         }
       )
     )
+
+  /** One hand-written builder per private verb helper shape, so each helper is held to its endpoint. */
+  private val verbHelperRequests: List[GiteaRequest[?]] = List(
+    GiteaRequests.currentUser(config),
+    GiteaRequests.repoTopics(config, "owner", "repo"),
+    GiteaRequests.issueReactions(config, "owner", "repo", 99),
+    GiteaRequests.repoPullRequestIsMerged(config, "owner", "repo", 88),
+    GiteaRequests.startIssueStopwatch(config, "owner", "repo", 99),
+    GiteaRequests.postIssueReaction(config, "owner", "repo", 99, EditReactionOption(content = "heart")),
+    GiteaRequests.addIssueSubscription(config, "owner", "repo", 99, "user"),
+    GiteaRequests.replaceIssueLabels(config, "owner", "repo", 99, IssueLabelsOption(List(1L))),
+    GiteaRequests.moveIssuePin(config, "owner", "repo", 99, 2),
+    GiteaRequests.editIssue(config, "owner", "repo", 99, EditIssue(title = Some("Retitle"))),
+    GiteaRequests.updatePullRequest(config, "owner", "repo", 88, PullRequestUpdateStyle.Rebase),
+    GiteaRequests.lockIssue(config, "owner", "repo", 99, LockIssueOption(lockReason = Some("resolved"))),
+    GiteaRequests.unlockIssue(config, "owner", "repo", 99),
+    GiteaRequests.deleteIssueReaction(config, "owner", "repo", 99, EditReactionOption(content = "heart")),
+    GiteaRequests.actionsListWorkflowRuns(config, "owner", "repo", "ci.yml"),
+    GiteaRequests.listWorkflowRunAttemptJobs(config, "owner", "repo", 1, 2)
+  )
+
+  /** Segment-wise so an encoded `/` inside a value cannot split a segment; `{name}` matches any one segment. */
+  private def matchesTemplate(built: GiteaRequest[?]): Boolean =
+    val expected = config.baseUrl.path ++ List("api", "v1") ++ built.endpoint.path.split("/").filter(_.nonEmpty)
+    val actual = built.request.uri.path
+    actual.size == expected.size && expected.zip(actual).forall { (template, segment) =>
+      template.startsWith("{") || template == segment
+    }
 
   private def decodeWith[A](request: GiteaRequest[A], backend: SyncBackend): Either[GiteaError, A] =
     val response = request.request.send(backend)

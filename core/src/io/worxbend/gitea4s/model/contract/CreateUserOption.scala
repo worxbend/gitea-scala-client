@@ -17,7 +17,7 @@ import zio.json.*
   * @param sourceId The authentication source ID to associate with the user
   * @param username username of the user
   * @param visibility User visibility level: public, limited, or private public UserVisibilityPublic limited
-  *   UserVisibilityLimited private UserVisibilityPrivate
+  *   UserVisibilityLimited private UserVisibilityPrivate. Allowed values: `public`, `limited`, `private`.
   */
 final case class CreateUserOption(
     @jsonField("created_at") createdAt: Option[Instant] = None,

@@ -4,7 +4,9 @@ import io.worxbend.gitea4s.backend.zio.ZioGiteaBackend
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.ApiReference
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig, GiteaConfigError}
-import zio.{Console, ZIO}
+import zio.{Console, System, ZIO}
+
+import java.io.IOException
 
 import java.util.stream.IntStream
 
@@ -36,7 +38,18 @@ private[examples] object ExampleSupport:
   def runExample(failureLabel: String, hints: String*)(
       use: GiteaClient => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    liveConfigFromEnv match
+    runWithEnvironment(failureLabel, hints*)((client, _) => use(client))
+
+  /** Like `runExample`, but `use` also receives the environment read once at start-up through `zio.System`. */
+  private def runWithEnvironment(failureLabel: String, hints: String*)(
+      use: (GiteaClient, Map[String, String]) => ZIO[Any, GiteaError, Seq[String]]
+  ): ZIO[Any, ExampleFailure, Unit] =
+    System.envs.flatMap(environment => runWithConfig(failureLabel, hints, environment)(use))
+
+  private def runWithConfig(failureLabel: String, hints: Seq[String], environment: Map[String, String])(
+      use: (GiteaClient, Map[String, String]) => ZIO[Any, GiteaError, Seq[String]]
+  ): ZIO[Any, ExampleFailure, Unit] =
+    liveConfigFromEnv(environment) match
       case Right(None) =>
         printLines(referenceLine +: hints.prepended(credentialsHint))
 
@@ -48,7 +61,7 @@ private[examples] object ExampleSupport:
       case Right(Some(config)) =>
         Console.printLine(referenceLine) *>
           ZIO
-            .serviceWithZIO[GiteaClient](use)
+            .serviceWithZIO[GiteaClient](client => use(client, environment))
             .provideLayer(ZioGiteaBackend.configured(config))
             .foldZIO(
               error =>
@@ -74,24 +87,20 @@ private[examples] object ExampleSupport:
   def runEnvExample(failureLabel: String, envName: String, purpose: String)(
       use: (GiteaClient, String) => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    runConfiguredExample(failureLabel, s"Set $envName to $purpose.", optionalEnv(envName))(use)
+    runConfiguredExample(failureLabel, s"Set $envName to $purpose.", nonBlank(_, envName))(use)
 
   /** A counted heading followed by one bullet line per item. */
   def listing[A](title: String, items: Seq[A])(summary: A => String): Seq[String] =
     s"$title: ${items.size}" +: items.map(item => s"- ${summary(item)}")
 
-  /** Reads an environment variable that an example needs, ignoring blanks. */
-  private def optionalEnv(name: String): Option[String] =
-    nonBlank(environment, name)
-
   /** The repository named by `GITEA_OWNER` and `GITEA_REPO`, when both are set. */
-  private def repositoryFromEnv: Option[RepositoryRef] =
+  private def repositoryFromEnv(environment: Map[String, String]): Option[RepositoryRef] =
     for
-      owner <- optionalEnv(ownerEnv)
-      repo <- optionalEnv(repoEnv)
+      owner <- nonBlank(environment, ownerEnv)
+      repo <- nonBlank(environment, repoEnv)
     yield RepositoryRef(owner, repo)
 
-  private def liveConfigFromEnv: Either[GiteaConfigError, Option[GiteaConfig]] =
+  private def liveConfigFromEnv(environment: Map[String, String]): Either[GiteaConfigError, Option[GiteaConfig]] =
     if nonBlank(environment, GiteaConfig.Env.url).isEmpty || !hasCredentials(environment) then Right(None)
     else GiteaConfig.fromEnv(environment).map(Some(_))
 
@@ -100,21 +109,18 @@ private[examples] object ExampleSupport:
       case giteaError: GiteaError => s"${printable(giteaError.message)}${detail(giteaError)}"
       case throwable: Throwable => s"backend initialization failed: ${throwableMessage(throwable)}"
 
-  /** The process environment, read once; it does not change while an example runs. */
-  private lazy val environment: Map[String, String] = sys.env.toMap
-
-  /** Shared by the env-gated runners: prints `hint` when credentials or the `setting` are absent. */
-  private def runConfiguredExample[A](failureLabel: String, hint: String, setting: => Option[A])(
+  /** Shared by the env-gated runners: prints `hint` when credentials or the `setting` are absent from the environment. */
+  private def runConfiguredExample[A](failureLabel: String, hint: String, setting: Map[String, String] => Option[A])(
       use: (GiteaClient, A) => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    runExample(failureLabel, hint) { client =>
-      setting match
+    runWithEnvironment(failureLabel, hint) { (client, environment) =>
+      setting(environment) match
         case None        => ZIO.succeed(Seq(hint))
         case Some(value) => use(client, value)
     }
 
-  private def printLines(lines: Seq[String]): ZIO[Any, Nothing, Unit] =
-    ZIO.foreachDiscard(lines)(line => Console.printLine(line).orDie)
+  private def printLines(lines: Seq[String]): ZIO[Any, IOException, Unit] =
+    ZIO.foreachDiscard(lines)(Console.printLine(_))
 
   /** Any one credential variable counts; `GiteaConfig.fromEnv` then reports an incomplete pair. */
   private def hasCredentials(env: Map[String, String]): Boolean =

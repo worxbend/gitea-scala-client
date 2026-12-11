@@ -8,7 +8,7 @@ import zio.json.*
   *
   * @param description Description provides updated details about the milestone
   * @param dueOn Deadline is the updated due date for the milestone
-  * @param state State indicates the updated state of the milestone
+  * @param state State indicates the updated state of the milestone. Allowed values: `open`, `closed`.
   * @param title Title is the updated title of the milestone
   */
 final case class EditMilestoneOption(

@@ -19,7 +19,9 @@ trait LivePackagesOperations extends PackagesOperations:
       `type`: Option[contract.PackageType],
       q: Option[String]
   ): IO[GiteaError, Chunk[contract.Package]] =
-    executor.send(GeneratedPackagesRequests.listPackages(config, owner, page, limit, `type`, q))
+    executor.send(
+      GeneratedPackagesRequests.listPackages(config, owner = owner, page = page, limit = limit, `type` = `type`, q = q)
+    )
 
   override def listPackageVersions(
       owner: String,
@@ -28,19 +30,32 @@ trait LivePackagesOperations extends PackagesOperations:
       page: Option[Int],
       limit: Option[Int]
   ): IO[GiteaError, Chunk[contract.Package]] =
-    executor.send(GeneratedPackagesRequests.listPackageVersions(config, owner, `type`, name, page, limit))
+    executor.send(
+      GeneratedPackagesRequests.listPackageVersions(
+        config,
+        owner = owner,
+        `type` = `type`,
+        name = name,
+        page = page,
+        limit = limit
+      )
+    )
 
   override def deletePackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit] =
-    executor.send(GeneratedPackagesRequests.deletePackage(config, owner, `type`, name))
+    executor.send(GeneratedPackagesRequests.deletePackage(config, owner = owner, `type` = `type`, name = name))
 
   override def getLatestPackageVersion(owner: String, `type`: String, name: String): IO[GiteaError, contract.Package] =
-    executor.send(GeneratedPackagesRequests.getLatestPackageVersion(config, owner, `type`, name))
+    executor.send(
+      GeneratedPackagesRequests.getLatestPackageVersion(config, owner = owner, `type` = `type`, name = name)
+    )
 
   override def linkPackage(owner: String, `type`: String, name: String, repoName: String): IO[GiteaError, Unit] =
-    executor.send(GeneratedPackagesRequests.linkPackage(config, owner, `type`, name, repoName))
+    executor.send(
+      GeneratedPackagesRequests.linkPackage(config, owner = owner, `type` = `type`, name = name, repoName = repoName)
+    )
 
   override def unlinkPackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit] =
-    executor.send(GeneratedPackagesRequests.unlinkPackage(config, owner, `type`, name))
+    executor.send(GeneratedPackagesRequests.unlinkPackage(config, owner = owner, `type` = `type`, name = name))
 
   override def getPackage(
       owner: String,
@@ -48,7 +63,9 @@ trait LivePackagesOperations extends PackagesOperations:
       name: String,
       version: String
   ): IO[GiteaError, contract.Package] =
-    executor.send(GeneratedPackagesRequests.getPackage(config, owner, `type`, name, version))
+    executor.send(
+      GeneratedPackagesRequests.getPackage(config, owner = owner, `type` = `type`, name = name, version = version)
+    )
 
   override def deletePackageVersion(
       owner: String,
@@ -56,7 +73,15 @@ trait LivePackagesOperations extends PackagesOperations:
       name: String,
       version: String
   ): IO[GiteaError, Unit] =
-    executor.send(GeneratedPackagesRequests.deletePackageVersion(config, owner, `type`, name, version))
+    executor.send(
+      GeneratedPackagesRequests.deletePackageVersion(
+        config,
+        owner = owner,
+        `type` = `type`,
+        name = name,
+        version = version
+      )
+    )
 
   override def listPackageFiles(
       owner: String,
@@ -64,4 +89,6 @@ trait LivePackagesOperations extends PackagesOperations:
       name: String,
       version: String
   ): IO[GiteaError, Chunk[contract.PackageFile]] =
-    executor.send(GeneratedPackagesRequests.listPackageFiles(config, owner, `type`, name, version))
+    executor.send(
+      GeneratedPackagesRequests.listPackageFiles(config, owner = owner, `type` = `type`, name = name, version = version)
+    )

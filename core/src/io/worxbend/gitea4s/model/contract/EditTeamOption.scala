@@ -7,8 +7,10 @@ import zio.json.*
   * @param canCreateOrgRepo Whether the team can create repositories in the organization
   * @param description The description of the team
   * @param includesAllRepositories Whether the team has access to all repositories in the organization
+  * @param permission Allowed values: `read`, `write`, `admin`.
   * @param visibility Team visibility within the organization. When omitted, visibility is left unchanged. public
-  *   TeamVisibilityPublic limited TeamVisibilityLimited private TeamVisibilityPrivate
+  *   TeamVisibilityPublic limited TeamVisibilityLimited private TeamVisibilityPrivate. Allowed values: `public`,
+  *   `limited`, `private`.
   */
 final case class EditTeamOption(
     @jsonField("can_create_org_repo") canCreateOrgRepo: Option[Boolean] = None,

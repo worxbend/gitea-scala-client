@@ -63,7 +63,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.ResponseStub
 import sttp.model.{Header, Method, RequestMetadata, StatusCode}
 import sttp.monad.MonadError
-import zio.{Chunk, Ref, Task, UIO, ZIO}
+import zio.{Chunk, Ref, Task, UIO, ZIO, durationInt}
 import zio.test.*
 
 import java.time.{Duration, Instant}
@@ -4037,4 +4037,4 @@ object GiteaClientSpec extends ZIOSpecDefault:
           assertTrue(users.map(_.login) == Chunk(Some("alice"), Some("alicia")))
         }
       }
-    )
+    ) @@ TestAspect.timeout(60.seconds)

@@ -11,9 +11,3 @@ final case class WorkflowRunsParams(
     page: Option[Int] = None,
     limit: Option[Int] = None
 )
-
-final case class WorkflowAttemptJobsParams(
-    status: Option[String] = None,
-    page: Option[Int] = None,
-    limit: Option[Int] = None
-)

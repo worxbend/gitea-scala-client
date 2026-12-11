@@ -5,6 +5,8 @@ import zio.json.*
 /** MergePullRequestForm form for merging Pull Request
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.MergePullRequestOption`.
+  *
+  * @param do Allowed values: `merge`, `rebase`, `rebase-merge`, `squash`, `fast-forward-only`, `manually-merged`.
   */
 final case class MergePullRequestOption(
     @jsonField("delete_branch_after_merge") deleteBranchAfterMerge: Option[Boolean] = None,

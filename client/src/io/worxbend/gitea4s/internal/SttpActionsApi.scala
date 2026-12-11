@@ -7,8 +7,11 @@ import io.worxbend.gitea4s.http.{GiteaRequests, WorkflowAttemptJobsParams, Workf
 import io.worxbend.gitea4s.model.{ActionWorkflowJobsResponse, ActionWorkflowRun, ActionWorkflowRunsResponse}
 import zio.{Chunk, IO}
 
-private[gitea4s] final class SttpActionsApi(protected val config: GiteaConfig, protected val executor: GiteaRequestExecutor)
-    extends ActionsApi with generated.LiveActionsOperations:
+private[gitea4s] final class SttpActionsApi(
+    protected val config: GiteaConfig,
+    protected val executor: GiteaRequestExecutor
+) extends ActionsApi
+    with generated.LiveActionsOperations:
   override def downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]] =
     executor.send(GiteaRequests.downloadArtifact(config, owner, repo, artifactId))
   override def workflowRuns(

@@ -195,8 +195,8 @@ object GeneratedReposRequests:
       List(output.map(value => ("output", value.value))).flatten,
       None,
       response =>
-        if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok).map(Right(_))
-        else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, StatusCode.Ok).map(Left(_)),
+        if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode(200)).map(Right(_))
+        else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, StatusCode(200)).map(Left(_)),
       accept = if output.isDefined then Accept.TextPlain else Accept.Json
     )
 
@@ -245,10 +245,10 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents", filepath),
       Nil,
       Some(body.toJson),
-      response =>
-        if response.code.code == 200 || response.code.code == 201 then
-          GiteaResponseMapper.decodeJson[contract.FileResponse](response)
-        else Left(GiteaResponseMapper.toError(response))
+      response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](
+        response,
+        Set(StatusCode(200), StatusCode(201))
+      )
     )
 
   def repoCreateFile(
@@ -311,7 +311,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "editorconfig", filepath),
       List(ref.map(value => ("ref", value))).flatten,
       None,
-      response => GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok)
+      response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200))
     )
 
   def repoGetFileContents(

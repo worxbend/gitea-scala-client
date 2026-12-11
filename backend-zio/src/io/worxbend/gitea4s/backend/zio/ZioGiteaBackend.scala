@@ -5,10 +5,20 @@ import sttp.capabilities.zio.ZioStreams
 import sttp.client4.WebSocketStreamBackend
 import sttp.client4.httpclient.zio.HttpClientZioBackend
 import sttp.model.Uri
-import zio.{Tag, Task, ZIO, ZLayer}
+import zio.{Tag, Task, UIO, ZIO, ZLayer}
 
 import java.net.http.HttpClient
 
+/** ZIO layers for a [[GiteaClient]] and [[GiteaDownloads]] over the JDK
+  * `java.net.http.HttpClient`.
+  *
+  * The JDK backend is native to ZIO: interrupting a call cancels the
+  * in-flight HTTP exchange, and it can stream bodies, which is why
+  * [[GiteaDownloads]] lives here. `OkHttpGiteaBackend` (module
+  * `gitea4s-backend-okhttp`) fits applications already built on OkHttp, but
+  * an interrupted fiber there leaves the call running until OkHttp's call
+  * timeout, and it offers no streaming downloads.
+  */
 object ZioGiteaBackend:
 
   /** A [[GiteaClient]] over a JDK `HttpClient` backend this layer builds, owns
@@ -21,12 +31,15 @@ object ZioGiteaBackend:
   def configured(config: GiteaConfig): ZLayer[Any, Throwable, GiteaClient] =
     ZLayer.succeed(config) >>> live
 
+  /** [[configured]] with `GiteaConfig.withToken`; the backend is owned the same way. */
   def withToken(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withToken(baseUrl, token))
 
+  /** [[configured]] with `GiteaConfig.withBasic`; the backend is owned the same way. */
   def withBasic(baseUrl: Uri, username: String, password: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withBasic(baseUrl, username, password))
 
+  /** [[configured]] with `GiteaConfig.anonymous`; the backend is owned the same way. */
   def anonymous(baseUrl: Uri): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.anonymous(baseUrl))
 
@@ -37,12 +50,11 @@ object ZioGiteaBackend:
     * must keep `HttpClient.Redirect.NEVER` (the JDK default): sttp's
     * `FollowRedirectsBackend` and gitea4s' redirect policy decide which
     * redirects are followed, and a client that follows them itself would
-    * forward `X-Gitea-OTP` to the redirect target.
+    * forward `X-Gitea-OTP` to the redirect target. A client that follows
+    * redirects makes the layer die when it is built.
     */
   def usingClient(httpClient: HttpClient): ZLayer[GiteaConfig, Nothing, GiteaClient] =
-    ZLayer.fromFunction { (config: GiteaConfig) =>
-      GiteaClient.fromBackend(config, HttpClientZioBackend.usingClient(httpClient))
-    }
+    borrowedBackendLayer(httpClient)(GiteaClient.fromBackend)
 
   /** `usingClient(httpClient)` with the configuration supplied directly; the client stays borrowed. */
   def usingClient(config: GiteaConfig, httpClient: HttpClient): ZLayer[Any, Nothing, GiteaClient] =
@@ -61,8 +73,35 @@ object ZioGiteaBackend:
   /** Streaming downloads over a caller-owned JDK `HttpClient`, borrowed and
     * never closed, under the same `Redirect.NEVER` requirement as `usingClient`.
     */
+  def downloadsUsingClient(httpClient: HttpClient): ZLayer[GiteaConfig, Nothing, GiteaDownloads] =
+    borrowedBackendLayer(httpClient)(ZioGiteaDownloads(_, _))
+
+  /** `downloadsUsingClient(httpClient)` with the configuration supplied directly; the client stays borrowed. */
   def downloadsUsingClient(config: GiteaConfig, httpClient: HttpClient): ZLayer[Any, Nothing, GiteaDownloads] =
-    ZLayer.succeed(ZioGiteaDownloads(config, HttpClientZioBackend.usingClient(httpClient)))
+    ZLayer.succeed(config) >>> downloadsUsingClient(httpClient)
+
+  /** Builds a service over a caller-owned client, which the layer borrows and never closes. */
+  private def borrowedBackendLayer[A: Tag](httpClient: HttpClient)(
+      build: (GiteaConfig, WebSocketStreamBackend[Task, ZioStreams]) => A
+  ): ZLayer[GiteaConfig, Nothing, A] =
+    ZLayer.fromZIO {
+      for
+        config <- ZIO.service[GiteaConfig]
+        _ <- requireNoClientRedirects(httpClient)
+      yield build(config, HttpClientZioBackend.usingClient(httpClient))
+    }
+
+  /** Dies unless the client leaves redirects to gitea4s, which strips credentials across origins. */
+  private def requireNoClientRedirects(httpClient: HttpClient): UIO[Unit] =
+    ZIO.suspendSucceed {
+      val redirect = httpClient.followRedirects()
+      if redirect == HttpClient.Redirect.NEVER then ZIO.unit
+      else
+        ZIO.dieMessage(
+          s"A borrowed HttpClient must use HttpClient.Redirect.NEVER, not $redirect: " +
+            "gitea4s follows redirects itself so credentials are not forwarded to another origin"
+        )
+    }
 
   /** Builds a service over a backend this layer owns and closes with its scope. */
   private def scopedBackendLayer[A: Tag](

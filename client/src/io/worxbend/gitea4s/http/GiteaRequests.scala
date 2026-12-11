@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{Accept, GiteaConfig, GiteaConfigParsing}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
 import io.worxbend.gitea4s.model.{
@@ -88,7 +88,7 @@ import io.worxbend.gitea4s.model.{
 }
 import io.worxbend.gitea4s.model.contract.Attachment
 import sttp.client4.*
-import sttp.model.{MediaType, Method, StatusCode, Uri}
+import sttp.model.{MediaType, StatusCode, Uri}
 import zio.Chunk
 import zio.json.*
 
@@ -173,7 +173,7 @@ object GiteaRequests:
       contentType: MediaType = MediaType.ApplicationJson,
       accept: Accept = Accept.Json
   ): GiteaRequest[A] =
-    call(config, endpoint, endpoint.httpMethod, path, query, body, decode, contentType, accept)
+    call(config, endpoint, path, query, body, decode, contentType, accept)
 
   def generalAPISettings(config: GiteaConfig): GiteaRequest[GeneralAPISettings] =
     get(config, GiteaEndpoints.getGeneralAPISettings, List("settings", "api"), Nil,
@@ -390,22 +390,11 @@ object GiteaRequests:
       workflowId: String,
       params: WorkflowRunsParams = WorkflowRunsParams()
   ): GiteaRequest[ActionWorkflowRunsResponse] =
-    val query = List(
-      params.event.map("event" -> _),
-      params.branch.map("branch" -> _),
-      params.status.map("status" -> _),
-      params.actor.map("actor" -> _),
-      params.headSha.map("head_sha" -> _),
-      optionalParam("exclude_pull_requests", params.excludePullRequests),
-      optionalParam("scoped_workflow_source_repo_id", params.scopedWorkflowSourceRepoId),
-      optionalParam("page", params.page),
-      optionalParam("limit", params.limit)
-    ).flatten
     get(
       config,
       GiteaEndpoints.actionsListWorkflowRuns,
       List("repos", owner, repo, "actions", "workflows", workflowId, "runs"),
-      query,
+      workflowRunsQuery(params),
       GiteaResponseMapper.decodeJson[ActionWorkflowRunsResponse]
     )
 
@@ -432,16 +421,11 @@ object GiteaRequests:
       attempt: Long,
       params: WorkflowAttemptJobsParams = WorkflowAttemptJobsParams()
   ): GiteaRequest[ActionWorkflowJobsResponse] =
-    val query = List(
-      params.status.map("status" -> _),
-      optionalParam("page", params.page),
-      optionalParam("limit", params.limit)
-    ).flatten
     get(
       config,
       GiteaEndpoints.listWorkflowRunAttemptJobs,
       List("repos", owner, repo, "actions", "runs", run.toString, "attempts", attempt.toString, "jobs"),
-      query,
+      workflowAttemptJobsQuery(params),
       GiteaResponseMapper.decodeJson[ActionWorkflowJobsResponse]
     )
 
@@ -2006,7 +1990,7 @@ object GiteaRequests:
     )
 
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
-    withJson(request, json).headers(commonHeaders(config))
+    withJson(request, json).headers(config.headersAccepting(Accept.Json))
 
   // sttp's `asStringAlways` and `asByteArrayAlways` are `def`s whose bodies
   // capture the charset, so every call rebuilds an identical description graph
@@ -2077,7 +2061,7 @@ object GiteaRequests:
       request = request
         .response(stringResponse)
         .readTimeout(config.timeout)
-        .headers(commonHeaders(config, accept)),
+        .headers(config.headersAccepting(accept)),
       decode = decode,
       retryable = GiteaRequest.isReadOnly(endpoint)
     )
@@ -2090,11 +2074,13 @@ object GiteaRequests:
   ): Request[T] =
     request.body(json).contentType(contentType)
 
-  /** Builds one JSON endpoint call; every verb helper and [[fromContract]] delegates here. */
+  /** Builds one JSON endpoint call; every verb helper and [[fromContract]] delegates here.
+    *
+    * The verb comes from `endpoint` alone, so a helper cannot send a method its endpoint does not declare.
+    */
   private def call[A](
       config: GiteaConfig,
       endpoint: GiteaEndpoint,
-      method: Method,
       path: List[String],
       query: List[(String, String)],
       body: Option[String],
@@ -2102,7 +2088,7 @@ object GiteaRequests:
       contentType: MediaType = MediaType.ApplicationJson,
       accept: Accept = Accept.Json
   ): GiteaRequest[A] =
-    val request = jsonRequest(config).method(method, apiUri(config.baseUrl, path, query))
+    val request = jsonRequest(config).method(endpoint.httpMethod, apiUri(config.baseUrl, path, query))
     jsonCall(config, endpoint, body.fold(request)(withJson(request, _, contentType)), decode, accept)
 
   private def get[A](
@@ -2113,7 +2099,7 @@ object GiteaRequests:
       decode: Response[String] => Either[GiteaError, A],
       accept: Accept = Accept.Json
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.GET, path, query, None, decode, accept = accept)
+    call(config, endpoint, path, query, None, decode, accept = accept)
 
   /** Where one binary endpoint lives, named once so the buffered and
     * streaming builders for the same file or archive address the same request.
@@ -2145,7 +2131,7 @@ object GiteaRequests:
     GiteaDownloadRequest(
       endpoint = target.endpoint,
       uri = apiUri(config.baseUrl, target.path, target.query),
-      headers = commonHeaders(config, Accept.OctetStream),
+      headers = config.headersAccepting(Accept.OctetStream),
       timeout = config.timeout
     )
 
@@ -2169,7 +2155,7 @@ object GiteaRequests:
       query: List[(String, String)],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.POST, path, query, None, decode)
+    call(config, endpoint, path, query, None, decode)
 
   private def post[A](
       config: GiteaConfig,
@@ -2177,7 +2163,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.POST, path, Nil, None, decode)
+    call(config, endpoint, path, Nil, None, decode)
 
   private def postJson[A](
       config: GiteaConfig,
@@ -2186,7 +2172,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.POST, path, Nil, Some(json), decode)
+    call(config, endpoint, path, Nil, Some(json), decode)
 
   private def putJson[A](
       config: GiteaConfig,
@@ -2195,7 +2181,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.PUT, path, Nil, Some(json), decode)
+    call(config, endpoint, path, Nil, Some(json), decode)
 
   private def put[A](
       config: GiteaConfig,
@@ -2203,7 +2189,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.PUT, path, Nil, None, decode)
+    call(config, endpoint, path, Nil, None, decode)
 
   private def patchJson[A](
       config: GiteaConfig,
@@ -2212,7 +2198,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.PATCH, path, Nil, Some(json), decode)
+    call(config, endpoint, path, Nil, Some(json), decode)
 
   private def patch[A](
       config: GiteaConfig,
@@ -2220,7 +2206,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.PATCH, path, Nil, None, decode)
+    call(config, endpoint, path, Nil, None, decode)
 
   private def delete[A](
       config: GiteaConfig,
@@ -2228,7 +2214,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.DELETE, path, Nil, None, decode)
+    call(config, endpoint, path, Nil, None, decode)
 
   private def deleteJson[A](
       config: GiteaConfig,
@@ -2237,14 +2223,13 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    call(config, endpoint, Method.DELETE, path, Nil, Some(json), decode)
+    call(config, endpoint, path, Nil, Some(json), decode)
 
+  /** Userinfo is stripped because sttp renders the URI into exception messages
+    * and a programmatic `baseUrl` may carry `user:password@`; no backend sends it.
+    */
   private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
-    baseUrl.addPath(List("api", "v1") ++ path).addParams(query*)
-
-  // Derived once per config rather than per request; see GiteaConfig.headersAccepting.
-  private def commonHeaders(config: GiteaConfig, accept: Accept = Accept.Json): Map[String, String] =
-    config.headersAccepting(accept)
+    GiteaConfigParsing.stripUserInfo(baseUrl).addPath(List("api", "v1") ++ path).addParams(query*)
 
   private def issueQuery(params: IssueListParams, page: Int, pageSize: Int): List[(String, String)] =
     (List(
@@ -2258,6 +2243,26 @@ object GiteaRequests:
       params.assignedBy.map("assigned_by" -> _),
       params.mentionedBy.map("mentioned_by" -> _)
     )).flatten ++ pageQuery(page, pageSize)
+
+  private def workflowRunsQuery(params: WorkflowRunsParams): List[(String, String)] =
+    List(
+      optionalParam("event", params.event),
+      optionalParam("branch", params.branch),
+      optionalParam("status", params.status),
+      optionalParam("actor", params.actor),
+      optionalParam("head_sha", params.headSha),
+      optionalParam("exclude_pull_requests", params.excludePullRequests),
+      optionalParam("scoped_workflow_source_repo_id", params.scopedWorkflowSourceRepoId),
+      optionalParam("page", params.page),
+      optionalParam("limit", params.limit)
+    ).flatten
+
+  private def workflowAttemptJobsQuery(params: WorkflowAttemptJobsParams): List[(String, String)] =
+    List(
+      optionalParam("status", params.status),
+      optionalParam("page", params.page),
+      optionalParam("limit", params.limit)
+    ).flatten
 
   private def userSearchQuery(params: UserSearchParams, page: Int, pageSize: Int): List[(String, String)] =
     List(

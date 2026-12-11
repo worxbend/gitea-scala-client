@@ -5,7 +5,7 @@ import zio.json.*
 /** AddCollaboratorOption options when adding a user as a collaborator of a repository
   *
   * @param permission Permission level to grant the collaborator read RepoWritePermissionRead write
-  *   RepoWritePermissionWrite admin RepoWritePermissionAdmin
+  *   RepoWritePermissionWrite admin RepoWritePermissionAdmin. Allowed values: `read`, `write`, `admin`.
   */
 final case class AddCollaboratorOption(
     permission: Option[String] = None

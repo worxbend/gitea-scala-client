@@ -368,5 +368,5 @@ object GeneratedOrgsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.TeamSearchResult](response, StatusCode.Ok)
+      response => GiteaResponseMapper.decodeJsonAt[contract.TeamSearchResult](response, StatusCode(200))
     )

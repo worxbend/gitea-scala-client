@@ -27,7 +27,8 @@ object GiteaErrorSpec extends ZIOSpecDefault:
       test("TransportError reports the cause message, or the cause itself when it has none") {
         assertTrue(
           GiteaError.TransportError(IOException("reset")).message == "reset",
-          GiteaError.TransportError(IOException()).message == "java.io.IOException"
+          GiteaError.TransportError(IOException()).message == "java.io.IOException",
+          GiteaError.TransportError(IOException("")).message == "java.io.IOException"
         )
       }
     )

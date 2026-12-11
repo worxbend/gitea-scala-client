@@ -53,6 +53,28 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           }
         }
       ),
+      suite("status-set decoders")(
+        test("decodeJsonAt decodes only the accepted statuses") {
+          val accepted = Set(StatusCode.Ok, StatusCode.Created)
+
+          assertTrue(
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Created), accepted) == Right(7),
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Accepted), accepted).isLeft,
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.NotFound), accepted) ==
+              Left(GiteaResponseMapper.toError(raw("7", StatusCode.NotFound)))
+          )
+        },
+        test("decodeOptionalJsonAt reads absent statuses as None and present ones as the body") {
+          def decode(status: StatusCode) =
+            GiteaResponseMapper.decodeOptionalJsonAt[Int](raw("7", status), Set(StatusCode.Ok), Set(StatusCode.NoContent))
+
+          assertTrue(
+            decode(StatusCode.Ok) == Right(Some(7)),
+            decode(StatusCode.NoContent) == Right(None),
+            decode(StatusCode.Created).isLeft
+          )
+        }
+      ),
       suite("pagination signals")(
         test("recognizes next relations in valid Link header forms") {
           val links = Seq(
