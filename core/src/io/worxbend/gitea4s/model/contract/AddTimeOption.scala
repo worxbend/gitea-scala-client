@@ -8,6 +8,9 @@ import zio.json.*
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.AddTimeOption`.
   *
+  * Required on the wire: `time`. Construct with named arguments; optional fields default to `None` and are omitted from
+  * the JSON.
+  *
   * @param time time in seconds
   * @param userName username of the user who spent the time working on the issue (optional)
   */

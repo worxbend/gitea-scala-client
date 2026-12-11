@@ -4,6 +4,9 @@ import zio.json.*
 
 /** GenerateRepoOption options when creating a repository using a template
   *
+  * Required on the wire: `name`, `owner`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param avatar include avatar of the template repo
   * @param defaultBranch Default branch of the new repository
   * @param description Description of the repository to create

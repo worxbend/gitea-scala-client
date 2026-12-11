@@ -4,35 +4,6 @@ import java.time.Instant
 
 import zio.json.*
 
-final case class Label(
-    id: Option[Long] = None,
-    name: Option[String] = None,
-    color: Option[String] = None,
-    description: Option[String] = None,
-    exclusive: Option[Boolean] = None,
-    @jsonField("is_archived") isArchived: Option[Boolean] = None,
-    url: Option[String] = None
-)
-
-object Label:
-  given JsonCodec[Label] = DeriveJsonCodec.gen[Label]
-
-final case class Milestone(
-    id: Option[Long] = None,
-    title: Option[String] = None,
-    description: Option[String] = None,
-    state: Option[IssueState] = None,
-    @jsonField("open_issues") openIssues: Option[Long] = None,
-    @jsonField("closed_issues") closedIssues: Option[Long] = None,
-    @jsonField("due_on") dueOn: Option[Instant] = None,
-    @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("closed_at") closedAt: Option[Instant] = None
-)
-
-object Milestone:
-  given JsonCodec[Milestone] = DeriveJsonCodec.gen[Milestone]
-
 final case class Issue(
     id: Option[Long] = None,
     number: Option[Long] = None,
@@ -110,50 +81,6 @@ final case class NewIssuePinsAllowed(
 
 object NewIssuePinsAllowed:
   given JsonCodec[NewIssuePinsAllowed] = DeriveJsonCodec.gen[NewIssuePinsAllowed]
-
-/** Tracked time to add to an issue.
-  *
-  * @param time the duration in seconds; [[AddTimeOption.seconds]] builds one by that name
-  */
-final case class AddTimeOption(
-    time: Long,
-    created: Option[Instant] = None,
-    @jsonField("user_name") userName: Option[String] = None
-):
-  def seconds: Long = time
-
-object AddTimeOption:
-  def seconds(seconds: Long): AddTimeOption =
-    AddTimeOption(time = seconds)
-
-  given JsonCodec[AddTimeOption] = DeriveJsonCodec.gen[AddTimeOption]
-
-final case class TrackedTime(
-    created: Option[Instant] = None,
-    id: Option[Long] = None,
-    issue: Option[Issue] = None,
-    @jsonField("issue_id") issueId: Option[Long] = None,
-    time: Option[Long] = None,
-    @jsonField("user_id") userId: Option[Long] = None,
-    @jsonField("user_name") userName: Option[String] = None
-):
-  def seconds: Option[Long] = time
-
-object TrackedTime:
-  given JsonCodec[TrackedTime] = DeriveJsonCodec.gen[TrackedTime]
-
-final case class StopWatch(
-    created: Option[Instant] = None,
-    duration: Option[String] = None,
-    @jsonField("issue_index") issueIndex: Option[Long] = None,
-    @jsonField("issue_title") issueTitle: Option[String] = None,
-    @jsonField("repo_name") repoName: Option[String] = None,
-    @jsonField("repo_owner_name") repoOwnerName: Option[String] = None,
-    seconds: Option[Long] = None
-)
-
-object StopWatch:
-  given JsonCodec[StopWatch] = DeriveJsonCodec.gen[StopWatch]
 
 final case class IssueMeta(
     index: Long,

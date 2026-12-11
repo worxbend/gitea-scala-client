@@ -22,29 +22,49 @@ import zio.{Chunk, IO}
 trait CatalogOperations:
   /** Returns a list of all gitignore templates. `GET /gitignore/templates`. */
   def listGitignoresTemplates(): IO[GiteaError, Chunk[String]]
-  /** Returns information about a gitignore template. `GET /gitignore/templates/{name}`. */
+  /** Returns information about a gitignore template. `GET /gitignore/templates/{name}`.
+    *
+    * @param name name of the template
+    */
   def getGitignoreTemplateInfo(name: String): IO[GiteaError, contract.GitignoreTemplateInfo]
   /** Returns a list of all label templates. `GET /label/templates`. */
   def listLabelTemplates(): IO[GiteaError, Chunk[String]]
-  /** Returns all labels in a template. `GET /label/templates/{name}`. */
+  /** Returns all labels in a template. `GET /label/templates/{name}`.
+    *
+    * @param name name of the template
+    */
   def getLabelTemplateInfo(name: String): IO[GiteaError, Chunk[contract.LabelTemplate]]
   /** Returns a list of all license templates. `GET /licenses`. */
   def listLicenseTemplates(): IO[GiteaError, Chunk[contract.LicensesTemplateListEntry]]
-  /** Returns information about a license template. `GET /licenses/{name}`. */
+  /** Returns information about a license template. `GET /licenses/{name}`.
+    *
+    * @param name name of the license
+    */
   def getLicenseTemplateInfo(name: String): IO[GiteaError, contract.LicenseTemplateInfo]
   /** Render a markdown document as HTML. `POST /markdown`. */
   def renderMarkdown(body: contract.MarkdownOption): IO[GiteaError, String]
-  /** Render raw markdown as HTML. `POST /markdown/raw`. */
+  /** Render raw markdown as HTML. `POST /markdown/raw`.
+    *
+    * @param body Request body to render
+    */
   def renderMarkdownRaw(body: String): IO[GiteaError, String]
   /** Render a markup document as HTML. `POST /markup`. */
   def renderMarkup(body: contract.MarkupOption): IO[GiteaError, String]
-  /** Get a repository by id. `GET /repositories/{id}`. */
+  /** Get a repository by id. `GET /repositories/{id}`.
+    *
+    * @param id id of the repo to get
+    */
   def repoGetByID(id: Long): IO[GiteaError, contract.Repository]
   /** Get default signing-key.gpg. `GET /signing-key.gpg`. */
   def getSigningKey(): IO[GiteaError, String]
   /** Get default signing-key.pub. `GET /signing-key.pub`. */
   def getSigningKeySSH(): IO[GiteaError, String]
-  /** search topics via keyword. `GET /topics/search`. */
+  /** search topics via keyword. `GET /topics/search`.
+    *
+    * @param q keywords to search
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def topicSearch(
       q: String,
       page: Option[Int] = None,

@@ -53,5 +53,9 @@ object GeneratedRedactionSpec extends ZIOSpecDefault:
       test("OAuth2Application") {
         val rendered = "{\"client_id\":\"example\",\"client_secret\":\"s3cr3t\",\"confidential_client\":false,\"created\":\"2026-09-29T00:00:00Z\",\"id\":3,\"name\":\"example\",\"redirect_uris\":[\"example\"],\"skip_secondary_authorization\":false}".fromJson[OAuth2Application].map(_.toString)
         assertTrue(rendered == Right("OAuth2Application(<redacted>)"), !rendered.exists(_.contains("s3cr3t")))
+      },
+      test("RunnerRegistrationToken") {
+        val rendered = "{\"token\":\"s3cr3t\"}".fromJson[RunnerRegistrationToken].map(_.toString)
+        assertTrue(rendered == Right("RunnerRegistrationToken(<redacted>)"), !rendered.exists(_.contains("s3cr3t")))
       }
     )

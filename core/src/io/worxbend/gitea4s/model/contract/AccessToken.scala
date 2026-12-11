@@ -4,7 +4,7 @@ import java.time.Instant
 
 import zio.json.*
 
-/** The `AccessToken` contract definition.
+/** `AccessToken` carries credentials, so its `toString` hides all values.
   *
   * @param createdAt The timestamp when the token was created
   * @param id The unique identifier of the access token

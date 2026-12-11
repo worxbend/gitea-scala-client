@@ -21,7 +21,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
         withLiveClient { client =>
           for
             user <- client.users.me
-            username <- ZIO.fromOption(user.login).orElseFail(IllegalStateException("GET /user response did not include login"))
+            username <- ZIO.fromOption(user.login).orElseFail(LiveSettingError.MissingLogin)
             repos <- client.repos.list(username, RepoListParams(limit = Some(1))).take(1).runCollect
           yield assertTrue(repos.nonEmpty, repos.forall(_.owner.flatMap(_.login).contains(username)))
         }
@@ -124,10 +124,6 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
         }
       } @@ requiresRepositoryEnv(Env.releaseId, Env.releaseAssetId)
     ) @@ requiresEnv(Env.optIn, GiteaConfig.Env.url) @@
-      // Not `ifEnv(GITEA_TOKEN)`: that aspect reads one variable, and basic
-      // auth is an equal credential path here and in `GiteaConfig.fromEnv`.
-      // Gating on the token alone would ignore every test under a
-      // username/password configuration and still report a green SUCCESS.
       ifLiveCredentials @@
       // Generous: a real server and network, but a hung call must not stall CI.
       TestAspect.timeout(10.minutes)
@@ -148,12 +144,13 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
   /** A missing or malformed live setting, invalid live config, a Gitea call failure, or an unexpected defect. */
   private type LiveFailure = LiveSettingError | GiteaConfigError | GiteaError | Throwable
 
-  /** Why a live setting cannot be used; `toString` is the message a failed test prints. */
+  /** Why a live setting or the live account cannot be used; `toString` is the message a failed test prints. */
   private enum LiveSettingError(message: String):
     case Unconfigured
         extends LiveSettingError(s"${Env.optIn}, ${GiteaConfig.Env.url} and credentials must be set to run a live test")
     case Missing(name: String) extends LiveSettingError(s"$name must be configured for this live test")
     case NotWholeNumber(name: String) extends LiveSettingError(s"$name must be a whole number for this live test")
+    case MissingLogin extends LiveSettingError("GET /user response did not include a login for the live account")
 
     override def toString: String = message
 

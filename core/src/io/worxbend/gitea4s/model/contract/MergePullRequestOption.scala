@@ -6,6 +6,9 @@ import zio.json.*
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.MergePullRequestOption`.
   *
+  * Required on the wire: `do`. Construct with named arguments; optional fields default to `None` and are omitted from
+  * the JSON.
+  *
   * @param do Allowed values: `merge`, `rebase`, `rebase-merge`, `squash`, `fast-forward-only`, `manually-merged`.
   */
 final case class MergePullRequestOption(

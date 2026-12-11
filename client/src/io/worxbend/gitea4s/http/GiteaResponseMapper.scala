@@ -18,7 +18,8 @@ import scala.util.Try
 /** Turns sttp responses into `Either[GiteaError, A]`.
   *
   * Each decoder accepts a fixed set of statuses; any other status goes through
-  * [[toError]]. Server-supplied text kept on an error is capped at 8 KiB. A
+  * [[toError]]. Server-supplied text kept on an error is capped at
+  * [[GiteaError.maxBodyChars]] characters. A
   * body that fails to decode on an accepted status becomes a
   * `GiteaError.DecodeError` carrying the raw body under the same cap.
   */
@@ -34,7 +35,7 @@ object GiteaResponseMapper:
     * lifted out of it. Capping only the body would leave the ceiling defeated
     * by moving the payload inside the JSON.
     */
-  private val errorBodyLimitChars: Int = 8 * 1024
+  private val errorBodyLimitChars: Int = GiteaError.maxBodyChars
 
   /** How much of a binary error body is decoded before `errorBodyLimitChars` applies.
     *
@@ -111,13 +112,13 @@ object GiteaResponseMapper:
   def decodeAcceptedOrNoContent(response: Response[String]): Either[GiteaError, Unit] =
     decodeUnitAt(response, Set(StatusCode.Accepted, StatusCode.NoContent))
 
-  /** Succeeds only with one of the statuses the endpoint promises; any other status is an error. */
+  /** Succeeds only with a 2xx among the statuses the endpoint promises; any other status is an error. */
   private[gitea4s] def decodeUnitAt(response: Response[String], accepted: Set[StatusCode]): Either[GiteaError, Unit] =
-    accepting(response, accepted.contains(response.code))(Right(()))
+    accepting(response, accepted.contains(response.code) && response.isSuccess)(Right(()))
 
-  /** The raw body, only when the response carries exactly `status`. */
+  /** The raw body, only when the response carries exactly `status` and it is a 2xx. */
   private[gitea4s] def decodeStringAt(response: Response[String], status: StatusCode): Either[GiteaError, String] =
-    accepting(response, response.code == status)(Right(response.body))
+    accepting(response, response.code == status && response.isSuccess)(Right(response.body))
 
   /** The raw body of any 2xx response. */
   def decodeString(response: Response[String]): Either[GiteaError, String] =
@@ -215,10 +216,14 @@ object GiteaResponseMapper:
 
   /** Maps a failed response to its `GiteaError`; a relative `Retry-After` delay is anchored to `Instant.now()`. */
   def toError(response: Response[String]): GiteaError =
-    toError(response, Instant.now())
+    errorFor(response, () => Instant.now())
 
   /** Maps a failed response, anchoring any relative `Retry-After` delay to `now`. */
   private[gitea4s] def toError(response: Response[String], now: Instant): GiteaError =
+    errorFor(response, () => now)
+
+  /** Reads `now` only for a 429, the one status whose `Retry-After` delay needs anchoring. */
+  private def errorFor(response: Response[String], now: () => Instant): GiteaError =
     val body = truncate(response.body)
     // Lazy: 429 and the ServerError fallback carry no message, so they skip the JSON parse.
     lazy val message = errorMessage(response)
@@ -233,7 +238,7 @@ object GiteaResponseMapper:
       case 412 => GiteaError.PreconditionFailed(message, body)
       case 422 => GiteaError.UnprocessableEntity(message, body)
       case 423 => GiteaError.Locked(message, body)
-      case 429 => GiteaError.RateLimited(retryAtFromHeaders(response, now), body)
+      case 429 => GiteaError.RateLimited(retryAtFromHeaders(response, now()), body)
       case status => GiteaError.ServerError(status, body)
 
   /** Unused; kept for binary compatibility. See [[retryAtFromHeaders]]. */

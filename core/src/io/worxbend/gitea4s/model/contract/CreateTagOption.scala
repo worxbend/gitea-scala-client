@@ -4,6 +4,9 @@ import zio.json.*
 
 /** CreateTagOption options when creating a tag
   *
+  * Required on the wire: `tagName`. Construct with named arguments; optional fields default to `None` and are omitted
+  * from the JSON.
+  *
   * @param message The message to associate with the tag
   * @param target The target commit SHA or branch name for the tag
   */

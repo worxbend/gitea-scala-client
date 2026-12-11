@@ -2,7 +2,7 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
-/** The `ContentsExtResponse` contract definition.
+/** Read or sent by `repoGetContentsExt`.
   *
   * @param dirContents DirContents contains directory listing when the path represents a directory
   */

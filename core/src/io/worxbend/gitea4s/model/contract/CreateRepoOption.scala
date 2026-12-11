@@ -6,6 +6,9 @@ import zio.json.*
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.CreateRepoOption`.
   *
+  * Required on the wire: `name`. Construct with named arguments; optional fields default to `None` and are omitted from
+  * the JSON.
+  *
   * @param autoInit Whether the repository should be auto-initialized?
   * @param defaultBranch DefaultBranch of the repository (used when initializes and in template)
   * @param description Description of the repository to create

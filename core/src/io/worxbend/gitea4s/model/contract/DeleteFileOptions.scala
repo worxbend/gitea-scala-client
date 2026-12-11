@@ -5,6 +5,9 @@ import zio.json.*
 /** DeleteFileOptions options for deleting a file Note: `author` and `committer` are optional (if only one is given, it
   * will be used for the other, otherwise the authenticated user will be used)
   *
+  * Required on the wire: `sha`. Construct with named arguments; optional fields default to `None` and are omitted from
+  * the JSON.
+  *
   * @param branch branch (optional) is the base branch for the changes. If not supplied, the default branch is used
   * @param forcePush force_push (optional) will do a force-push if the new branch already exists
   * @param message message (optional) is the commit message of the changes. If not supplied, a default message will be

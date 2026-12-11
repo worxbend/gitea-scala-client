@@ -1206,6 +1206,10 @@ public interface io.worxbend.gitea4s.api.generated.ActionsOperations {
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> updateUserVariable(java.lang.String, io.worxbend.gitea4s.model.contract.UpdateVariableOption);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> createUserVariable(java.lang.String, io.worxbend.gitea4s.model.contract.CreateVariableOption);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> deleteUserVariable(java.lang.String);
+  public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> adminRunnerRegistrationToken();
+  public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> orgRunnerRegistrationToken(java.lang.String);
+  public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> repoRunnerRegistrationToken(java.lang.String, java.lang.String);
+  public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> userRunnerRegistrationToken();
 }
 
 ## io.worxbend.gitea4s.api.generated.AdminOperations
@@ -2174,6 +2178,7 @@ public final class io.worxbend.gitea4s.http.GeneratedActionsRequests {
   public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.ActionWorkflowRun> GetWorkflowRun(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, int);
   public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.ActionTaskResponse> ListActionTasks(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> adminCreateRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig);
+  public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> adminRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> createOrgVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, io.worxbend.gitea4s.model.contract.CreateVariableOption);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> createRepoVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, java.lang.String, io.worxbend.gitea4s.model.contract.CreateVariableOption);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> createUserVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String, io.worxbend.gitea4s.model.contract.CreateVariableOption);
@@ -2219,8 +2224,10 @@ public final class io.worxbend.gitea4s.http.GeneratedActionsRequests {
   public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.ActionWorkflowJobsResponse> listWorkflowRunJobs(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, int, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.String>, scala.Option<java.lang.String>);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> orgCreateRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig, java.lang.String);
   public static io.worxbend.gitea4s.http.GiteaRequest<zio.Chunk<io.worxbend.gitea4s.model.contract.Secret>> orgListActionsSecrets(io.worxbend.gitea4s.GiteaConfig, java.lang.String, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> orgRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig, java.lang.String);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> repoCreateRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String);
   public static io.worxbend.gitea4s.http.GiteaRequest<zio.Chunk<io.worxbend.gitea4s.model.contract.Secret>> repoListActionsSecrets(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> repoRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> rerunFailedWorkflowRun(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, int);
   public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.ActionWorkflowJob> rerunWorkflowJob(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, int, int);
   public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.ActionWorkflowRun> rerunWorkflowRun(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String, int);
@@ -2235,6 +2242,7 @@ public final class io.worxbend.gitea4s.http.GeneratedActionsRequests {
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> updateUserSecret(io.worxbend.gitea4s.GiteaConfig, java.lang.String, io.worxbend.gitea4s.model.contract.CreateOrUpdateSecretOption);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> updateUserVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String, io.worxbend.gitea4s.model.contract.UpdateVariableOption);
   public static io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> userCreateRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig);
+  public static io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> userRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig);
   public static scala.Option<java.lang.Object> getAdminRunners$default$2();
   public static scala.Option<java.lang.Object> getUserRunners$default$2();
   public static scala.Option<java.lang.Object> getUserVariablesList$default$2();
@@ -2454,6 +2462,10 @@ public final class io.worxbend.gitea4s.http.GeneratedActionsRequests$ implements
   public io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> updateUserVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String, io.worxbend.gitea4s.model.contract.UpdateVariableOption);
   public io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> createUserVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String, io.worxbend.gitea4s.model.contract.CreateVariableOption);
   public io.worxbend.gitea4s.http.GiteaRequest<scala.runtime.BoxedUnit> deleteUserVariable(io.worxbend.gitea4s.GiteaConfig, java.lang.String);
+  public io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> adminRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig);
+  public io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> orgRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig, java.lang.String);
+  public io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> repoRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig, java.lang.String, java.lang.String);
+  public io.worxbend.gitea4s.http.GiteaRequest<io.worxbend.gitea4s.model.contract.RunnerRegistrationToken> userRunnerRegistrationToken(io.worxbend.gitea4s.GiteaConfig);
 }
 
 ## io.worxbend.gitea4s.http.GeneratedAdminRequests

@@ -3,7 +3,9 @@ package io.worxbend.gitea4s.observability
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GiteaEndpoint
 import zio.metrics.{Metric, MetricKeyType, MetricLabel}
-import zio.{Chunk, Duration, UIO, ZIO}
+import zio.{Chunk, Duration, Exit, UIO, ZIO}
+
+import scala.util.control.NonFatal
 
 /** The outcome of a completed Gitea request.
   *
@@ -108,7 +110,12 @@ trait GiteaObserver:
     new GiteaObserver:
       def onComplete(event: RequestEvent): UIO[Unit] =
         // Telemetry failures are swallowed by design, so one observer cannot silence the next.
-        self.onComplete(event).exit *> that.onComplete(event)
+        completing(self, event).exit *> completing(that, event)
+
+      /** `observer.onComplete(event)`, with a throw while building the effect turned into a defect. */
+      private def completing(observer: GiteaObserver, event: RequestEvent): UIO[Unit] =
+        try observer.onComplete(event)
+        catch case NonFatal(thrown) => Exit.die(thrown)
 
 object GiteaObserver:
   /** Does nothing. The executor short-circuits this observer entirely. */

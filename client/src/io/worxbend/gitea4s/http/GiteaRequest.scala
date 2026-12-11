@@ -19,9 +19,9 @@ sealed trait GiteaRequest[A]:
   private[gitea4s] def decode(response: Response[Body]): Either[GiteaError, A]
   /** Whether the executor may resend after a transient failure.
     *
-    * When true, a transient transport failure, a 429, or a 500/502/503/504 is
-    * retried up to `GiteaConfig.maxRetries` times; any other failure, including
-    * a redirect loop, an oversized body or an exhausted attempt timeout,
+    * When true, a 429, a 500/502/503/504, or any transport failure except a
+    * redirect loop, an oversized body or an exhausted attempt timeout is
+    * retried up to `GiteaConfig.maxRetries` times; every other failure
     * surfaces at once.
     * When false, the request is sent exactly once. Requests built by
     * [[GiteaRequests]] are retryable exactly when [[GiteaRequest.isReadOnly]]

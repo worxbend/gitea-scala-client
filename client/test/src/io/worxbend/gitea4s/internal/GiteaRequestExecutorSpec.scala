@@ -81,11 +81,6 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
     taskStub.whenAnyRequest
       .thenRespondF(_ => sent.update(_ + 1) *> ZIO.fail(failure))
 
-  private def isTransportError(result: Either[GiteaError, ?]): Boolean =
-    result match
-      case Left(GiteaError.TransportError(_)) => true
-      case _                                  => false
-
   private def attemptsUntilFailure(failure: Throwable): ZIO[Any, Nothing, (Either[GiteaError, ?], Int)] =
     for
       sent <- Ref.make(0)
@@ -231,10 +226,16 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         yield assertTrue(attempts == 3)
       },
       test("does not retry an error that cannot be retried") {
+        val body = """{"message":"nope"}"""
+
         for
-          backend <- respondWith(ResponseStub.adjust("""{"message":"nope"}""", StatusCode.NotFound))
-          (_, events) <- sendCurrentUser(backend, maxRetries = 3)
-        yield assertTrue(events.size == 1, events.headOption.map(_.attempts) == Some(1))
+          backend <- respondWith(ResponseStub.adjust(body, StatusCode.NotFound))
+          (result, events) <- sendCurrentUser(backend, maxRetries = 3)
+        yield assertTrue(
+          result == Left(GiteaError.NotFound("nope", body)),
+          events.size == 1,
+          events.headOption.map(_.attempts) == Some(1)
+        )
       },
       test("never retries a write, even when the failure would otherwise qualify") {
         // Retryability is decided from the HTTP method, so a POST that comes
@@ -242,12 +243,19 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         val request =
           GiteaRequests.createIssue(config, "owner", "repo", io.worxbend.gitea4s.model.CreateIssue(title = "t"))
 
+        val now = Instant.parse("2030-01-01T00:00:00Z")
+
         for
           backend <- respondWith(rateLimited("retry-after" -> "0"))
+          _ <- TestClock.setTime(now)
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 3, recordingObserver(ref)).send(request).either
+          result <- GiteaRequestExecutor(backend, maxRetries = 3, recordingObserver(ref)).send(request).either
           events <- ref.get
-        yield assertTrue(!request.retryable, events.headOption.map(_.attempts) == Some(1))
+        yield assertTrue(
+          !request.retryable,
+          result == Left(GiteaError.RateLimited(Some(now), "")),
+          events.headOption.map(_.attempts) == Some(1)
+        )
       },
       test("does not retry a redirect loop") {
         val redirectLoop =
@@ -335,8 +343,9 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         GiteaRequestExecutor(backend, maxRetries = 0).send(GiteaRequests.currentUser(credentialed)).either.map {
           result =>
             val error = result.swap.toOption
+            val causeClass = error.collect { case GiteaError.TransportError(cause) => cause.getClass }
             assertTrue(
-              isTransportError(result),
+              causeClass == Some(classOf[SttpClientException.ConnectException]),
               error.exists(_.message.contains("gitea.example")),
               !error.exists(_.message.contains("hunter2")),
               !error.exists(_.toString.contains("hunter2"))
@@ -437,8 +446,8 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         )
       },
       test("counts every failed transport attempt when no response arrives") {
-        val backend = taskStub.whenAnyRequest
-          .thenRespondF(_ => ZIO.fail(new RuntimeException("connection refused")))
+        val refused = new RuntimeException("connection refused")
+        val backend = taskStub.whenAnyRequest.thenRespondF(_ => ZIO.fail(refused))
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
@@ -450,7 +459,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result <- fiber.join
           events <- ref.get
         yield assertTrue(
-          isTransportError(result),
+          result == Left(GiteaError.TransportError(refused)),
           events.size == 1,
           events.headOption.map(_.attempts) == Some(3),
           events.forall(_.status.isEmpty),
@@ -474,6 +483,15 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- awaitSleepWithin(Duration.fromSeconds(1))
           _ <- TestClock.adjust(Duration.fromSeconds(1))
           result <- fiber.join
+        yield assertTrue(result.login.contains("alice"))
+      },
+      test("an observer that throws before returning an effect cannot break a successful call") {
+        val throwing = new GiteaObserver:
+          def onComplete(event: RequestEvent): UIO[Unit] = throw new IllegalStateException("observer blew up")
+
+        for
+          backend <- respondWith(ok(user))
+          result <- GiteaRequestExecutor(backend, maxRetries = 0, throwing).send(GiteaRequests.currentUser(config))
         yield assertTrue(result.login.contains("alice"))
       },
       test("emits an event when the call dies with a defect") {
@@ -514,12 +532,14 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         yield assertTrue(events.map(_.duration) == Chunk(Duration.fromSeconds(2)))
       },
       test("reports the status of an earlier attempt when the final attempt got no response") {
+        val refused = new RuntimeException("connection refused")
+
         for
           sent <- Ref.make(0)
           backend = taskStub.whenAnyRequest.thenRespondF { _ =>
             sent.getAndUpdate(_ + 1).flatMap { previous =>
               if previous == 0 then ZIO.succeed(ResponseStub.adjust("", StatusCode.ServiceUnavailable))
-              else ZIO.fail(new RuntimeException("connection refused"))
+              else ZIO.fail(refused)
             }
           }
           ref <- Ref.make(Chunk.empty[RequestEvent])
@@ -531,7 +551,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result <- fiber.join
           events <- ref.get
         yield assertTrue(
-          isTransportError(result),
+          result == Left(GiteaError.TransportError(refused)),
           events.size == 1,
           events.headOption.flatMap(_.status) == Some(503),
           events.headOption.map(_.attempts) == Some(2)

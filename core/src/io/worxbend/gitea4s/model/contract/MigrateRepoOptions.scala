@@ -4,6 +4,9 @@ import zio.json.*
 
 /** MigrateRepoOptions options for migrating repository's this is used to interact with api v1
   *
+  * Required on the wire: `cloneAddr`, `repoName`. Construct with named arguments; optional fields default to `None` and
+  * are omitted from the JSON.
+  *
   * @param repoOwner the organization's name or individual user's name who will own the migrated repository
   * @param service Allowed values: `git`, `github`, `gitea`, `gitlab`, `gogs`, `onedev`, `gitbucket`, `codebase`,
   *   `codecommit`.

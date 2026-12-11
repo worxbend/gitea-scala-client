@@ -116,6 +116,14 @@ object BranchProtectionModelSpec extends ZIOSpecDefault:
         val decoded = Json.Obj(fields*).toJson.fromJson[BranchProtection]
         assertTrue(decoded.flatMap(value => topLevelSet(value.toJson)) == Right(allFields))
       },
+      test("settings carries every shared field of a protection rule") {
+        val protection = settings.toJson.fromJson[BranchProtection].map(_.copy(ruleName = Some("main")))
+
+        assertTrue(
+          protection.flatMap(value => topLevelSet(value.settings.toJson)) == Right(branchProtectionSharedFields),
+          protection.map(_.settings) == Right(settings)
+        )
+      },
       test("priority request uses the documented ids field") {
         assertTrue(UpdateBranchProtectionPriorities(List(2L, 1L)).toJson == """{"ids":[2,1]}""")
       }

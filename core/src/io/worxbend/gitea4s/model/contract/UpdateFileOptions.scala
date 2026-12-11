@@ -5,6 +5,9 @@ import zio.json.*
 /** UpdateFileOptions options for updating or creating a file Note: `author` and `committer` are optional (if only one
   * is given, it will be used for the other, otherwise the authenticated user will be used)
   *
+  * Required on the wire: `content`. Construct with named arguments; optional fields default to `None` and are omitted
+  * from the JSON.
+  *
   * @param branch branch (optional) is the base branch for the changes. If not supplied, the default branch is used
   * @param content content must be base64 encoded
   * @param forcePush force_push (optional) will do a force-push if the new branch already exists

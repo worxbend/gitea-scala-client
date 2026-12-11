@@ -100,8 +100,10 @@ import zio.json.*
   *
   *  - Retries: a request is retryable by default exactly when its endpoint's
   *    verb is GET or HEAD.
-  *  - Paging: a missing page means page 1 and a missing limit means
-  *    `GiteaConfig.pageSize`.
+  *  - Paging: on builders that return a `Page[A]`, a missing page means
+  *    page 1 and a missing limit means `GiteaConfig.pageSize`. The envelope
+  *    builders (workflow runs, attempt jobs, git tree) send only the
+  *    page/limit/per_page the caller set.
   *  - Body size: buffered JSON (and diff/patch) responses are capped at
   *    32 MiB on the wire, while binary downloads are deliberately uncapped.
   */
@@ -2034,7 +2036,7 @@ object GiteaRequests:
     )
 
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
-    withJson(request, json).headers(config.headersAccepting(Accept.Json))
+    redirectPolicy(config, withJson(request, json).headers(config.headersAccepting(Accept.Json)))
 
   // sttp's `asStringAlways` and `asByteArrayAlways` are `def`s whose bodies
   // capture the charset, so every call rebuilds an identical description graph
@@ -2087,6 +2089,10 @@ object GiteaRequests:
     * actually set an OTP.
     */
   private[gitea4s] def redirectPolicy[T](config: GiteaConfig, request: PartialRequest[T]): PartialRequest[T] =
+    if config.otp.isDefined then request.followRedirects(false) else request
+
+  /** [[redirectPolicy]] for a request that already has a method and URI. */
+  private def redirectPolicy[T](config: GiteaConfig, request: Request[T]): Request[T] =
     if config.otp.isDefined then request.followRedirects(false) else request
 
   /** Finishes a JSON request with what every endpoint shares: the string

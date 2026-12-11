@@ -6,6 +6,9 @@ import zio.json.*
 
 /** CreateUserOption create user options
   *
+  * Required on the wire: `email`, `username`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param createdAt For explicitly setting the user creation timestamp. Useful when users are migrated from other
   *   systems. When omitted, the user's creation timestamp will be set to "now".
   * @param fullName The full display name of the user

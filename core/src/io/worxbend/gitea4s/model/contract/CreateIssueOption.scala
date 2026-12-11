@@ -6,6 +6,9 @@ import zio.json.*
 
 /** CreateIssueOption options to create one issue
   *
+  * Required on the wire: `title`. Construct with named arguments; optional fields default to `None` and are omitted
+  * from the JSON.
+  *
   * @param assignee deprecated
   * @param labels list of label ids
   * @param milestone milestone id

@@ -6,7 +6,7 @@ import sttp.capabilities.Effect
 import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.okhttp.OkHttpFutureBackend
 import sttp.client4.{Backend, BackendOptions, GenericRequest, Response}
-import sttp.model.Uri
+import sttp.model.{HeaderNames, Uri}
 import sttp.monad.MonadError
 import zio.{Scope, Task, ZIO, ZLayer}
 
@@ -168,11 +168,9 @@ object OkHttpGiteaBackend:
     */
   private[okhttp] def proxyAuthenticator(auth: BackendOptions.ProxyAuth): Authenticator =
     new Authenticator:
-      private val ProxyAuthorizationHeader = "Proxy-Authorization"
-
       override def authenticate(route: Route, response: OkHttpResponse): OkHttpRequest =
         val request = response.request()
-        val alreadyRejected = Option(request.header(ProxyAuthorizationHeader)).isDefined
+        val alreadyRejected = Option(request.header(HeaderNames.ProxyAuthorization)).isDefined
         // OkHttp's Authenticator contract: null means give up. Re-sending
         // credentials the proxy already rejected would only loop to OkHttp's
         // follow-up cap.
@@ -180,7 +178,7 @@ object OkHttpGiteaBackend:
         else
           request
             .newBuilder()
-            .header(ProxyAuthorizationHeader, Credentials.basic(auth.username, auth.password))
+            .header(HeaderNames.ProxyAuthorization, Credentials.basic(auth.username, auth.password))
             .build()
 
   /** Applies gitea4s' required client settings to a caller-supplied client.

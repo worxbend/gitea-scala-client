@@ -4,6 +4,9 @@ import zio.json.*
 
 /** ChangeFileOperation for creating, updating or deleting a file
   *
+  * Required on the wire: `operation`, `path`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param content new or updated file content, it must be base64 encoded
   * @param fromPath old path of the file to move
   * @param operation indicates what to do with the file: "create" for creating a new file, "update" for updating an

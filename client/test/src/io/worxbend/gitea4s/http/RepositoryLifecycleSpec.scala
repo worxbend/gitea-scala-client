@@ -1,7 +1,5 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
-import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import io.worxbend.gitea4s.model.{CreateBranchRepoOption, CreateForkOption, CreateRepoOption, EditRepoOption, TransferRepoOption}
@@ -13,6 +11,7 @@ import zio.test.*
 
 object RepositoryLifecycleSpec extends ZIOSpecDefault:
   private val createBody = CreateRepoOption("new-repo", autoInit = Some(true))
+  private val createBodyJson = """{"name":"new-repo","auto_init":true}"""
 
   def spec =
     suite("repository lifecycle")(
@@ -30,7 +29,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           request.uri.toString == "https://gitea.example/root/api/v1/user/repos",
           request.header("Authorization").contains("token secret"),
           request.header("Content-Type").exists(_.startsWith("application/json")),
-          stringBody(request) == """{"name":"new-repo","auto_init":true}""",
+          stringBody(request) == createBodyJson,
           !built.retryable,
           createdResult.map(_.name) == Right(Some("new-repo")),
           conflictResult == Left(GiteaError.Conflict("already exists", """{"message":"already exists"}"""))
@@ -185,27 +184,36 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
         )
       },
       test("versioned facade reaches repository and organization writes") {
-        val backend = taskStub
-          .whenRequestMatches(_.uri.path.endsWith(List("user", "repos")))
-          .thenRespond(ResponseStub.adjust("""{"name":"new-repo"}""", StatusCode.Created))
-          .whenRequestMatches(_.uri.path.endsWith(List("orgs", "team", "repos")))
-          .thenRespond(ResponseStub.adjust("""{"name":"new-repo"}""", StatusCode.Created))
-        val client = GiteaClient.fromBackend(config, backend)
+        val createdRepo = ResponseStub.adjust("""{"name":"new-repo"}""", StatusCode.Created)
+        val client = facadeClient(
+          isJsonCall(Method.POST, List("user", "repos"), createBodyJson) -> createdRepo,
+          isJsonCall(Method.POST, List("orgs", "team", "repos"), createBodyJson) -> createdRepo
+        )
 
         for
           own <- client.repos.createForCurrentUser(createBody)
           org <- client.orgs.createRepository("team", createBody)
         yield assertTrue(own.name.contains("new-repo"), org.name.contains("new-repo"))
       },
+      test("the facade creates an organization repository through the legacy endpoint") {
+        val client = facadeClient(
+          isJsonCall(Method.POST, List("org", "platform", "repos"), """{"name":"api"}""") ->
+            ResponseStub.adjust("""{"id":5,"name":"api"}""", StatusCode.Created)
+        )
+
+        client.orgs.createRepositoryLegacy("platform", CreateRepoOption(name = "api")).map { repository =>
+          assertTrue(repository.id.contains(5L), repository.name.contains("api"))
+        }
+      },
       test("versioned facade reaches transfer request, acceptance, and rejection") {
-        val backend = taskStub
-          .whenRequestMatches(_.uri.path.endsWith(List("transfer", "accept")))
-          .thenRespond(ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted))
-          .whenRequestMatches(_.uri.path.endsWith(List("transfer", "reject")))
-          .thenRespond(ResponseStub.adjust("""{"name":"repo"}"""))
-          .whenRequestMatches(_.uri.path.endsWith(List("repo", "transfer")))
-          .thenRespond(ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted))
-        val client = GiteaClient.fromBackend(config, backend)
+        val transferPath = List("repos", "owner", "repo", "transfer")
+        val client = facadeClient(
+          isJsonCall(Method.POST, transferPath, """{"new_owner":"new-owner"}""") ->
+            ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted),
+          isCall(Method.POST, transferPath :+ "accept") ->
+            ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted),
+          isCall(Method.POST, transferPath :+ "reject") -> ResponseStub.adjust("""{"name":"repo"}""")
+        )
 
         for
           requested <- client.repos.transfer("owner", "repo", TransferRepoOption("new-owner"))

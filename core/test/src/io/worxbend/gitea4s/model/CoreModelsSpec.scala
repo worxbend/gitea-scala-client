@@ -27,10 +27,10 @@ object CoreModelsSpec extends ZIOSpecDefault:
     * `responses:`, and an unscoped search finds the wrong one.
     */
   private lazy val swaggerDefinitionFields: Map[String, Set[String]] =
-    definitionFields("plugin-redoc-2.yaml")
+    definitionFields(ApiReference.gitea1262.document)
 
   private lazy val latestDefinitionFields: Map[String, Set[String]] =
-    definitionFields("gitea-v1.27.3.yaml")
+    definitionFields(ApiReference.gitea1273.document)
 
   private def definitionFields(document: String): Map[String, Set[String]] =
     val lines = VendoredSpecs.read(document).linesIterator.toVector
@@ -523,7 +523,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
             .map(_.swaggerDefinition)
             .filterNot(swaggerDefinitionFields.contains)
             .sorted
-            .map(definition => s"$definition is not declared in plugin-redoc-2.yaml")
+            .map(definition => s"$definition is not declared in ${ApiReference.gitea1262.document}")
         val missingChecklistFields =
           schemaFieldChecklist.flatMap { checklist =>
             swaggerDefinitionFields.get(checklist.swaggerDefinition).toList.flatMap { declaredFields =>

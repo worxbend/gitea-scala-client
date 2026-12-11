@@ -275,5 +275,11 @@ object GeneratedRequiredFieldsSpec extends ZIOSpecDefault:
       },
       test("UpdateVariableOption.value null") {
         assertTrue("{\"value\":null}".fromJson[UpdateVariableOption].left.exists(_.startsWith(".value(")))
+      },
+      test("RunnerRegistrationToken.token missing") {
+        assertTrue("{}".fromJson[RunnerRegistrationToken] == Left(".token(missing)"))
+      },
+      test("RunnerRegistrationToken.token null") {
+        assertTrue("{\"token\":null}".fromJson[RunnerRegistrationToken].left.exists(_.startsWith(".token(")))
       }
     )

@@ -4,6 +4,9 @@ import zio.json.*
 
 /** CreateTeamOption options for creating a team
   *
+  * Required on the wire: `name`. Construct with named arguments; optional fields default to `None` and are omitted from
+  * the JSON.
+  *
   * @param canCreateOrgRepo Whether the team can create repositories in the organization
   * @param description The description of the team
   * @param includesAllRepositories Whether the team has access to all repositories in the organization

@@ -56,7 +56,43 @@ final case class BranchProtection(
     @jsonField("status_check_contexts") statusCheckContexts: Option[List[String]] = None,
     @jsonField("unprotected_file_patterns") unprotectedFilePatterns: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None
-)
+):
+  /** The rule's configurable settings, without its names and timestamps. */
+  def settings: BranchProtectionSettings =
+    BranchProtectionSettings(
+      approvalsWhitelistTeams = approvalsWhitelistTeams,
+      approvalsWhitelistUsernames = approvalsWhitelistUsernames,
+      blockAdminMergeOverride = blockAdminMergeOverride,
+      blockOnOfficialReviewRequests = blockOnOfficialReviewRequests,
+      blockOnOutdatedBranch = blockOnOutdatedBranch,
+      blockOnRejectedReviews = blockOnRejectedReviews,
+      bypassAllowlistTeams = bypassAllowlistTeams,
+      bypassAllowlistUsernames = bypassAllowlistUsernames,
+      dismissStaleApprovals = dismissStaleApprovals,
+      enableApprovalsWhitelist = enableApprovalsWhitelist,
+      enableBypassAllowlist = enableBypassAllowlist,
+      enableForcePush = enableForcePush,
+      enableForcePushAllowlist = enableForcePushAllowlist,
+      enableMergeWhitelist = enableMergeWhitelist,
+      enablePush = enablePush,
+      enablePushWhitelist = enablePushWhitelist,
+      enableStatusCheck = enableStatusCheck,
+      forcePushAllowlistDeployKeys = forcePushAllowlistDeployKeys,
+      forcePushAllowlistTeams = forcePushAllowlistTeams,
+      forcePushAllowlistUsernames = forcePushAllowlistUsernames,
+      ignoreStaleApprovals = ignoreStaleApprovals,
+      mergeWhitelistTeams = mergeWhitelistTeams,
+      mergeWhitelistUsernames = mergeWhitelistUsernames,
+      priority = priority,
+      protectedFilePatterns = protectedFilePatterns,
+      pushWhitelistDeployKeys = pushWhitelistDeployKeys,
+      pushWhitelistTeams = pushWhitelistTeams,
+      pushWhitelistUsernames = pushWhitelistUsernames,
+      requireSignedCommits = requireSignedCommits,
+      requiredApprovals = requiredApprovals,
+      statusCheckContexts = statusCheckContexts,
+      unprotectedFilePatterns = unprotectedFilePatterns
+    )
 
 object BranchProtection:
   given JsonCodec[BranchProtection] = DeriveJsonCodec.gen[BranchProtection]

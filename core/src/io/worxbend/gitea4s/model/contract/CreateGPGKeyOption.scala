@@ -4,6 +4,9 @@ import zio.json.*
 
 /** CreateGPGKeyOption options create user GPG key
   *
+  * Required on the wire: `armoredPublicKey`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param armoredPublicKey An armored GPG key to add
   * @param armoredSignature An optional armored signature for the GPG key
   */

@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.backend.okhttp
 
-import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
@@ -21,6 +21,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private val baseUrl = uri"https://gitea.example"
   private val config = GiteaConfig.default(baseUrl, Auth.Anonymous)
   private val expectedUser = User(id = Some(42L), login = Some("octo"))
+  private val currentUserBody = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
   private val basicCredential =
     s"Basic ${Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))}"
 
@@ -126,6 +127,17 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           derived.callTimeoutMillis().toLong == chosen.toMillis,
           derived.readTimeoutMillis().toLong == config.timeout.toMillis
         )
+      },
+      test("uses a borrowed client that already has every gitea4s setting as given") {
+        val borrowed = OkHttpClient
+          .Builder()
+          .readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
+          .callTimeout(42L, TimeUnit.SECONDS)
+          .followRedirects(false)
+          .followSslRedirects(false)
+          .build()
+
+        assertTrue(OkHttpGiteaBackend.withRequestReadTimeout(borrowed, config) eq borrowed)
       },
       test("turns OkHttp's own redirect following off on a borrowed client") {
         // sttp's FollowRedirectsBackend and gitea4s' redirectPolicy decide which
@@ -274,26 +286,8 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         val _ = server.createContext(
           "/",
           exchange =>
-            lastRequest.set(
-              Some(
-                RecordedRequest(
-                  exchange.getRequestMethod,
-                  exchange.getRequestURI.getPath,
-                  Option(exchange.getRequestHeaders.getFirst("Authorization"))
-                )
-              )
-            )
-            answer match
-              case ServerAnswer.CurrentUser =>
-                val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
-                exchange.sendResponseHeaders(200, body.length.toLong)
-                val out = exchange.getResponseBody
-                try out.write(body)
-                finally out.close()
-              case ServerAnswer.RedirectTo(location) =>
-                exchange.getResponseHeaders.set("Location", location.toString)
-                exchange.sendResponseHeaders(302, -1L)
-                exchange.close()
+            lastRequest.set(Some(recordedRequest(exchange)))
+            respond(exchange, answer)
         )
         server.start()
         server
@@ -301,3 +295,22 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
     )(server => ZIO.attemptBlocking(server.stop(0)).orDie)(server =>
       use(LocalServer(Uri.unsafeParse(s"http://127.0.0.1:${server.getAddress.getPort}/"), lastRequest))
     )
+
+  private def recordedRequest(exchange: HttpExchange): RecordedRequest =
+    RecordedRequest(
+      exchange.getRequestMethod,
+      exchange.getRequestURI.getPath,
+      Option(exchange.getRequestHeaders.getFirst("Authorization"))
+    )
+
+  private def respond(exchange: HttpExchange, answer: ServerAnswer): Unit =
+    answer match
+      case ServerAnswer.CurrentUser =>
+        exchange.sendResponseHeaders(200, currentUserBody.length.toLong)
+        val out = exchange.getResponseBody
+        try out.write(currentUserBody)
+        finally out.close()
+      case ServerAnswer.RedirectTo(location) =>
+        exchange.getResponseHeaders.set("Location", location.toString)
+        exchange.sendResponseHeaders(302, -1L)
+        exchange.close()

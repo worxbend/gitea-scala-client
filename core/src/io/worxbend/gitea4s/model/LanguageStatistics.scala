@@ -13,8 +13,8 @@ import zio.json.ast.Json
 final case class LanguageStatistics(bytesByLanguage: Map[String, Long] = Map.empty)
 
 object LanguageStatistics:
-  private val MaxLongDigits: Int = 19
-  private val LongBits: Int = java.lang.Long.SIZE
+  private val maxLongDigits: Int = 19
+  private val longBits: Int = java.lang.Long.SIZE
 
   private val encoder: JsonEncoder[LanguageStatistics] =
     summon[JsonEncoder[Map[String, Long]]].contramap(_.bytesByLanguage)
@@ -44,7 +44,7 @@ object LanguageStatistics:
       case Json.Num(number) =>
         val canonical = number.stripTrailingZeros
         if canonical.scale > 0 then Left(notAnInteger(language))
-        else if canonical.toBigInteger.bitLength >= LongBits then Left(notInLongRange(language))
+        else if canonical.toBigInteger.bitLength >= longBits then Left(notInLongRange(language))
         else Right(canonical.longValue)
       case _ =>
         Left(notAnInteger(language))
@@ -52,7 +52,7 @@ object LanguageStatistics:
   // The digit-count guard runs first, in Long arithmetic, so huge exponents such as 1e2147483647 neither overflow
   // the count nor expand into a BigInteger. Zero is exempt: 0e100 counts many digits but is still zero.
   private def hasAtMostLongDigits(number: BigDecimal): Boolean =
-    number.precision.toLong - number.scale <= MaxLongDigits
+    number.precision.toLong - number.scale <= maxLongDigits
 
   private def notAnInteger(language: String): String =
     s"language byte count for '$language' must be a JSON integer"

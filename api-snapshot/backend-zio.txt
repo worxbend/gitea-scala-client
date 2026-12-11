@@ -62,6 +62,7 @@ public final class io.worxbend.gitea4s.backend.zio.ZioGiteaDownloads implements 
 
 ## io.worxbend.gitea4s.backend.zio.ZioGiteaDownloads$
 public final class io.worxbend.gitea4s.backend.zio.ZioGiteaDownloads$ implements java.io.Serializable {
+  public static final int io$worxbend$gitea4s$backend$zio$ZioGiteaDownloads$$$errorBodyReadLimitBytes;
   public static final io.worxbend.gitea4s.backend.zio.ZioGiteaDownloads$ MODULE$;
   public static {};
   public java.time.Duration stallTimeout();

@@ -15,11 +15,15 @@ import zio.{Chunk, Promise, Ref, Task, ZIO, durationInt}
 import zio.stream.ZStream
 import zio.test.*
 
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.util.concurrent.TimeoutException
 
 object GiteaDownloadsSpec extends ZIOSpecDefault:
   private val config = GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret"))
+
+  private def utf8Body(text: String): ZStream[Any, Throwable, Byte] =
+    ZStream.fromChunk(Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8)))
 
   private def streamStub =
     StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
@@ -168,8 +172,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       } @@ TestAspect.withLiveClock,
       test("maps a non-2xx download response to a typed GiteaError") {
         val errorBody = """{"message":"repository does not exist"}"""
-        val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk.fromArray(errorBody.getBytes))
-        val backend = stubBackend(body, StatusCode.NotFound)
+        val backend = stubBackend(utf8Body(errorBody), StatusCode.NotFound)
 
         ZioGiteaDownloads(config, backend)
           .archive("alice", "api", "main.zip")
@@ -181,8 +184,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       },
       test("anchors a 429 Retry-After delay to the ZIO clock") {
         val fixed = Instant.parse("2026-01-01T00:00:00Z")
-        val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk.fromArray("slow down".getBytes))
-        val response = ResponseStub.adjust(body, StatusCode.TooManyRequests, Seq(Header(HeaderNames.RetryAfter, "30")))
+        val response = ResponseStub.adjust(utf8Body("slow down"), StatusCode.TooManyRequests, Seq(Header(HeaderNames.RetryAfter, "30")))
         val backend = streamStub.thenRespond(response)
 
         for
@@ -191,8 +193,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         yield assertTrue(result == Left(GiteaError.RateLimited(Some(fixed.plusSeconds(30)), "slow down")))
       },
       test("fails a non-2xx response whose error body never ends instead of hanging") {
-        val body: ZStream[Any, Throwable, Byte] =
-          ZStream.fromChunk(Chunk.fromArray("partial".getBytes)) ++ ZStream.fromZIO(ZIO.never)
+        val body = utf8Body("partial") ++ ZStream.fromZIO(ZIO.never)
         val backend = stubBackend(body, StatusCode.InternalServerError)
 
         ZioGiteaDownloads
@@ -200,9 +201,11 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .archive("alice", "api", "main.zip")
           .runCollect
           .either
-          .map {
-            case Left(GiteaError.TransportError(_: TimeoutException)) => assertCompletes
-            case other => assertNever(s"expected a stall timeout, got $other")
+          .map { result =>
+            val stallMessage = result.left.toOption.collect {
+              case GiteaError.TransportError(cause: TimeoutException) => cause.getMessage
+            }
+            assertTrue(stallMessage == Some("Gitea download produced no data for PT0.2S"))
           }
       } @@ TestAspect.withLiveClock,
       test("caps an endless non-2xx error body instead of reading it whole") {
@@ -227,7 +230,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       test("does not follow redirects when a one-time password is set") {
         // sttp strips Authorization on a redirect but forwards X-Gitea-OTP.
         // The buffered builders already refuse; this path sends basicRequest itself.
-        def observed(downloadConfig: GiteaConfig): ZIO[Any, GiteaError, (Option[Boolean], Option[String])] =
+        def observed(downloadConfig: GiteaConfig): ZIO[Any, GiteaError, SentDownload] =
           val body: ZStream[Any, Throwable, Byte] = ZStream.empty
           for
             followRedirects <- Ref.make(Option.empty[Boolean])
@@ -241,14 +244,14 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
             _ <- ZioGiteaDownloads(downloadConfig, backend).rawFile("alice", "api", "README.md").runDrain
             followed <- followRedirects.get
             sentOtp <- otpHeader.get
-          yield (followed, sentOtp)
+          yield SentDownload(followed, sentOtp)
 
         for
           withOtp <- observed(config.withOtp(Some("123456")))
           withoutOtp <- observed(config)
         yield assertTrue(
-          withOtp == (Some(false), Some("123456")),
-          withoutOtp == (Some(true), None)
+          withOtp == SentDownload(followRedirects = Some(false), otpHeader = Some("123456")),
+          withoutOtp == SentDownload(followRedirects = Some(true), otpHeader = None)
         )
       },
       test("sends the raw file request its descriptor names") {
@@ -270,3 +273,6 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         )
       }
     ) @@ TestAspect.timeout(60.seconds)
+
+  /** What a download request carried that decides whether a one-time password can leak on a redirect. */
+  private final case class SentDownload(followRedirects: Option[Boolean], otpHeader: Option[String])

@@ -73,12 +73,7 @@ private[gitea4s] object ClientSpecFixtures:
 
   /** Waits until `count` retry sleeps that are not in `baseline` are pending. */
   def awaitRetrySleeps(count: Int, baseline: List[Instant]): UIO[Unit] =
-    Clock.instant.flatMap { now =>
-      val latestRetryDeadline = now.plus(retryDelayCap)
-      awaitUntil(TestClock.sleeps)(
-        _.diff(baseline).count(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)) >= count
-      )
-    }
+    Clock.instant.flatMap(now => awaitUntil(pendingRetryDeadlines(now))(_.diff(baseline).size >= count))
 
   /** Waits until a sleep ending within `window` of now is pending, ignoring longer ones such as the attempt timeout. */
   def awaitSleepWithin(window: Duration): UIO[Unit] =
@@ -122,12 +117,12 @@ private[gitea4s] object ClientSpecFixtures:
 
   /** Waits for a retry sleep to be pending and returns the earliest such deadline. */
   private def nextRetryDeadline: UIO[Instant] =
-    Clock.instant.flatMap { now =>
-      val latestRetryDeadline = now.plus(retryDelayCap)
-      val pendingRetryDeadlines =
-        TestClock.sleeps.map(_.filter(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)))
-      (ZIO.yieldNow *> pendingRetryDeadlines).repeatUntil(_.nonEmpty).map(_.min)
-    }
+    Clock.instant.flatMap(now => (ZIO.yieldNow *> pendingRetryDeadlines(now)).repeatUntil(_.nonEmpty).map(_.min))
+
+  /** The pending sleeps that end after `now` but before the retry delay cap, i.e. retry backoffs. */
+  private def pendingRetryDeadlines(now: Instant): UIO[List[Instant]] =
+    val latestRetryDeadline = now.plus(retryDelayCap)
+    TestClock.sleeps.map(_.filter(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)))
 
   /** Polls `probe` until `done` holds, yielding before each poll so the fiber under test can progress. */
   private def awaitUntil[A](probe: UIO[A])(done: A => Boolean): UIO[Unit] =

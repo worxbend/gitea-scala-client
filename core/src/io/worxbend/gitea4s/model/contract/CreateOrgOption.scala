@@ -4,6 +4,9 @@ import zio.json.*
 
 /** CreateOrgOption options for creating an organization
   *
+  * Required on the wire: `username`. Construct with named arguments; optional fields default to `None` and are omitted
+  * from the JSON.
+  *
   * @param description The description of the organization
   * @param email The email address of the organization
   * @param fullName The full display name of the organization

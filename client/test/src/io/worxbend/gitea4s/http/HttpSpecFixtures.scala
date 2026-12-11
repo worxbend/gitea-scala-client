@@ -1,10 +1,11 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.GiteaConfig
+import io.worxbend.gitea4s.ClientSpecFixtures.{hasJsonFields, taskStub}
+import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.model.Auth
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub, SyncBackendStub}
-import sttp.model.StatusCode
+import sttp.client4.testing.{BackendStub, ResponseStub, StubBody, SyncBackendStub}
+import sttp.model.{Method, StatusCode}
 import zio.{Semaphore, UIO, Unsafe, ZIO}
 import zio.json.*
 import zio.json.ast.Json
@@ -19,6 +20,27 @@ private[gitea4s] object HttpSpecFixtures:
   /** A synchronous backend that answers every request with `body` and `code`. */
   def respond(body: String, code: StatusCode = StatusCode.Ok): SyncBackendStub =
     BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, code))
+
+  /** A predicate a facade stub routes requests on. */
+  type RequestRoute = GenericRequest[?, ?] => Boolean
+
+  /** A facade client answering each request with the response of its first matching route.
+    *
+    * Anything unmatched gets a 500, never a 404, so a misrouted call cannot pass as "not found".
+    */
+  def facadeClient(routes: (RequestRoute, Response[StubBody])*): GiteaClient =
+    val routed = routes.foldLeft(taskStub) { case (stub, (route, response)) =>
+      stub.whenRequestMatches(route).thenRespond(response)
+    }
+    GiteaClient.fromBackend(config.withMaxRetries(0), routed.whenAnyRequest.thenRespondServerError())
+
+  /** Whether `request` uses `method` on a URI path ending with `path`. */
+  def isCall(method: Method, path: List[String])(request: GenericRequest[?, ?]): Boolean =
+    request.method == method && request.uri.path.endsWith(path)
+
+  /** Like `isCall`, and the JSON body also holds every field of `expectedFields`. */
+  def isJsonCall(method: Method, path: List[String], expectedFields: String)(request: GenericRequest[?, ?]): Boolean =
+    isCall(method, path)(request) && hasJsonFields(request, expectedFields)
 
   /** The serialized body of `request`, or its debug form when it is not a string body. */
   def stringBody(request: Request[?]): String =

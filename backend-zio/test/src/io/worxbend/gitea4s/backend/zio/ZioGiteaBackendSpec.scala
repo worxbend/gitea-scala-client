@@ -1,11 +1,11 @@
 package io.worxbend.gitea4s.backend.zio
 
-import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import sttp.model.Uri
-import zio.{Exit, IO, UIO, ZIO, ZLayer, durationInt}
+import zio.{Chunk, Exit, IO, UIO, ZIO, ZLayer, durationInt}
 import zio.test.*
 
 import java.net.InetSocketAddress
@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private val expectedUser = User(id = Some(42L), login = Some("octo"))
+  private val currentUserBody = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
   private val basicCredential =
     s"Basic ${Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))}"
 
@@ -56,15 +57,22 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
 
           withBorrowedClient(HttpClient.newHttpClient()) { httpClient =>
             for
-              bytes <- ZIO
-                .serviceWithZIO[GiteaDownloads](_.rawFile("alice", "api", "README.md").runCollect)
-                .provideLayer(ZLayer.succeed(config) >>> ZioGiteaBackend.downloadsUsingClient(httpClient))
+              bytes <- rawReadme.provideLayer(
+                ZLayer.succeed(config) >>> ZioGiteaBackend.downloadsUsingClient(httpClient)
+              )
               request <- server.lastRequest
-            yield assertTrue(
-              request.map(_.path).contains("/api/v1/repos/alice/api/raw/README.md"),
-              bytes.nonEmpty
-            )
+            yield assertTrue(request.map(_.path).contains(rawReadmePath), bytes == Chunk.fromArray(currentUserBody))
           }
+        }
+      },
+      test("streams a raw file through the scoped live downloads layer") {
+        withLocalServer { server =>
+          for
+            bytes <- rawReadme.provideLayer(
+              ZioGiteaBackend.downloadsConfigured(GiteaConfig.default(server.url, Auth.Anonymous))
+            )
+            request <- server.lastRequest
+          yield assertTrue(request.map(_.path).contains(rawReadmePath), bytes == Chunk.fromArray(currentUserBody))
         }
       },
       test("dies building a borrowed-client layer when the client follows redirects itself") {
@@ -105,6 +113,11 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         }
       }
     ) @@ TestAspect.timeout(60.seconds)
+
+  private val rawReadmePath = "/api/v1/repos/alice/api/raw/README.md"
+
+  private val rawReadme: ZIO[GiteaDownloads, GiteaError, Chunk[Byte]] =
+    ZIO.serviceWithZIO[GiteaDownloads](_.rawFile("alice", "api", "README.md").runCollect)
 
   /** The defect message a borrowed-client layer died with, if it died. */
   private def redirectRejection(exit: Exit[Nothing, ?]): Option[String] =
@@ -169,26 +182,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         val _ = server.createContext(
           "/",
           exchange =>
-            lastRequest.set(
-              Some(
-                RecordedRequest(
-                  exchange.getRequestMethod,
-                  exchange.getRequestURI.getPath,
-                  Option(exchange.getRequestHeaders.getFirst("Authorization"))
-                )
-              )
-            )
-            answer match
-              case ServerAnswer.CurrentUser =>
-                val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
-                exchange.sendResponseHeaders(200, body.length.toLong)
-                val out = exchange.getResponseBody
-                try out.write(body)
-                finally out.close()
-              case ServerAnswer.RedirectTo(location) =>
-                exchange.getResponseHeaders.set("Location", location.toString)
-                exchange.sendResponseHeaders(302, -1L)
-                exchange.close()
+            lastRequest.set(Some(recordedRequest(exchange)))
+            respond(exchange, answer)
         )
         server.start()
         server
@@ -196,3 +191,22 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
     )(server => ZIO.attemptBlocking(server.stop(0)).orDie)(server =>
       use(LocalServer(Uri.unsafeParse(s"http://127.0.0.1:${server.getAddress.getPort}/"), lastRequest))
     )
+
+  private def recordedRequest(exchange: HttpExchange): RecordedRequest =
+    RecordedRequest(
+      exchange.getRequestMethod,
+      exchange.getRequestURI.getPath,
+      Option(exchange.getRequestHeaders.getFirst("Authorization"))
+    )
+
+  private def respond(exchange: HttpExchange, answer: ServerAnswer): Unit =
+    answer match
+      case ServerAnswer.CurrentUser =>
+        exchange.sendResponseHeaders(200, currentUserBody.length.toLong)
+        val out = exchange.getResponseBody
+        try out.write(currentUserBody)
+        finally out.close()
+      case ServerAnswer.RedirectTo(location) =>
+        exchange.getResponseHeaders.set("Location", location.toString)
+        exchange.sendResponseHeaders(302, -1L)
+        exchange.close()

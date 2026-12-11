@@ -4,7 +4,7 @@ import java.time.Instant
 
 import zio.json.*
 
-/** The `FileCommitResponse` contract definition.
+/** `FileCommitResponse` appears only nested inside other contract models.
   *
   * @param htmlUrl HTMLURL is the web URL for viewing this commit
   * @param message Message is the commit message

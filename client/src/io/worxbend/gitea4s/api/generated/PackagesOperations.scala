@@ -20,7 +20,16 @@ import zio.{Chunk, IO}
   * follow further pages, even when they take `page` and `limit`.
   */
 trait PackagesOperations:
-  /** Gets all packages of an owner. `GET /packages/{owner}`. */
+  /** Gets all packages of an owner. `GET /packages/{owner}`.
+    *
+    * @param owner owner of the packages
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param type package type filter. Allowed values: `alpine`, `cargo`, `chef`, `composer`, `conan`, `conda`,
+    *   `container`, `cran`, `debian`, `generic`, `go`, `helm`, `maven`, `npm`, `nuget`, `pub`, `pypi`, `rpm`,
+    *   `rubygems`, `swift`, `terraform`, `vagrant`.
+    * @param q name filter
+    */
   def listPackages(
       owner: String,
       page: Option[Int] = None,
@@ -28,7 +37,14 @@ trait PackagesOperations:
       `type`: Option[contract.PackageType] = None,
       q: Option[String] = None
   ): IO[GiteaError, Chunk[contract.Package]]
-  /** Gets all versions of a package. `GET /packages/{owner}/{type}/{name}`. */
+  /** Gets all versions of a package. `GET /packages/{owner}/{type}/{name}`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def listPackageVersions(
       owner: String,
       `type`: String,
@@ -36,19 +52,58 @@ trait PackagesOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Package]]
-  /** Delete a package. `DELETE /packages/{owner}/{type}/{name}`. */
+  /** Delete a package. `DELETE /packages/{owner}/{type}/{name}`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    */
   def deletePackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit]
-  /** Gets the latest version of a package. `GET /packages/{owner}/{type}/{name}/-/latest`. */
+  /** Gets the latest version of a package. `GET /packages/{owner}/{type}/{name}/-/latest`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    */
   def getLatestPackageVersion(owner: String, `type`: String, name: String): IO[GiteaError, contract.Package]
-  /** Link a package to a repository. `POST /packages/{owner}/{type}/{name}/-/link/{repo_name}`. */
+  /** Link a package to a repository. `POST /packages/{owner}/{type}/{name}/-/link/{repo_name}`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param repoName name of the repository to link.
+    */
   def linkPackage(owner: String, `type`: String, name: String, repoName: String): IO[GiteaError, Unit]
-  /** Unlink a package from a repository. `POST /packages/{owner}/{type}/{name}/-/unlink`. */
+  /** Unlink a package from a repository. `POST /packages/{owner}/{type}/{name}/-/unlink`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    */
   def unlinkPackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit]
-  /** Gets a package. `GET /packages/{owner}/{type}/{name}/{version}`. */
+  /** Gets a package. `GET /packages/{owner}/{type}/{name}/{version}`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param version version of the package
+    */
   def getPackage(owner: String, `type`: String, name: String, version: String): IO[GiteaError, contract.Package]
-  /** Delete a package version. `DELETE /packages/{owner}/{type}/{name}/{version}`. */
+  /** Delete a package version. `DELETE /packages/{owner}/{type}/{name}/{version}`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param version version of the package
+    */
   def deletePackageVersion(owner: String, `type`: String, name: String, version: String): IO[GiteaError, Unit]
-  /** Gets all files of a package. `GET /packages/{owner}/{type}/{name}/{version}/files`. */
+  /** Gets all files of a package. `GET /packages/{owner}/{type}/{name}/{version}/files`.
+    *
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param version version of the package
+    */
   def listPackageFiles(
       owner: String,
       `type`: String,

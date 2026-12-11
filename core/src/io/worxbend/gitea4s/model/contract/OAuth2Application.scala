@@ -4,7 +4,7 @@ import java.time.Instant
 
 import zio.json.*
 
-/** The `OAuth2Application` contract definition.
+/** `OAuth2Application` carries credentials, so its `toString` hides all values.
   *
   * @param clientId The client ID of the OAuth2 application
   * @param clientSecret The client secret of the OAuth2 application

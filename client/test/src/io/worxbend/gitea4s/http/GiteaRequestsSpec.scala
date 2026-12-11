@@ -3313,6 +3313,22 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           HttpSpecFixtures.stringBody(withBody) == """{"name":"repo"}"""
         )
       },
+      test("withJsonBody stops following redirects when a one-time password is configured") {
+        val base = basicRequest.get(uri"https://gitea.example/root/api/v1/user").response(asStringAlways)
+        val withOtp = GiteaRequests.withJsonBody(otpConfig, base, "{}")
+
+        assertTrue(
+          !withOtp.options.followRedirects,
+          withOtp.header("X-Gitea-OTP").contains("123456")
+        )
+      },
+      test("withJsonBody keeps the incoming redirect setting without a one-time password") {
+        val base = basicRequest.get(uri"https://gitea.example/root/api/v1/user").response(asStringAlways)
+        val following = GiteaRequests.withJsonBody(noOtpConfig, base, "{}")
+        val notFollowing = GiteaRequests.withJsonBody(noOtpConfig, base.followRedirects(false), "{}")
+
+        assertTrue(following.options.followRedirects, !notFollowing.options.followRedirects)
+      },
       test("builds schema-traceable edit issue request with JSON body") {
         val body = EditIssue(
           title = Some("Retitle"),

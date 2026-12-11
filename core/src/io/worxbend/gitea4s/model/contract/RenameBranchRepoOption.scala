@@ -6,6 +6,9 @@ import zio.json.*
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.RenameBranchRepoOption`.
   *
+  * Required on the wire: `name`. Construct with named arguments; optional fields default to `None` and are omitted from
+  * the JSON.
+  *
   * @param name New branch name
   */
 final case class RenameBranchRepoOption(

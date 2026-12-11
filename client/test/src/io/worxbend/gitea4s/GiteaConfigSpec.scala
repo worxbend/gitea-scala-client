@@ -1,7 +1,9 @@
 package io.worxbend.gitea4s
 
+import com.typesafe.config.ConfigFactory
 import io.worxbend.gitea4s.http.HttpSpecFixtures
 import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.observability.GiteaObserver
 import sttp.model.Uri
 import sttp.model.Uri.UriContext
 import zio.ZIO
@@ -545,16 +547,20 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           config.baseUrl == withUserInfo
         )
       },
-      test("builder methods produce the same config as copy") {
+      test("each builder sets only its own field") {
         val config = GiteaConfig.withToken(uri, "t")
+        val otherUrl = uri"https://other.example"
+        val observer: GiteaObserver = _ => ZIO.unit
 
         assertTrue(
-          config.withPageSize(17).pageSize == 17,
-          config.withMaxRetries(9).maxRetries == 9,
-          config.withTimeout(2.seconds).timeout == 2.seconds,
-          config.withUserAgent(None).userAgent.isEmpty,
-          config.withOtp(Some("999")).otp.contains("999"),
-          config.withAuth(Auth.Anonymous).auth == Auth.Anonymous
+          config.withBaseUrl(otherUrl) == config.copy(baseUrl = otherUrl),
+          config.withAuth(Auth.Anonymous) == config.copy(auth = Auth.Anonymous),
+          config.withTimeout(2.seconds) == config.copy(timeout = 2.seconds),
+          config.withPageSize(17) == config.copy(pageSize = 17),
+          config.withUserAgent(None) == config.copy(userAgent = None),
+          config.withOtp(Some("999")) == config.copy(otp = Some("999")),
+          config.withMaxRetries(9) == config.copy(maxRetries = 9),
+          config.withObserver(observer) == config.copy(observer = observer)
         )
       },
       test("derives request headers once per config") {
@@ -592,6 +598,42 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           )
 
         assertTrue(result == Left(GiteaConfigError.InvalidConfig("gitea4s.max-retries", "must be zero or a positive integer")))
+      },
+      test("reports a missing HOCON section") {
+        val result = GiteaConfig.fromTypesafeString("other.url = \"https://gitea.example\"")
+
+        assertTrue(result == Left(GiteaConfigError.MissingRequiredConfig("gitea4s")))
+      },
+      test("reports a HOCON section without url") {
+        val result = GiteaConfig.fromTypesafeString("gitea4s.token = \"t\"")
+
+        assertTrue(result == Left(GiteaConfigError.MissingRequiredConfig("gitea4s.url")))
+      },
+      test("names a setting under a custom HOCON path in errors") {
+        val result = GiteaConfig.fromTypesafeString(
+          """app.gitea { url = "https://gitea.example", page-size = 0 }""",
+          "app.gitea"
+        )
+
+        assertTrue(result == Left(GiteaConfigError.InvalidConfig("app.gitea.page-size", "must be a positive integer")))
+      },
+      test("rejects a HOCON integer setting of the wrong type") {
+        val result = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", page-size = "many" }"""
+        )
+
+        assertTrue(result == Left(GiteaConfigError.InvalidConfig("gitea4s.page-size", "must be an integer")))
+      },
+      test("rejects an unparsable environment duration") {
+        val result = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "abc"))
+
+        assertTrue(result == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, timeoutReason)))
+      },
+      test("reads a parsed Config the same as the equivalent HOCON string") {
+        val hocon = """gitea4s { url = "https://gitea.example", token = "t", page-size = 7 }"""
+        val parsed = GiteaConfig.fromTypesafeConfig(ConfigFactory.parseString(hocon))
+
+        assertTrue(parsed.isRight, parsed == GiteaConfig.fromTypesafeString(hocon))
       }
     ) @@ TestAspect.sequential
 
@@ -601,12 +643,12 @@ object GiteaConfigSpec extends ZIOSpecDefault:
 
   private val timeoutReason = "must be a finite duration between 1ms and 24 days such as 30s"
 
-  /** The rendered failure, so a test can assert that no secret value leaks into it. */
   private def baseUrlFromEnv(raw: String): Either[GiteaConfigError, Uri] =
     GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> raw)).map(_.baseUrl)
 
   private def baseUrlFromHocon(raw: String): Either[GiteaConfigError, Uri] =
     GiteaConfig.fromTypesafeString(s"""gitea4s.url = "$raw"""").map(_.baseUrl)
 
+  /** The rendered failure, so a test can assert that no secret value leaks into it. */
   private def failureText(result: Either[GiteaConfigError, GiteaConfig]): String =
     result.left.toOption.fold("")(_.message)

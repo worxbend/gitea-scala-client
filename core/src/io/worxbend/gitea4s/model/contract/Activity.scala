@@ -4,7 +4,8 @@ import java.time.Instant
 
 import zio.json.*
 
-/** The `Activity` contract definition.
+/** Read or sent by `orgListActivityFeeds`, `repoListActivityFeeds`, `orgListTeamActivityFeeds`,
+  * `userListActivityFeeds`.
   *
   * @param actUserId The ID of the user who performed the action
   * @param commentId The ID of the comment associated with the activity (if applicable)

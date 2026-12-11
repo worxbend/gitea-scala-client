@@ -6,6 +6,9 @@ import zio.json.*
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.CreateBranchRepoOption`.
   *
+  * Required on the wire: `newBranchName`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param newBranchName Name of the branch to create
   * @param oldBranchName Deprecated: true Name of the old branch to create from
   * @param oldRefName Name of the old branch/tag/commit to create from

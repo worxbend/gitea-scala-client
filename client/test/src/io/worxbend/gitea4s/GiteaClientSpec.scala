@@ -2644,10 +2644,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           decodeResult <- decodeClient.repos.combinedStatusByRef("alice", "api", "main").either
           transportResult <- transportClient.repos.statusesByRef("alice", "api", "main").runCollect.either
         yield assertTrue(
-          decodeResult.left.exists {
-            case GiteaError.DecodeError(_, body) => body == decodeBody
-            case _ => false
-          },
+          decodeResult.left.toOption.collect { case GiteaError.DecodeError(_, body) => body } == Some(decodeBody),
           transportResult == Left(GiteaError.TransportError(failure))
         )
       },

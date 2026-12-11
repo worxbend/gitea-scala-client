@@ -6,6 +6,9 @@ import zio.json.*
   *
   * Hand-written counterpart: `io.worxbend.gitea4s.model.UpdateBranchRepoOption`.
   *
+  * Required on the wire: `newCommitId`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param force Force update even if the change is not a fast-forward
   * @param newCommitId New commit SHA (or any ref) the branch should point to
   * @param oldCommitId Expected old commit SHA of the branch; if provided it must match the current tip

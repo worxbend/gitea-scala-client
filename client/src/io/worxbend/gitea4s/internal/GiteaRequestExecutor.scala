@@ -102,10 +102,12 @@ final class GiteaRequestExecutor(
     * an offer to a full `Queue`. `disconnect` puts the callback on its own
     * fiber so the timeout can interrupt it rather than wait for the next yield.
     * Observer failures are swallowed: telemetry must not change the result.
+    * `suspendSucceed` turns an observer that throws while building its effect
+    * into a defect the same `catchAllCause` swallows.
     */
   private def notifyObserver(event: RequestEvent): UIO[Unit] =
-    observer
-      .onComplete(event)
+    ZIO
+      .suspendSucceed(observer.onComplete(event))
       .disconnect
       .timeout(GiteaRequestExecutor.observerBudget)
       .catchAllCause(_ => ZIO.unit)

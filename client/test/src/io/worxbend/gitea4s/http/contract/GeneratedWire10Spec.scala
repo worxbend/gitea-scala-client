@@ -167,5 +167,69 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
+      },
+      test("adminRunnerRegistrationToken") {
+        val built = GeneratedActionsRequests.adminRunnerRegistrationToken(config)
+        val request = built.request
+        val body = "{\"token\":\"example\"}"
+        val decoded = decodeAt(built, body, StatusCode(200))
+        assertTrue(
+          request.method == sttp.model.Method.POST,
+          request.uri.copy(querySegments = Nil).toString == "https://gitea.example/root/api/v1/admin/actions/runners/registration-token",
+          request.header("Authorization").contains("token secret"),
+          built.retryable == false,
+          decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          request.uri.paramsSeq == Seq(),
+          request.body == NoBody
+        )
+      },
+      test("orgRunnerRegistrationToken") {
+        val built = GeneratedActionsRequests.orgRunnerRegistrationToken(config, "space name")
+        val request = built.request
+        val body = "{\"token\":\"example\"}"
+        val decoded = decodeAt(built, body, StatusCode(200))
+        assertTrue(
+          request.method == sttp.model.Method.POST,
+          request.uri.copy(querySegments = Nil).toString == "https://gitea.example/root/api/v1/orgs/space%20name/actions/runners/registration-token",
+          request.header("Authorization").contains("token secret"),
+          built.retryable == false,
+          decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          request.uri.paramsSeq == Seq(),
+          request.body == NoBody
+        )
+      },
+      test("repoRunnerRegistrationToken") {
+        val built = GeneratedActionsRequests.repoRunnerRegistrationToken(config, "space name", "space name")
+        val request = built.request
+        val body = "{\"token\":\"example\"}"
+        val decoded = decodeAt(built, body, StatusCode(200))
+        assertTrue(
+          request.method == sttp.model.Method.POST,
+          request.uri.copy(querySegments = Nil).toString == "https://gitea.example/root/api/v1/repos/space%20name/space%20name/actions/runners/registration-token",
+          request.header("Authorization").contains("token secret"),
+          built.retryable == false,
+          decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          request.uri.paramsSeq == Seq(),
+          request.body == NoBody
+        )
+      },
+      test("userRunnerRegistrationToken") {
+        val built = GeneratedActionsRequests.userRunnerRegistrationToken(config)
+        val request = built.request
+        val body = "{\"token\":\"example\"}"
+        val decoded = decodeAt(built, body, StatusCode(200))
+        assertTrue(
+          request.method == sttp.model.Method.POST,
+          request.uri.copy(querySegments = Nil).toString == "https://gitea.example/root/api/v1/user/actions/runners/registration-token",
+          request.header("Authorization").contains("token secret"),
+          built.retryable == false,
+          decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          request.uri.paramsSeq == Seq(),
+          request.body == NoBody
+        )
       }
     )

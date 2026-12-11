@@ -2411,5 +2411,15 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
           decoded.flatMap(value => value.toJson.fromJson[WikiPageMetaData]) == decoded,
           roundTripFields[WikiPageMetaData](json).contains(expected)
         )
+      },
+      test("RunnerRegistrationToken") {
+        val json = "{\"token\":\"example\"}"
+        val decoded = json.fromJson[RunnerRegistrationToken]
+        val expected = Set("token")
+        assertTrue(
+          decoded.isRight,
+          decoded.flatMap(value => value.toJson.fromJson[RunnerRegistrationToken]) == decoded,
+          roundTripFields[RunnerRegistrationToken](json).contains(expected)
+        )
       }
     )

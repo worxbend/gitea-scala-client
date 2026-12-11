@@ -2089,3 +2089,7 @@ Value: integer.
 - `last_commit` — `contract.WikiCommit` (optional)
 - `sub_url` — string (optional)
 - `title` — string (optional)
+
+## `RunnerRegistrationToken`
+
+- `token` — string (required)

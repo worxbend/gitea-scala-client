@@ -88,6 +88,15 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
               Left(GiteaResponseMapper.toError(raw("7", StatusCode.NotFound)))
           )
         },
+        test("decodeUnitAt and decodeStringAt reject a non-2xx status even when it is accepted") {
+          val notFound = raw("7", StatusCode.NotFound)
+          val expected = GiteaResponseMapper.toError(notFound)
+
+          assertTrue(
+            GiteaResponseMapper.decodeUnitAt(notFound, Set(StatusCode.NotFound)) == Left(expected),
+            GiteaResponseMapper.decodeStringAt(notFound, StatusCode.NotFound) == Left(expected)
+          )
+        },
         test("decodeOptionalJsonAt reads absent statuses as None and present ones as the body") {
           def decode(status: StatusCode) =
             GiteaResponseMapper.decodeOptionalJsonAt[Int](raw("7", status), Set(StatusCode.Ok), Set(StatusCode.NoContent))
@@ -248,9 +257,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val before = java.time.Instant.now()
           val error = GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "60"))
           val after = java.time.Instant.now()
-          val retryAt = error match
-            case GiteaError.RateLimited(at, _) => at
-            case _                             => None
+          val retryAt = Some(error).collect { case GiteaError.RateLimited(at, _) => at }.flatten
 
           assertTrue(retryAt.exists(at => !at.isBefore(before.plusSeconds(60)) && !at.isAfter(after.plusSeconds(60))))
         },
@@ -373,6 +380,12 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val error = GiteaResponseMapper.toError(raw(body, StatusCode.InternalServerError))
 
           assertTrue(error == GiteaError.ServerError(500, "x" * 8192))
+        },
+        test("caps an error body at GiteaError.maxBodyChars") {
+          val body = "x" * (GiteaError.maxBodyChars + 1)
+          val error = GiteaResponseMapper.toError(raw(body, StatusCode.InternalServerError))
+
+          assertTrue(error == GiteaError.ServerError(500, "x" * GiteaError.maxBodyChars))
         },
         test("falls back to the status code when no message and no status text exist") {
           val response = raw("<html>missing</html>", StatusCode.NotFound).copy(statusText = "")

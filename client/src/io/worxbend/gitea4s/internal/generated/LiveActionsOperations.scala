@@ -549,3 +549,18 @@ trait LiveActionsOperations extends ActionsOperations:
 
   override def deleteUserVariable(variablename: String): IO[GiteaError, Unit] =
     executor.send(GeneratedActionsRequests.deleteUserVariable(config, variablename = variablename))
+
+  override def adminRunnerRegistrationToken(): IO[GiteaError, contract.RunnerRegistrationToken] =
+    executor.send(GeneratedActionsRequests.adminRunnerRegistrationToken(config))
+
+  override def orgRunnerRegistrationToken(org: String): IO[GiteaError, contract.RunnerRegistrationToken] =
+    executor.send(GeneratedActionsRequests.orgRunnerRegistrationToken(config, org = org))
+
+  override def repoRunnerRegistrationToken(
+      owner: String,
+      repo: String
+  ): IO[GiteaError, contract.RunnerRegistrationToken] =
+    executor.send(GeneratedActionsRequests.repoRunnerRegistrationToken(config, owner = owner, repo = repo))
+
+  override def userRunnerRegistrationToken(): IO[GiteaError, contract.RunnerRegistrationToken] =
+    executor.send(GeneratedActionsRequests.userRunnerRegistrationToken(config))

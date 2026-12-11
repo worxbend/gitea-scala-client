@@ -24,8 +24,17 @@ object ActionsSpec extends ZIOSpecDefault:
           """{"total_count":3,"workflow_runs":[{"id":17,"run_attempt":2,"previous_attempt_url":"/attempts/1","pull_requests":[{"number":4,"head":{"ref":"feature","repo":{"id":42}}}]}]}"""
         )
         val result = built.decode(request.send(backend))
-        val firstPullRequest = result.toOption.flatMap(_.workflowRuns).flatMap(_.headOption)
-          .flatMap(_.pullRequests).flatMap(_.headOption)
+        val headRepoId =
+          for
+            response <- result.toOption
+            runs <- response.workflowRuns
+            firstRun <- runs.headOption
+            pullRequests <- firstRun.pullRequests
+            firstPullRequest <- pullRequests.headOption
+            head <- firstPullRequest.head
+            repo <- head.repo
+            id <- repo.id
+          yield id
 
         assertTrue(
           request.method == Method.GET,
@@ -38,7 +47,7 @@ object ActionsSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable,
           result.map(_.totalCount) == Right(Some(3L)),
-          firstPullRequest.flatMap(_.head).flatMap(_.repo).flatMap(_.id) == Some(42L)
+          headRepoId.contains(42L)
         )
       },
       test("fetches a specific attempt and preserves run metadata") {
@@ -50,25 +59,33 @@ object ActionsSpec extends ZIOSpecDefault:
         assertTrue(
           request.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/actions/runs/17/attempts/2",
           result.map(_.runAttempt) == Right(Some(2L)),
-          result.toOption.flatMap(_.headRepository).flatMap(_.name) == Some("repo")
+          result.toOption.flatMap(_.headRepository).flatMap(_.name).contains("repo")
         )
       },
       test("lists attempt jobs with pagination filters and nested steps") {
         val built = GiteaRequests.listWorkflowRunAttemptJobs(
-          config, "owner", "repo", 17, 2, WorkflowAttemptJobsParams(Some("completed"), Some(3), Some(5))
+          config, "owner", "repo", 17, 2, WorkflowAttemptJobsParams(status = Some("completed"), page = Some(3), limit = Some(5))
         )
         val request = built.request
         val backend = respond(
           """{"total_count":12,"jobs":[{"id":7,"run_attempt":2,"labels":["linux"],"steps":[{"name":"compile","number":1}]}]}"""
         )
         val result = built.decode(request.send(backend))
+        val firstStepName =
+          for
+            response <- result.toOption
+            jobs <- response.jobs
+            firstJob <- jobs.headOption
+            steps <- firstJob.steps
+            firstStep <- steps.headOption
+            name <- firstStep.name
+          yield name
 
         assertTrue(
           request.uri.toString.contains("/actions/runs/17/attempts/2/jobs?"),
           request.uri.paramsSeq == Seq("status" -> "completed", "page" -> "3", "limit" -> "5"),
           result.map(_.totalCount) == Right(Some(12L)),
-          result.toOption.flatMap(_.jobs).flatMap(_.headOption).flatMap(_.steps)
-            .flatMap(_.headOption).flatMap(_.name) == Some("compile")
+          firstStepName.contains("compile")
         )
       },
       test("exposes the workflow attempt through the versioned facade and propagates 404") {
@@ -78,6 +95,21 @@ object ActionsSpec extends ZIOSpecDefault:
 
         client.actions.runAttempt("owner", "repo", 17, 2).either.map { result =>
           assertTrue(result == Left(GiteaError.NotFound("Not Found", "")))
+        }
+      },
+      test("the facade lists the jobs of one workflow run attempt with its filters") {
+        val client = facadeClient(
+          (
+            request =>
+              isCall(Method.GET, List("repos", "owner", "repo", "actions", "runs", "7", "attempts", "2", "jobs"))(request) &&
+                request.uri.paramsMap == Map("status" -> "success", "limit" -> "5"),
+            ResponseStub.adjust("""{"total_count":1,"jobs":[{"id":3}]}""")
+          )
+        )
+        val params = WorkflowAttemptJobsParams(status = Some("success"), limit = Some(5))
+
+        client.actions.runAttemptJobs("owner", "repo", 7, 2, params).map { response =>
+          assertTrue(response.totalCount.contains(1L), response.jobs.exists(_.size == 1))
         }
       }
     )

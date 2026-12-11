@@ -2,7 +2,7 @@ package io.worxbend.gitea4s.model.contract
 
 import zio.json.*
 
-/** The `CreatePushMirrorOption` contract definition.
+/** `CreatePushMirrorOption` carries credentials, so its `toString` hides all values.
   *
   * @param interval The sync interval for automatic updates
   * @param remoteAddress The remote repository URL to push to

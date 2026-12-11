@@ -10,8 +10,8 @@ import java.time.Instant
   * the raw body; and `TransportError` preserves the underlying cause.
   *
   * Every `body`, including `DecodeError.body`, is the server response
-  * truncated to at most 8192 characters; a binary error body has at most its
-  * first 8192 bytes decoded. Truncation never splits a character: it stops
+  * truncated to at most [[GiteaError.maxBodyChars]] characters; a binary error
+  * body has at most that many leading bytes decoded. Truncation never splits a character: it stops
   * before a cut UTF-8 sequence or surrogate pair. A message lifted from an
   * error body is bounded the same way; a `DecodeError.message` is the
   * decoder's own description and is not truncated.
@@ -46,6 +46,12 @@ sealed trait GiteaError extends Product with Serializable:
     case _: GiteaError.TransportError => None
 
 object GiteaError:
+  /** The most characters of server-supplied text a `GiteaError` keeps, in `body` and in a lifted `message`.
+    *
+    * Longer server text is cut at this length without splitting a character.
+    */
+  final val maxBodyChars: Int = 8192
+
   /** The 4xx cases that carry a server `message` and `body` and are never retried. */
   private[gitea4s] type StatusFailure = BadRequest | Unauthorized | Forbidden | NotFound | MethodNotAllowed |
     Conflict | PreconditionFailed | UnprocessableEntity | Locked

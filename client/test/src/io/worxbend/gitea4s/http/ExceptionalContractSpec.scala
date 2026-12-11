@@ -27,8 +27,14 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
         case _ => None
     }
 
+  /** The content dispositions of an issue attachment upload named `fileName`. */
+  private def attachmentDispositions(fileName: String): Seq[String] =
+    val namedUpload = AttachmentUpload(fileName, Chunk[Byte](1))
+    val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, namedUpload).request
+    multipartParts(request).map(_.contentDispositionHeaderValue)
+
   def spec =
-    suite("multipart and redirected artifact operations")(
+    suite("exceptional contracts: multipart uploads, binary downloads, generated namespaces and compare formats")(
       test("issue attachment has the correct part, filename, URI, and 201 response") {
         val built = GiteaRequests.issueCreateIssueAttachment(config, "space owner", "repo", 12L, upload, Some("report"))
         val request = built.request
@@ -73,26 +79,16 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
           createdRelease.map(_.id) == Right(Some(9L))
         )
       },
-      test("control characters in the file name are percent-encoded, not written into the part headers") {
-        val hostile = AttachmentUpload("evil\r\nContent-Type: text/html.txt", Chunk[Byte](1))
-        val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, hostile).request
-        val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
+      test("hostile file names are percent-encoded, so they cannot inject part headers or disposition parameters") {
+        val hostileFileNames = List(
+          "evil\r\nContent-Type: text/html.txt" -> """form-data; name="attachment"; filename="evil%0D%0AContent-Type: text/html.txt"""",
+          "a\"; name=\"x\".txt" -> """form-data; name="attachment"; filename="a%22; name=%22x%22.txt"""",
+          "dir\\name\\" -> """form-data; name="attachment"; filename="dir%5Cname%5C""""
+        )
 
-        assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="evil%0D%0AContent-Type: text/html.txt""""))
-      },
-      test("double quotes in the file name are percent-encoded, so they cannot add disposition parameters") {
-        val hostile = AttachmentUpload("a\"; name=\"x\".txt", Chunk[Byte](1))
-        val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, hostile).request
-        val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
+        val (fileNames, expectedDispositions) = hostileFileNames.unzip
 
-        assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="a%22; name=%22x%22.txt""""))
-      },
-      test("backslashes in the file name are percent-encoded, so they cannot escape the closing quote") {
-        val hostile = AttachmentUpload("dir\\name\\", Chunk[Byte](1))
-        val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, hostile).request
-        val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
-
-        assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="dir%5Cname%5C""""))
+        assertTrue(fileNames.map(attachmentDispositions) == expectedDispositions.map(Seq(_)))
       },
       test("artifact download preserves binary bytes and does not invent a JSON response") {
         val built = GiteaRequests.downloadArtifact(config, "space owner", "repo", "id/slash")

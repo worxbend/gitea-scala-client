@@ -21,7 +21,22 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = yaml.safe_load((ROOT / "gitea-v1.27.3.yaml").read_text())
+# The vendored Gitea release the generator reads; ApiReference.gitea1273 names the same document.
+SPEC_VERSION = "1.27.3"
+SPEC_FILE = f"gitea-v{SPEC_VERSION}.yaml"
+SPEC = yaml.safe_load((ROOT / SPEC_FILE).read_text())
+# Bodies Gitea sends that the spec does not model. Runner registration answers 200 with JSON `{"token": ...}`, but
+# the spec only declares a `token` header on a schema-less `RegistrationToken` response.
+SUPPLEMENTARY_DEFINITIONS = {
+    "RunnerRegistrationToken": {
+        "description": "RunnerRegistrationToken is the token a Gitea Actions runner registers with",
+        "type": "object",
+        "required": ["token"],
+        "properties": {"token": {"type": "string", "description": "The registration token"}},
+    },
+}
+# Every definition the generator emits a model for: the spec's own, then the supplementary ones.
+DEFINITIONS = {**SPEC["definitions"], **SUPPLEMENTARY_DEFINITIONS}
 MODELS = ROOT / "core/src/io/worxbend/gitea4s/model/contract"
 CLIENT = ROOT / "client/src/io/worxbend/gitea4s"
 HANDWRITTEN_MODELS = ROOT / "core/src/io/worxbend/gitea4s/model"
@@ -88,7 +103,7 @@ SENSITIVE_FIELD_NAMES = {
 }
 # Fields whose names are too generic to redact everywhere, but which carry a secret in this model.
 SENSITIVE_MODEL_FIELDS = {
-    ("CreateOrUpdateSecretOption", "data"), ("AccessToken", "sha1"),
+    ("CreateOrUpdateSecretOption", "data"), ("AccessToken", "sha1"), ("RunnerRegistrationToken", "token"),
     ("EditHookOption", "config"), ("Hook", "config"),
 }
 # Value-wrapper models whose whole value may carry a secret (hook config holds `secret`).
@@ -253,8 +268,46 @@ def model_doc(name: str, schema: dict) -> str:
     if not paragraphs and not tags:
         return ""
     if not paragraphs:
-        paragraphs.append(f"The `{name}` contract definition.")
+        paragraphs.append(fallback_summary(name, schema))
+    if is_record(schema) and (note := required_fields_note(schema)):
+        paragraphs.append(note)
     return doc_comment("\n\n".join(paragraphs), 0, tags)
+
+
+def fallback_summary(name: str, schema: dict) -> str:
+    """The lead sentence of a model the spec leaves undescribed: its redaction, or the operations that use it."""
+    if is_sensitive_model(name, schema):
+        return f"`{name}` carries credentials, so its `toString` hides all values."
+    users = operations_using_definition().get(name, ())
+    if not users:
+        return f"`{name}` appears only nested inside other contract models."
+    return "Read or sent by " + ", ".join(f"`{operation_id}`" for operation_id in users) + "."
+
+
+def required_fields_note(schema: dict) -> str:
+    """Which fields a record needs on the wire, and how to construct it; empty when every field is optional."""
+    required = required_fields(schema)
+    names = [f"`{camel_name(field)}`" for field in schema["properties"] if field in required]
+    if not names:
+        return ""
+    return (
+        f"Required on the wire: {', '.join(names)}. Construct with named arguments; optional fields default to "
+        "`None` and are omitted from the JSON."
+    )
+
+
+@cache
+def operations_using_definition() -> dict[str, tuple[str, ...]]:
+    """Definition name -> ids of the spec operations whose body or 2xx response is, or lists, that definition."""
+    users: dict[str, list[str]] = {}
+    for _, _, operation in spec_operations():
+        schemas = [p.get("schema", {}) for p in operation.get("parameters", ()) if p["in"] == "body"]
+        schemas += [success_schema(response) or {} for _, response in success_responses(operation)]
+        for schema in schemas:
+            target = schema.get("items", {}) if schema.get("type") == "array" else schema
+            if "$ref" in target and operation["operationId"] not in users.setdefault(ref_name(target), []):
+                users[ref_name(target)].append(operation["operationId"])
+    return {name: tuple(ids) for name, ids in users.items()}
 
 
 def model(name: str, schema: dict) -> str:
@@ -311,7 +364,7 @@ def is_sensitive_model(name: str, schema: dict) -> bool:
 
 def check_redaction_lists() -> None:
     """Fails when a redaction list names something the spec lacks, or a secret-looking field is unclassified."""
-    definitions = SPEC["definitions"]
+    definitions = DEFINITIONS
     properties = {(name, field) for name, schema in definitions.items() for field in schema.get("properties", {})}
     field_names = {field for _, field in properties}
     stale = sorted(SENSITIVE_FIELD_NAMES - field_names)
@@ -348,11 +401,30 @@ def alias_model(name: str, schema: dict) -> str:
     )
 
 
+# Members every case class synthesizes; a field named the same would clash with or shadow them.
+CASE_CLASS_MEMBERS = {
+    "copy", "toString", "hashCode", "equals", "canEqual", "productArity", "productPrefix", "productElement",
+}
+
+
+def check_model_fields(name: str, schema: dict) -> None:
+    """Fails when two wire fields map to one Scala identifier, or one clashes with a case class member."""
+    wire_names: dict[str, list[str]] = {}
+    for field in schema.get("properties", {}):
+        wire_names.setdefault(identifier(field), []).append(field)
+    clashes = {
+        scala_name: wires for scala_name, wires in wire_names.items()
+        if len(wires) > 1 or scala_name in CASE_CLASS_MEMBERS
+    }
+    assert not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}"
+
+
 def generate_models() -> None:
     MODELS.mkdir(parents=True, exist_ok=True)
-    shadowing = set(IMPORTED_TYPES) & set(SPEC["definitions"])
+    shadowing = set(IMPORTED_TYPES) & set(DEFINITIONS)
     assert not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}"
-    for name, schema in SPEC["definitions"].items():
+    for name, schema in DEFINITIONS.items():
+        check_model_fields(name, schema)
         source = model(name, schema)
         text = (
             f"package {CONTRACT_MODEL_PACKAGE}\n\n"
@@ -437,7 +509,7 @@ def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
         name = ref_name(schema)
         if name in visited:
             return {}
-        return sample_value(SPEC["definitions"][name], visited | {name})
+        return sample_value(DEFINITIONS[name], visited | {name})
     kind = schema.get("type")
     if kind == "object":
         if schema.get("additionalProperties") is not None:
@@ -515,7 +587,7 @@ def generate_model_tests() -> None:
     tests = MODEL_SPEC_DIR
     tests.mkdir(parents=True, exist_ok=True)
     cases = []
-    for name, schema in SPEC["definitions"].items():
+    for name, schema in DEFINITIONS.items():
         fixture = sample_value(schema, frozenset({name}))
         checks = ["decoded.isRight", f"decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded"]
         lines = [f"val json = {scala_string(fixture)}", f"val decoded = json.fromJson[{name}]"]
@@ -531,7 +603,7 @@ def generate_model_tests() -> None:
 
     legacy_cases = []
     for name in ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo"):
-        schema = SPEC["definitions"][name]
+        schema = DEFINITIONS[name]
         fixture = scala_string(sample_value(schema, frozenset({name})))
         expected = packed("Set", [json.dumps(field) for field in schema["properties"]], 8)
         legacy_cases.append(spec_case(name, [
@@ -606,7 +678,7 @@ def generate_redaction_tests(tests: Path) -> None:
             f"val rendered = {scala_string(secret_fixture(name, schema))}.fromJson[{name}].map(_.toString)",
             render(redaction_assertion(name), 8),
         ])
-        for name, schema in SPEC["definitions"].items()
+        for name, schema in DEFINITIONS.items()
         if is_sensitive_model(name, schema)
     ]
     redaction_spec = SpecFile(
@@ -618,7 +690,7 @@ def generate_redaction_tests(tests: Path) -> None:
 
 def generate_null_tolerance_tests(tests: Path) -> None:
     cases = []
-    for name, schema in SPEC["definitions"].items():
+    for name, schema in DEFINITIONS.items():
         if not is_record(schema):
             continue
         required = required_fields(schema)
@@ -641,7 +713,7 @@ def generate_required_field_tests(tests: Path) -> None:
     """For each required field: leaving it out fails with zio-json's `(missing)` error, and null fails with an error
     naming that field."""
     cases = []
-    for name, schema in SPEC["definitions"].items():
+    for name, schema in DEFINITIONS.items():
         if not is_record(schema):
             continue
         fixture = sample_value(schema, frozenset({name}))
@@ -727,7 +799,7 @@ def check_generated_dirs() -> None:
     """
     groups = operation_groups()
     expected = {
-        (MODELS, "*.scala"): {f"{name}.scala" for name in SPEC["definitions"]} | {"QueryEnums.scala"} | HANDWRITTEN_MODEL_FILES,
+        (MODELS, "*.scala"): {f"{name}.scala" for name in DEFINITIONS} | {"QueryEnums.scala"} | HANDWRITTEN_MODEL_FILES,
         (CLIENT / "api/generated", "*.scala"): {f"{group}Operations.scala" for group in groups},
         (CLIENT / "internal/generated", "*.scala"): {f"Live{group}Operations.scala" for group in groups},
         (CLIENT / "http", "Generated*.scala"): {"GeneratedEndpoints.scala"} | {f"Generated{group}Requests.scala" for group in groups},
@@ -898,7 +970,26 @@ OPERATION_OVERRIDES: dict[str, dict] = {
         "fixture": "root = true\n",
     },
     "renderMarkdownRaw": {"raw_body": True},
+    # The spec gives no body, so these stay `Unit` for compatibility; RUNNER_TOKEN_COMPANIONS read the token.
+    **{
+        operation_id: {
+            "result": ("Unit", f"response => GiteaResponseMapper.decodeUnitAt(response, {status_set([200])})"),
+        }
+        for operation_id in (
+            "adminCreateRunnerRegistrationToken", "orgCreateRunnerRegistrationToken",
+            "repoCreateRunnerRegistrationToken", "userCreateRunnerRegistrationToken",
+        )
+    },
 }
+# Spec operation -> generated companion that sends the same request and decodes the RunnerRegistrationToken body.
+RUNNER_TOKEN_COMPANIONS = {
+    "adminCreateRunnerRegistrationToken": "adminRunnerRegistrationToken",
+    "orgCreateRunnerRegistrationToken": "orgRunnerRegistrationToken",
+    "repoCreateRunnerRegistrationToken": "repoRunnerRegistrationToken",
+    "userCreateRunnerRegistrationToken": "userRunnerRegistrationToken",
+}
+# Key a companion operation carries naming the spec operation whose GiteaEndpoint it reuses.
+COMPANION_OF = "x-companion-of"
 
 
 def override(operation: dict, key: str, default: object = None) -> object:
@@ -935,6 +1026,11 @@ def success(operation: dict) -> tuple[str, str]:
     typed = [(status, success_schema(response)) for status, response in codes]
     nonempty = [(status, schema) for status, schema in typed if schema is not None]
     if not nonempty:
+        with_headers = [status for status, response in codes if declared_headers(response)]
+        assert not with_headers, (
+            f"{operation['operationId']}: schema-less 2xx responses {with_headers} declare headers that `Unit` "
+            "would drop; add a result override to OPERATION_OVERRIDES"
+        )
         return "Unit", unit_decoder([code for code, _ in codes])
     check_success_schemas(operation, typed)
     code, schema = nonempty[0]
@@ -960,6 +1056,13 @@ def success(operation: dict) -> tuple[str, str]:
     return tpe, f"response => GiteaResponseMapper.decodeJsonAt[{tpe}](response, {status_literal(code)})"
 
 
+def declared_headers(response: dict) -> dict:
+    """The headers a response declares, following a `$ref` to the shared responses."""
+    if "$ref" in response:
+        return SPEC["responses"][ref_name(response)].get("headers", {})
+    return response.get("headers", {})
+
+
 def carries_secrets(schema: dict) -> bool:
     """Whether a success body is, or lists, a model whose `toString` is redacted, so a decode failure must not
     keep the raw body."""
@@ -967,7 +1070,7 @@ def carries_secrets(schema: dict) -> bool:
     if "$ref" not in target:
         return False
     name = ref_name(target)
-    return is_sensitive_model(name, SPEC["definitions"][name])
+    return is_sensitive_model(name, DEFINITIONS[name])
 
 
 def unit_decoder(codes: list[int]) -> str:
@@ -1080,7 +1183,7 @@ def request_method(path: str, method: str, op: dict) -> str:
     params = ("config: GiteaConfig", *(arg.declared() for arg in args_for(op)))
     result_type, decoder = success(op)
     signature = Call(f"def {method_name}", params, f": GiteaRequest[{result_type}] =", step=4)
-    endpoint_ref = f"GeneratedEndpoints.{method_name}"
+    endpoint_ref = f"GeneratedEndpoints.{identifier(op.get(COMPANION_OF, op['operationId']))}"
     if override(op, "binary"):
         call = Call("GiteaRequests.binaryFromContract", ("config", endpoint_ref, path_expr(path, op), query_expr(op)))
     else:
@@ -1133,7 +1236,41 @@ def grouped(operations: Iterable[tuple[str, str, dict]]) -> dict[str, list[tuple
 
 
 def operation_groups() -> dict[str, list[tuple[str, str, dict]]]:
-    return grouped(remaining_operations())
+    return grouped(generated_operations())
+
+
+def generated_operations() -> tuple[tuple[str, str, dict], ...]:
+    """Every operation the generator emits a method for: the spec-owned ones, then their companions."""
+    return (*remaining_operations(), *companion_operations())
+
+
+@cache
+def companion_operations() -> tuple[tuple[str, str, dict], ...]:
+    """A token-returning companion of each RUNNER_TOKEN_COMPANIONS operation, sharing its route and endpoint."""
+    owned = {operation["operationId"]: (path, method, operation) for path, method, operation in remaining_operations()}
+    missing = sorted(set(RUNNER_TOKEN_COMPANIONS) - set(owned))
+    assert not missing, f"RUNNER_TOKEN_COMPANIONS names operations the generator does not own: {missing}"
+    companions = []
+    for operation_id, companion_id in RUNNER_TOKEN_COMPANIONS.items():
+        path, method, operation = owned[operation_id]
+        failures = {
+            status: response for status, response in operation["responses"].items() if not status.startswith("2")
+        }
+        companion = {
+            **operation,
+            "operationId": companion_id,
+            COMPANION_OF: operation_id,
+            "summary": f"{operation['summary']}, returning the token",
+            "responses": {
+                "200": {
+                    "description": "RunnerRegistrationToken",
+                    "schema": {"$ref": "#/definitions/RunnerRegistrationToken"},
+                },
+                **failures,
+            },
+        }
+        companions.append((path, method, companion))
+    return tuple(companions)
 
 
 def documented_operations() -> list[tuple[str, str, dict]]:
@@ -1149,7 +1286,17 @@ def documented_operations() -> list[tuple[str, str, dict]]:
 def scaladoc(method: str, path: str, op: dict) -> str:
     summary = doc_text(op.get("summary", "")).rstrip(".")
     lead = f"{summary}. " if summary else ""
-    return doc_comment(f"{lead}`{method} {path}`.{optional_result_note(op)}", 2)
+    return doc_comment(f"{lead}`{method} {path}`.{optional_result_note(op)}", 2, param_tags(op))
+
+
+def param_tags(op: dict) -> tuple[str, ...]:
+    """`@param` tags for the documented parameters, ordered as args_for declares them and named unquoted."""
+    paths, queries, body = parameters(op)
+    documented = [(camel_name(p["name"]), p) for p in paths]
+    if body is not None:
+        documented.append(("body", body))
+    documented += [(camel_name(p["name"]), p) for p in queries]
+    return tuple(f"@param {name} {doc}" for name, p in documented if (doc := property_doc(p)))
 
 
 def optional_result_note(op: dict) -> str:
@@ -1196,20 +1343,34 @@ def zio_import(source: str) -> str:
     return "import zio.{Chunk, IO}\n" if re.search(r"\bChunk\b", source) else "import zio.IO\n"
 
 
+GENERATED_ENDPOINTS_DOC = (
+    "Contract metadata of every generated Gitea operation, one `GiteaEndpoint` per spec operation the generator "
+    "owns. The hand-written exceptional operations (artifact download and attachment uploads) are catalogued in "
+    "`GiteaEndpoints` instead."
+)
+GENERATED_ENDPOINTS_ALL_DOC = (
+    "Every generated spec operation, in spec order. It excludes the exceptional operations in `GiteaEndpoints` "
+    "(artifact download and attachment uploads)."
+)
+
+
 def generate_operations() -> None:
     groups = set(operation_groups())
     assert groups == CLIENT_NAMESPACES, (
         f"generated operation groups {sorted(groups)} differ from the wired {sorted(CLIENT_NAMESPACES)}; wire a new "
         "group into api/*.scala, internal/Sttp*Api.scala, GeneratedResourceApis.scala and GiteaClient/SttpGiteaClient"
     )
+    check_query_enums_complete()
     operations = remaining_operations()
     assert len(operations) == EXPECTED_GENERATED_OPERATIONS, (
         f"expected {EXPECTED_GENERATED_OPERATIONS} generated operations, found {len(operations)}"
     )
     http = CLIENT / "http"
-    metadata = "package io.worxbend.gitea4s.http\n\nobject GeneratedEndpoints:\n"
+    metadata = "package io.worxbend.gitea4s.http\n\n" + doc_comment(GENERATED_ENDPOINTS_DOC, 0)
+    metadata += "object GeneratedEndpoints:\n"
     metadata += "\n".join(endpoint(p, m, o) for p, m, o in operations)
-    metadata += "\n  val all: List[GiteaEndpoint] = List(\n" + ",\n".join(
+    metadata += "\n" + doc_comment(GENERATED_ENDPOINTS_ALL_DOC, 2)
+    metadata += "  val all: List[GiteaEndpoint] = List(\n" + ",\n".join(
         f"    {identifier(o['operationId'])}" for _, _, o in operations
     ) + "\n  )\n"
     (http / "GeneratedEndpoints.scala").write_text(metadata)
@@ -1221,6 +1382,17 @@ def generate_operations() -> None:
         (http / f"Generated{group}Requests.scala").write_text(requests_source(group, entries))
         (api_dir / f"{group}Operations.scala").write_text(operations_trait_source(group, entries))
         (live_dir / f"Live{group}Operations.scala").write_text(live_trait_source(group, entries))
+
+
+def check_query_enums_complete() -> None:
+    """Fails naming every enum-valued query parameter of a generated operation that QUERY_ENUMS does not type."""
+    missing = sorted(
+        (operation["operationId"], p["name"])
+        for _, _, operation in remaining_operations()
+        for p in operation.get("parameters", ())
+        if p["in"] == "query" and allowed_values(p) and (operation["operationId"], p["name"]) not in QUERY_ENUMS
+    )
+    assert not missing, f"enum-valued query parameters missing from QUERY_ENUMS: {missing}"
 
 
 def selector_import(prefix: str, names: list[str]) -> str:
@@ -1468,7 +1640,7 @@ WIRE_SPEC_DIR = ROOT / "client/test/src/io/worxbend/gitea4s/http/contract"
 
 def wire_spec_chunks() -> list[tuple[str, tuple[tuple[str, str, dict], ...]]]:
     """Generated operations split into wire spec files, each paired with its spec object name."""
-    entries = remaining_operations()
+    entries = generated_operations()
     chunks = [entries[start:start + WIRE_CASES_PER_SPEC] for start in range(0, len(entries), WIRE_CASES_PER_SPEC)]
     return [(f"GeneratedWire{number:02d}Spec", chunk) for number, chunk in enumerate(chunks)]
 
@@ -1562,9 +1734,9 @@ def render_type(schema: dict) -> str:
 
 def generate_docs() -> None:
     docs = ROOT / "docs"
-    operations = documented_operations()
+    operations = [*documented_operations(), *companion_operations()]
     text = [
-        "# Gitea 1.27.3 operation reference",
+        f"# Gitea {SPEC_VERSION} operation reference",
         "",
         f"This page covers the {len(operations)} operations added after the initial handwritten client surface.",
         "Every method is available on the ordinary `GiteaClient` namespace named below.",
@@ -1612,13 +1784,13 @@ def generate_docs() -> None:
     (docs / "contract-operations.md").write_text("\n".join(text))
 
     model_lines = [
-        "# Gitea 1.27.3 wire models", "",
-        "Generated Scala models for every schema definition in `gitea-v1.27.3.yaml`.",
+        f"# Gitea {SPEC_VERSION} wire models", "",
+        f"Generated Scala models for every schema definition in `{SPEC_FILE}`.",
         "Fields whose Scala name differs from the wire name carry `@jsonField`; absent optional fields remain `None`.",
         "Schema fields without a declared type use `zio.json.ast.Json` rather than guessing a shape.",
         "",
     ]
-    for name, definition in SPEC["definitions"].items():
+    for name, definition in DEFINITIONS.items():
         model_lines += model_doc_lines(name, definition)
     (docs / "contract-models.md").write_text("\n".join(model_lines))
 

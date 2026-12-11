@@ -3,7 +3,7 @@ package io.worxbend.gitea4s
 import com.typesafe.config.{Config, ConfigFactory}
 import io.worxbend.gitea4s.model.Auth
 import io.worxbend.gitea4s.observability.GiteaObserver
-import sttp.model.Uri
+import sttp.model.{HeaderNames, Uri}
 import zio.{ZIO, ZLayer}
 
 import java.nio.charset.StandardCharsets
@@ -108,9 +108,9 @@ final case class GiteaConfig(
 
   private def buildHeaders(accept: String): Map[String, String] =
     List(
-      Some("Accept" -> accept),
+      Some(HeaderNames.Accept -> accept),
       GiteaConfig.authorizationHeader(auth),
-      userAgent.map("User-Agent" -> _),
+      userAgent.map(HeaderNames.UserAgent -> _),
       otp.map(CredentialHeaders.Otp -> _)
     ).flatten.toMap
 
@@ -249,6 +249,9 @@ object GiteaConfig:
     *
     * A parse or resolve failure is [[GiteaConfigError.ConfigUnavailable]]; its
     * message gives the position, never the offending text.
+    *
+    * Resolving lets a substitution such as `${?VAR}` fall back to the process
+    * environment at call time, so the result is not a pure function of `hocon`.
     */
   def fromTypesafeString(hocon: String, path: String = Typesafe.root): Either[GiteaConfigError, GiteaConfig] =
     Try(ConfigFactory.parseString(hocon).resolve()).toEither
@@ -281,7 +284,11 @@ object GiteaConfig:
   ): ZLayer[Any, GiteaConfigError, GiteaConfig] =
     ZLayer.fromZIO(ZIO.fromEither(fromTypesafeConfig(config, path)))
 
-  /** [[fromTypesafeString]] as a layer. */
+  /** [[fromTypesafeString]] as a layer.
+    *
+    * Like [[fromTypesafeString]], a substitution such as `${?VAR}` falls back to
+    * the process environment when the layer is built.
+    */
   def layerFromTypesafeString(
       hocon: String,
       path: String = Typesafe.root

@@ -4,6 +4,9 @@ import zio.json.*
 
 /** CreateHookOption options when create a hook
   *
+  * Required on the wire: `config`, `type`. Construct with named arguments; optional fields default to `None` and are
+  * omitted from the JSON.
+  *
   * @param authorizationHeader Authorization header to include in webhook requests
   * @param branchFilter Branch filter pattern to determine which branches trigger the webhook
   * @param events List of events that will trigger this webhook

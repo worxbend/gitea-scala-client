@@ -1,6 +1,6 @@
 # Gitea 1.27.3 operation reference
 
-This page covers the 312 operations added after the initial handwritten client surface.
+This page covers the 316 operations added after the initial handwritten client surface.
 Every method is available on the ordinary `GiteaClient` namespace named below.
 The wire models live in `io.worxbend.gitea4s.model.contract`; see [contract models](contract-models.md).
 Path arguments are escaped as individual segments. Optional query arguments default to `None`.
@@ -820,6 +820,33 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - HTTP 302: `description: redirect to the blob download`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
+
+### `adminRunnerRegistrationToken`
+
+**POST `/admin/actions/runners/registration-token`** — ``client.actions.adminRunnerRegistrationToken(): IO[GiteaError, contract.RunnerRegistrationToken]``
+
+- HTTP 200: `#/definitions/RunnerRegistrationToken`
+
+### `orgRunnerRegistrationToken`
+
+**POST `/orgs/{org}/actions/runners/registration-token`** — ``client.actions.orgRunnerRegistrationToken(org: String): IO[GiteaError, contract.RunnerRegistrationToken]``
+
+- `org` (path, required, string): name of the organization
+- HTTP 200: `#/definitions/RunnerRegistrationToken`
+
+### `repoRunnerRegistrationToken`
+
+**POST `/repos/{owner}/{repo}/actions/runners/registration-token`** — ``client.actions.repoRunnerRegistrationToken(owner: String, repo: String): IO[GiteaError, contract.RunnerRegistrationToken]``
+
+- `owner` (path, required, string): owner of the repo
+- `repo` (path, required, string): name of the repo
+- HTTP 200: `#/definitions/RunnerRegistrationToken`
+
+### `userRunnerRegistrationToken`
+
+**POST `/user/actions/runners/registration-token`** — ``client.actions.userRunnerRegistrationToken(): IO[GiteaError, contract.RunnerRegistrationToken]``
+
+- HTTP 200: `#/definitions/RunnerRegistrationToken`
 
 ## Admin
 

@@ -1,7 +1,5 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
-import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import io.worxbend.gitea4s.model.{EditGitHookOption, RenameBranchRepoOption, UpdateBranchRepoOption}
@@ -11,6 +9,9 @@ import sttp.model.{Method, StatusCode}
 import zio.test.*
 
 object BranchAndGitHookSpec extends ZIOSpecDefault:
+  private val repoPath = List("repos", "owner", "repo")
+  private val gitHooksPath = repoPath :+ "hooks" :+ "git"
+
   def spec =
     suite("branch and Git hook operations")(
       test("gets one escaped branch and maps not found") {
@@ -105,16 +106,28 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
         )
       },
       test("versioned facade reaches the branch and hook methods") {
-        val backend = taskStub
-          .whenRequestMatches(_.uri.path.endsWith(List("branches", "main")))
-          .thenRespond(ResponseStub.adjust("""{"name":"main"}"""))
-          .whenRequestMatches(_.uri.path.endsWith(List("hooks", "git")))
-          .thenRespond(ResponseStub.adjust("""[{"name":"pre-receive"}]"""))
-        val client = GiteaClient.fromBackend(config, backend)
+        val client = facadeClient(
+          isCall(Method.GET, repoPath :+ "branches" :+ "main") -> ResponseStub.adjust("""{"name":"main"}"""),
+          isCall(Method.GET, gitHooksPath) -> ResponseStub.adjust("""[{"name":"pre-receive"}]""")
+        )
 
         for
           branch <- client.repos.getBranch("owner", "repo", "main")
           hooks <- client.repos.gitHooks("owner", "repo")
         yield assertTrue(branch.name.contains("main"), hooks.headOption.flatMap(_.name).contains("pre-receive"))
+      },
+      test("the facade loads one git hook by name") {
+        val client = facadeClient(
+          isCall(Method.GET, gitHooksPath :+ "pre-receive") ->
+            ResponseStub.adjust("""{"name":"pre-receive","is_active":true,"content":"#!/bin/sh"}""")
+        )
+
+        client.repos.gitHook("owner", "repo", "pre-receive").map { hook =>
+          assertTrue(
+            hook.name.contains("pre-receive"),
+            hook.isActive.contains(true),
+            hook.content.contains("#!/bin/sh")
+          )
+        }
       }
     )

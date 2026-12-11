@@ -17,12 +17,9 @@ object SecretBearingDecodeFailureSpec extends ZIOSpecDefault:
 
         val result = created.decode(created.request.send(respond(malformed, StatusCode.Created)))
 
-        assertTrue(
-          result match
-            case Left(error @ GiteaError.DecodeError(_, body)) =>
-              body == "<redacted>" && !error.toString.contains(secret)
-            case _ => false
-        )
+        val decodeBody = result.left.toOption.collect { case GiteaError.DecodeError(_, body) => body }
+
+        assertTrue(decodeBody == Some("<redacted>"), !result.left.exists(_.toString.contains(secret)))
       },
       test("a status error on a secret-bearing endpoint keeps the server's body") {
         val created = GeneratedUsersRequests.userCreateToken(config, "alice", contract.CreateAccessTokenOption("ci"))

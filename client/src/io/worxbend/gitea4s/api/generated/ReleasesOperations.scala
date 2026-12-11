@@ -20,26 +20,57 @@ import zio.IO
   * follow further pages, even when they take `page` and `limit`.
   */
 trait ReleasesOperations:
-  /** Create a release. `POST /repos/{owner}/{repo}/releases`. */
+  /** Create a release. `POST /repos/{owner}/{repo}/releases`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateRelease(
       owner: String,
       repo: String,
       body: contract.CreateReleaseOption
   ): IO[GiteaError, contract.Release]
-  /** Delete a release by tag name. `DELETE /repos/{owner}/{repo}/releases/tags/{tag}`. */
+  /** Delete a release by tag name. `DELETE /repos/{owner}/{repo}/releases/tags/{tag}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param tag tag name of the release to delete
+    */
   def repoDeleteReleaseByTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit]
-  /** Delete a release. `DELETE /repos/{owner}/{repo}/releases/{id}`. */
+  /** Delete a release. `DELETE /repos/{owner}/{repo}/releases/{id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release to delete
+    */
   def repoDeleteRelease(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
-  /** Update a release. `PATCH /repos/{owner}/{repo}/releases/{id}`. */
+  /** Update a release. `PATCH /repos/{owner}/{repo}/releases/{id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release to edit
+    */
   def repoEditRelease(
       owner: String,
       repo: String,
       id: Long,
       body: contract.EditReleaseOption
   ): IO[GiteaError, contract.Release]
-  /** Delete a release attachment. `DELETE /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`. */
+  /** Delete a release attachment. `DELETE /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release
+    * @param attachmentId id of the attachment to delete
+    */
   def repoDeleteReleaseAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]
-  /** Edit a release attachment. `PATCH /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`. */
+  /** Edit a release attachment. `PATCH /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release
+    * @param attachmentId id of the attachment to edit
+    */
   def repoEditReleaseAttachment(
       owner: String,
       repo: String,

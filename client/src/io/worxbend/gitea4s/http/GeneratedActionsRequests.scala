@@ -1041,3 +1041,47 @@ object GeneratedActionsRequests:
       None,
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
+
+  def adminRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[contract.RunnerRegistrationToken] =
+    GiteaRequests.fromContract(
+      config,
+      GeneratedEndpoints.adminCreateRunnerRegistrationToken,
+      List("admin", "actions", "runners", "registration-token"),
+      Nil,
+      None,
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode(200))
+    )
+
+  def orgRunnerRegistrationToken(config: GiteaConfig, org: String): GiteaRequest[contract.RunnerRegistrationToken] =
+    GiteaRequests.fromContract(
+      config,
+      GeneratedEndpoints.orgCreateRunnerRegistrationToken,
+      List("orgs", org, "actions", "runners", "registration-token"),
+      Nil,
+      None,
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode(200))
+    )
+
+  def repoRunnerRegistrationToken(
+      config: GiteaConfig,
+      owner: String,
+      repo: String
+  ): GiteaRequest[contract.RunnerRegistrationToken] =
+    GiteaRequests.fromContract(
+      config,
+      GeneratedEndpoints.repoCreateRunnerRegistrationToken,
+      List("repos", owner, repo, "actions", "runners", "registration-token"),
+      Nil,
+      None,
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode(200))
+    )
+
+  def userRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[contract.RunnerRegistrationToken] =
+    GiteaRequests.fromContract(
+      config,
+      GeneratedEndpoints.userCreateRunnerRegistrationToken,
+      List("user", "actions", "runners", "registration-token"),
+      Nil,
+      None,
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode(200))
+    )

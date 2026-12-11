@@ -9,7 +9,7 @@ import io.worxbend.gitea4s.model.User
 import sttp.client4.*
 import sttp.client4.testing.ResponseStub
 import sttp.model.StatusCode
-import zio.metrics.{Metric, MetricLabel}
+import zio.metrics.{Metric, MetricKeyType, MetricLabel}
 import zio.{Chunk, Duration, LogLevel, Ref, Task, UIO, ZIO, durationInt}
 import zio.test.*
 
@@ -33,6 +33,40 @@ object GiteaObserverSpec extends ZIOSpecDefault:
     GiteaObserver.fromFunction(_ => events.update(_ :+ name))
 
   private val dying: GiteaObserver = GiteaObserver.fromFunction(_ => ZIO.die(new RuntimeException("boom")))
+
+  /** Throws while building its effect, before any ZIO combinator could catch it. */
+  private val throwing: GiteaObserver = new GiteaObserver:
+    def onComplete(event: RequestEvent): UIO[Unit] = throw new IllegalStateException("observer blew up")
+
+  /** Runs `effect`, then returns every warning line logged so far. */
+  private def warningsAfter(effect: UIO[Any]): UIO[Chunk[String]] =
+    effect *> ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
+
+  private def sendWithLogging(backend: Backend[Task]): UIO[Either[GiteaError, User]] =
+    GiteaRequestExecutor(backend, maxRetries = 0, GiteaObserver.logging).send(GiteaRequests.currentUser(config)).either
+
+  /** Mirrors the observer's private bucket boundaries; a histogram's key includes them. */
+  private val durationBoundaries: MetricKeyType.Histogram.Boundaries =
+    MetricKeyType.Histogram.Boundaries.fromChunk(
+      Chunk(5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0, 30000.0, 60000.0)
+    )
+
+  /** The metric values recorded under one tag set; the registry is global, so tests compare deltas. */
+  private final case class MetricsReading(requests: Double, attempts: Double, durationCount: Long, durationSum: Double)
+
+  private def readMetrics(tags: Set[MetricLabel]): UIO[MetricsReading] =
+    for
+      requests <- Metric.counter("gitea4s_requests_total").tagged(tags).value
+      attempts <- Metric.counter("gitea4s_request_attempts_total").tagged(tags).value
+      duration <- Metric.histogram("gitea4s_request_duration_ms", durationBoundaries).tagged(tags).value
+    yield MetricsReading(requests.count, attempts.count, duration.count, duration.sum)
+
+  private def metricTags(event: RequestEvent, outcome: String): Set[MetricLabel] =
+    Set(
+      MetricLabel("method", event.endpoint.method),
+      MetricLabel("operation", event.endpoint.operationId),
+      MetricLabel("outcome", outcome)
+    )
 
   private val retriedSuccess: RequestEvent = RequestEvent(
     endpoint = GiteaEndpoints.userGetCurrent,
@@ -97,40 +131,51 @@ object GiteaObserverSpec extends ZIOSpecDefault:
         // 502 from a 403, so the line must carry the error summary and status.
         val backend = stub("""{"message":"boom"}""", StatusCode.BadGateway)
 
-        for
-          _ <- GiteaRequestExecutor(backend, maxRetries = 0, GiteaObserver.logging)
-            .send(GiteaRequests.currentUser(config))
-            .either
-          warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
-        yield assertTrue(
-          warnings.size == 1,
-          warnings.forall(line => line.contains("ServerError(502)") && line.contains("status=502")),
-          warnings.forall(!_.contains("boom"))
-        )
+        warningsAfter(sendWithLogging(backend)).map { warnings =>
+          assertTrue(
+            warnings.size == 1,
+            warnings.forall(line => line.contains("ServerError(502)") && line.contains("status=502")),
+            warnings.forall(!_.contains("boom"))
+          )
+        }
       },
       test("the logging observer leaves the server's error message out of the line") {
         val backend = stub("""{"message":"token ghp_leak"}""", StatusCode.Unauthorized)
 
-        for
-          _ <- GiteaRequestExecutor(backend, maxRetries = 0, GiteaObserver.logging)
-            .send(GiteaRequests.currentUser(config))
-            .either
-          warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
-        yield assertTrue(warnings.size == 1, warnings.forall(!_.contains("ghp_leak")))
+        warningsAfter(sendWithLogging(backend)).map { warnings =>
+          assertTrue(
+            warnings.size == 1,
+            warnings.forall(line => line.contains("Unauthorized") && line.contains("status=401")),
+            warnings.forall(!_.contains("ghp_leak"))
+          )
+        }
+      },
+      test("the logging observer omits the status when no response arrived") {
+        val failure = retriedSuccess.copy(
+          outcome = RequestOutcome.Failure(GiteaError.TransportError(new java.net.ConnectException("refused"))),
+          status = None
+        )
+
+        warningsAfter(GiteaObserver.logging.onComplete(failure)).map { warnings =>
+          assertTrue(
+            warnings.size == 1,
+            warnings.forall(_.contains("TransportError(ConnectException)")),
+            warnings.forall(!_.contains("status="))
+          )
+        }
       },
       test("the logging observer names an anonymous transport cause by its full class name") {
         // An anonymous class has an empty simple name, which would log as a bare `TransportError()`.
         val anonymousCause = new java.io.IOException("socket closed") {}
         val failure = retriedSuccess.copy(outcome = RequestOutcome.Failure(GiteaError.TransportError(anonymousCause)))
 
-        for
-          _ <- GiteaObserver.logging.onComplete(failure)
-          warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
-        yield assertTrue(
-          warnings.size == 1,
-          warnings.forall(_.contains(s"TransportError(${anonymousCause.getClass.getName})")),
-          warnings.forall(!_.contains("socket closed"))
-        )
+        warningsAfter(GiteaObserver.logging.onComplete(failure)).map { warnings =>
+          assertTrue(
+            warnings.size == 1,
+            warnings.forall(_.contains(s"TransportError(${anonymousCause.getClass.getName})")),
+            warnings.forall(!_.contains("socket closed"))
+          )
+        }
       },
       test("the logging observer reports a retried success at debug level") {
         for
@@ -143,17 +188,31 @@ object GiteaObserverSpec extends ZIOSpecDefault:
       },
       test("the metrics observer counts requests and attempts by method, operation and outcome") {
         val event = retriedSuccess.copy(endpoint = GiteaEndpoints.repoGet, attempts = 3)
-        val tags = Set(
-          MetricLabel("method", event.endpoint.method),
-          MetricLabel("operation", event.endpoint.operationId),
-          MetricLabel("outcome", "success")
-        )
+        val tags = metricTags(event, "success")
 
         for
+          before <- readMetrics(tags)
           _ <- GiteaObserver.metrics.onComplete(event)
-          requests <- Metric.counter("gitea4s_requests_total").tagged(tags).value
-          attempts <- Metric.counter("gitea4s_request_attempts_total").tagged(tags).value
-        yield assertTrue(requests.count == 1.0, attempts.count == 3.0)
+          after <- readMetrics(tags)
+        yield assertTrue(
+          after.requests - before.requests == 1.0,
+          after.attempts - before.attempts == 3.0,
+          after.durationCount - before.durationCount == 1L,
+          after.durationSum - before.durationSum == event.duration.toMillis.toDouble
+        )
+      },
+      test("the metrics observer tags a failed request with outcome=failure") {
+        val event = retriedSuccess.copy(
+          endpoint = GiteaEndpoints.repoGet,
+          outcome = RequestOutcome.Failure(GiteaError.ServerError(503, ""))
+        )
+        val tags = metricTags(event, "failure")
+
+        for
+          before <- readMetrics(tags)
+          _ <- GiteaObserver.metrics.onComplete(event)
+          after <- readMetrics(tags)
+        yield assertTrue(after.requests - before.requests == 1.0, after.attempts - before.attempts == 2.0)
       },
       test("a composite observer runs the left observer first") {
         for
@@ -168,6 +227,13 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           _ <- (dying ++ recordingObserver(ref)).onComplete(retriedSuccess)
           events <- ref.get
         yield assertTrue(events == Chunk(retriedSuccess))
+      },
+      test("an observer that throws before returning an effect does not stop the next one in a composite") {
+        for
+          ref <- Ref.make(Chunk.empty[String])
+          _ <- (throwing ++ labelling("b", ref)).onComplete(retriedSuccess)
+          order <- ref.get
+        yield assertTrue(order == Chunk("b"))
       },
       test("a defecting observer never breaks the underlying request") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)

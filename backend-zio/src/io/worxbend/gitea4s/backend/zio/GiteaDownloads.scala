@@ -235,11 +235,12 @@ object ZioGiteaDownloads:
 
   /** How much of a non-2xx body is read before it is mapped to a `GiteaError`.
     *
-    * `GiteaResponseMapper` keeps at most 8 KiB chars of an error body. A UTF-8
-    * char takes at most 3 bytes (a 4-byte sequence yields 2 chars), so 32 KiB
-    * covers the kept text even after a cut through the final sequence.
+    * `GiteaResponseMapper` keeps at most [[GiteaError.maxBodyChars]] chars of an
+    * error body. A UTF-8 char takes at most 3 bytes (a 4-byte sequence yields 2
+    * chars), so four bytes per kept char covers the kept text even after a cut
+    * through the final sequence.
     */
-  private inline val errorBodyReadLimitBytes = 32 * 1024
+  private val errorBodyReadLimitBytes: Int = GiteaError.maxBodyChars * 4
 
   private def stalled(after: Duration): GiteaError =
     GiteaError.TransportError(

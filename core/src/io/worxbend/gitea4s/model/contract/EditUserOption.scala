@@ -4,6 +4,9 @@ import zio.json.*
 
 /** EditUserOption edit user options
   *
+  * Required on the wire: `sourceId`. Construct with named arguments; optional fields default to `None` and are omitted
+  * from the JSON.
+  *
   * @param active Whether the user account is active
   * @param admin Whether the user has administrator privileges
   * @param allowCreateOrganization Whether the user can create organizations

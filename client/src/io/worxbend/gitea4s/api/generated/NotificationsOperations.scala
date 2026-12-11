@@ -22,16 +22,40 @@ import zio.{Chunk, IO}
   * follow further pages, even when they take `page` and `limit`.
   */
 trait NotificationsOperations:
-  /** Mark notification threads as read, pinned or unread. `PUT /notifications`. */
+  /** Mark notification threads as read, pinned or unread. `PUT /notifications`.
+    *
+    * @param lastReadAt Describes the last point that notifications were checked. Anything updated since this time will
+    *   not be updated.
+    * @param all If true, mark all notifications on this repo. Default value is false
+    * @param statusTypes Mark notifications with the provided status types. Options are: unread, read and/or pinned.
+    *   Defaults to unread.
+    * @param toStatus Status to mark notifications as, Defaults to read.
+    */
   def notifyReadList(
       lastReadAt: Option[Instant] = None,
       all: Option[String] = None,
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None
   ): IO[GiteaError, Chunk[contract.NotificationThread]]
-  /** Mark notification thread as read by ID. `PATCH /notifications/threads/{id}`. */
+  /** Mark notification thread as read by ID. `PATCH /notifications/threads/{id}`.
+    *
+    * @param id id of notification thread
+    * @param toStatus Status to mark notifications as
+    */
   def notifyReadThread(id: String, toStatus: Option[String] = None): IO[GiteaError, contract.NotificationThread]
-  /** List users's notification threads on a specific repo. `GET /repos/{owner}/{repo}/notifications`. */
+  /** List users's notification threads on a specific repo. `GET /repos/{owner}/{repo}/notifications`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param all If true, show notifications marked as read. Default value is false
+    * @param statusTypes Show notifications with the provided status types. Options are: unread, read and/or pinned.
+    *   Defaults to unread & pinned
+    * @param subjectType filter notifications by subject type. Allowed values: `issue`, `pull`, `commit`, `repository`.
+    * @param since Only show notifications updated after the given time. This is a timestamp in RFC 3339 format
+    * @param before Only show notifications updated before the given time. This is a timestamp in RFC 3339 format
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def notifyGetRepoList(
       owner: String,
       repo: String,
@@ -44,6 +68,15 @@ trait NotificationsOperations:
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.NotificationThread]]
   /** Mark notification threads as read, pinned or unread on a specific repo. `PUT /repos/{owner}/{repo}/notifications`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param all If true, mark all notifications on this repo. Default value is false
+    * @param statusTypes Mark notifications with the provided status types. Options are: unread, read and/or pinned.
+    *   Defaults to unread.
+    * @param toStatus Status to mark notifications as. Defaults to read.
+    * @param lastReadAt Describes the last point that notifications were checked. Anything updated since this time will
+    *   not be updated.
     */
   def notifyReadRepoList(
       owner: String,

@@ -22,7 +22,28 @@ import zio.{Chunk, IO}
   * follow further pages, even when they take `page` and `limit`.
   */
 trait IssuesOperations:
-  /** Search for issues across the repositories that the user has access to. `GET /repos/issues/search`. */
+  /** Search for issues across the repositories that the user has access to. `GET /repos/issues/search`.
+    *
+    * @param state State of the issue. Allowed values: `open`, `closed`, `all`.
+    * @param labels Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent
+    *   labels are discarded.
+    * @param milestones Comma-separated list of milestone names. Fetch only issues that have any of these milestones.
+    *   Non existent milestones are discarded.
+    * @param q Search string
+    * @param type Filter by issue type. Allowed values: `issues`, `pulls`.
+    * @param since Only show issues updated after the given time (RFC 3339 format)
+    * @param before Only show issues updated before the given time (RFC 3339 format)
+    * @param assigned Filter issues or pulls assigned to the authenticated user
+    * @param created Filter issues or pulls created by the authenticated user
+    * @param mentioned Filter issues or pulls mentioning the authenticated user
+    * @param reviewRequested Filter pull requests where the authenticated user's review was requested
+    * @param reviewed Filter pull requests reviewed by the authenticated user
+    * @param owner Filter by repository owner
+    * @param createdBy Only show items which were created by the given user
+    * @param team Filter by team (requires organization owner parameter)
+    * @param page Page number of results to return (1-based)
+    * @param limit Number of items per page
+    */
   def issueSearchIssues(
       state: Option[contract.IssueSearchState] = None,
       labels: Option[String] = None,
@@ -42,22 +63,45 @@ trait IssuesOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Issue]]
-  /** List comment's attachments. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets`. */
+  /** List comment's attachments. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    */
   def issueListIssueCommentAttachments(
       owner: String,
       repo: String,
       id: Long
   ): IO[GiteaError, Chunk[contract.Attachment]]
-  /** Get a comment attachment. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`. */
+  /** Get a comment attachment. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    * @param attachmentId id of the attachment to get
+    */
   def issueGetIssueCommentAttachment(
       owner: String,
       repo: String,
       id: Long,
       attachmentId: Long
   ): IO[GiteaError, contract.Attachment]
-  /** Delete a comment attachment. `DELETE /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`. */
+  /** Delete a comment attachment. `DELETE /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    * @param attachmentId id of the attachment to delete
+    */
   def issueDeleteIssueCommentAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]
-  /** Edit a comment attachment. `PATCH /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`. */
+  /** Edit a comment attachment. `PATCH /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    * @param attachmentId id of the attachment to edit
+    */
   def issueEditIssueCommentAttachment(
       owner: String,
       repo: String,
@@ -65,18 +109,41 @@ trait IssuesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment]
-  /** List issue's attachments. `GET /repos/{owner}/{repo}/issues/{index}/assets`. */
+  /** List issue's attachments. `GET /repos/{owner}/{repo}/issues/{index}/assets`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    */
   def issueListIssueAttachments(owner: String, repo: String, index: Long): IO[GiteaError, Chunk[contract.Attachment]]
-  /** Get an issue attachment. `GET /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`. */
+  /** Get an issue attachment. `GET /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param attachmentId id of the attachment to get
+    */
   def issueGetIssueAttachment(
       owner: String,
       repo: String,
       index: Long,
       attachmentId: Long
   ): IO[GiteaError, contract.Attachment]
-  /** Delete an issue attachment. `DELETE /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`. */
+  /** Delete an issue attachment. `DELETE /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param attachmentId id of the attachment to delete
+    */
   def issueDeleteIssueAttachment(owner: String, repo: String, index: Long, attachmentId: Long): IO[GiteaError, Unit]
-  /** Edit an issue attachment. `PATCH /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`. */
+  /** Edit an issue attachment. `PATCH /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param attachmentId id of the attachment to edit
+    */
   def issueEditIssueAttachment(
       owner: String,
       repo: String,
@@ -84,10 +151,21 @@ trait IssuesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment]
-  /** Delete a comment. `DELETE /repos/{owner}/{repo}/issues/{index}/comments/{id}`. */
+  /** Delete a comment. `DELETE /repos/{owner}/{repo}/issues/{index}/comments/{id}`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index this parameter is ignored
+    * @param id id of comment to delete
+    */
   def issueDeleteCommentDeprecated(owner: String, repo: String, index: Int, id: Long): IO[GiteaError, Unit]
   /** Edit a comment. `PATCH /repos/{owner}/{repo}/issues/{index}/comments/{id}`. `None` when the server answers 204
     * with no body; `Some` for 200.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index this parameter is ignored
+    * @param id id of the comment to edit
     */
   def issueEditCommentDeprecated(
       owner: String,
@@ -96,7 +174,16 @@ trait IssuesOperations:
       id: Long,
       body: contract.EditIssueCommentOption
   ): IO[GiteaError, Option[contract.Comment]]
-  /** List all comments and events on an issue. `GET /repos/{owner}/{repo}/issues/{index}/timeline`. */
+  /** List all comments and events on an issue. `GET /repos/{owner}/{repo}/issues/{index}/timeline`.
+    *
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param since if provided, only comments updated since the specified time are returned.
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param before if provided, only comments updated before the provided time are returned.
+    */
   def issueGetCommentsAndTimeline(
       owner: String,
       repo: String,
