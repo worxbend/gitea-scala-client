@@ -36,7 +36,8 @@ object RepositoryWritesSpec extends ZIOSpecDefault:
           externalTracker = Some(ExternalTracker(url = Some("https://issues.example"))),
           internalTracker = Some(InternalTracker(enableIssueDependencies = Some(true))),
           mirrorPassword = Some("sensitive-password"),
-          mirrorToken = Some("sensitive-token")
+          mirrorToken = Some("sensitive-token"),
+          mirrorUsername = Some("sensitive-user")
         )
         val json = body.toJson
 
@@ -46,14 +47,14 @@ object RepositoryWritesSpec extends ZIOSpecDefault:
           json.contains("\"has_actions\":false"),
           json.contains("\"external_tracker\":{\"external_tracker_url\":\"https://issues.example\"}"),
           json.fromJson[EditRepoOption] == Right(body),
-          !body.toString.contains("sensitive-password"),
-          !body.toString.contains("sensitive-token")
+          body.toString == "EditRepoOption(<redacted>)"
         )
       },
       test("rejects unknown write-only trust models") {
         assertTrue(
           RepoTrustModel.fromString("unknown") == Left("Unknown repository trust model: unknown"),
-          """{"name":"new","trust_model":"unknown"}""".fromJson[CreateRepoOption].isLeft
+          """{"name":"new","trust_model":"unknown"}""".fromJson[CreateRepoOption] ==
+            Left(".trust_model(Unknown repository trust model: unknown)")
         )
       },
       test("encodes transfer target and team IDs") {

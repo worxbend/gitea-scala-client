@@ -68,6 +68,12 @@ trait PullRequestsApi:
 
   def edit(owner: String, repo: String, index: Long, body: EditPullRequestOption): IO[GiteaError, PullRequest]
 
+  /** Answers through the status code: `true` on 204, `false` on 404. Gitea
+    * also returns 404 for a missing or invisible repository or pull request, so `false` may
+    * mean that instead. Any other status fails with the mapped
+    * `GiteaError`. Callers who must tell these cases apart should check that
+    * the repository or pull request exists first.
+    */
   def isMerged(owner: String, repo: String, index: Long): IO[GiteaError, Boolean]
 
   def merge(owner: String, repo: String, index: Long, body: MergePullRequestOption): IO[GiteaError, Unit]

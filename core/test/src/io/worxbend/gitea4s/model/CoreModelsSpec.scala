@@ -1,6 +1,5 @@
 package io.worxbend.gitea4s.model
 
-import io.worxbend.gitea4s.error.GiteaError
 import zio.Chunk
 import zio.json.*
 import zio.json.ast.Json
@@ -693,32 +692,32 @@ object CoreModelsSpec extends ZIOSpecDefault:
             Right(LanguageStatistics(Map("minimum" -> Long.MinValue, "maximum" -> Long.MaxValue)))
         )
       },
-      test("rejects fractional and overflowing language byte counts") {
-        assertTrue(
-          """{"Scala":1.5}""".fromJson[LanguageStatistics].isLeft,
-          """{"Scala":9223372036854775808}""".fromJson[LanguageStatistics].isLeft,
-          """{"Scala":-9223372036854775809}""".fromJson[LanguageStatistics].isLeft,
-          """{"Scala":1e999999999}""".fromJson[LanguageStatistics].isLeft,
-          """{"Scala":9223372036854775808}""".fromJson[LanguageStatistics].left.exists(
-            _.contains("language byte count for 'Scala' must fit in a 64-bit integer")
-          )
-        )
-      },
       test("accepts integral language byte counts written with a fraction or exponent") {
         assertTrue(
           """{"Scala":2.0,"Java":1e3,"Go":0.0}""".fromJson[LanguageStatistics] ==
             Right(LanguageStatistics(Map("Scala" -> 2L, "Java" -> 1000L, "Go" -> 0L)))
         )
       },
-      test("reports the first invalid language byte count") {
-        val decoded = """{"Scala":true,"Java":1.5}""".fromJson[LanguageStatistics]
+      test("rejects non-integral, overflowing and non-numeric language byte counts with the failing branch") {
+        val fit = "(language byte count for 'Scala' must fit in a 64-bit integer)"
+        val integer = "(language byte count for 'Scala' must be a JSON integer)"
+        val cases = List(
+          """{"Scala":1.5}""" -> fit,
+          """{"Scala":9223372036854775808}""" -> fit,
+          """{"Scala":-9223372036854775809}""" -> fit,
+          """{"Scala":1e999999999}""" -> fit,
+          """{"Scala":"12"}""" -> integer,
+          """{"Scala":true}""" -> integer,
+          """{"Scala":{}}""" -> integer,
+          // The first invalid entry wins, even when a later one fails another branch.
+          """{"Scala":true,"Java":1.5}""" -> integer,
+          "[]" -> "(LanguageStatistics must be a JSON object)"
+        )
 
-        assertTrue(decoded.left.exists(_.contains("language byte count for 'Scala' must be a JSON integer")))
+        assertTrue(cases.forall((input, error) => input.fromJson[LanguageStatistics] == Left(error)))
       },
       test("reuses one Page codec per element codec instead of re-deriving it") {
-        // The given takes a type parameter, so the compiler cannot cache it in
-        // a lazy val the way it does for every other model codec here; without
-        // memoisation each summon rebuilt the whole derivation.
+        // The given takes a type parameter, so Page memoises one codec per element codec.
         val first = summon[JsonCodec[Page[Int]]]
         val second = summon[JsonCodec[Page[Int]]]
         val page = Page(Chunk(1, 2), totalCount = Some(2L), page = 1, pageSize = 50, hasNext = false)
@@ -2502,7 +2501,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
         val validMergeOption = """{ "do": "squash" }""".fromJson[MergePullRequestOption]
 
         assertTrue(
-          mergeOption.isLeft,
+          mergeOption == Left(".do(Unknown merge pull request method: cherry-pick)"),
           validMergeOption.map(_.mergeMethod) == Right(MergePullRequestMethod.Squash),
           // The strict lookup every write path builds on.
           IssueState.fromString("paused") == Left("Unknown issue state: paused"),
@@ -2515,27 +2514,10 @@ object CoreModelsSpec extends ZIOSpecDefault:
           MergePullRequestMethod.fromString("cherry-pick") == Left("Unknown merge pull request method: cherry-pick")
         )
       },
-      test("models auth modes and core error ADT values") {
-        val auth: Auth = Auth.Basic("octo", "secret")
-        val error: GiteaError =
-          GiteaError.RateLimited(Some(Instant.parse("2026-06-18T00:00:00Z")), "rate limited")
-        val methodNotAllowed: GiteaError =
-          GiteaError.MethodNotAllowed("merge method is not allowed", """{"message":"merge method is not allowed"}""")
-        val preconditionFailed: GiteaError =
-          GiteaError.PreconditionFailed("stale content", """{"message":"stale content"}""")
-        val locked: GiteaError =
-          GiteaError.Locked("repository is archived", """{"message":"repository is archived"}""")
+      test("refuses to build a wire-value lookup where two cases share a value") {
+        val sharedValue = scala.util.Try(JsonValueLookup(Array("first", "second"), "sample", _ => "same"))
 
-        assertTrue(
-          auth == Auth.Basic("octo", "secret"),
-          error == GiteaError.RateLimited(Some(Instant.parse("2026-06-18T00:00:00Z")), "rate limited"),
-          methodNotAllowed == GiteaError.MethodNotAllowed(
-            "merge method is not allowed",
-            """{"message":"merge method is not allowed"}"""
-          ),
-          preconditionFailed == GiteaError.PreconditionFailed("stale content", """{"message":"stale content"}"""),
-          locked == GiteaError.Locked("repository is archived", """{"message":"repository is archived"}""")
-        )
+        assertTrue(sharedValue.failed.toOption.exists(_.isInstanceOf[IllegalArgumentException]))
       },
       test("decodes Gitea error payload") {
         val decoded = """{ "message": "not found", "url": "https://docs.gitea.com/api" }"""

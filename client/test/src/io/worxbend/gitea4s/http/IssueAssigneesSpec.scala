@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.IssueAssigneesOption
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
@@ -58,7 +59,7 @@ object IssueAssigneesSpec extends ZIOSpecDefault:
           built.retryable,
           foundResult == Right(true),
           missingResult == Right(false),
-          unexpectedResult.isLeft
+          unexpectedResult == Left(GiteaError.ServerError(200, "<html>login</html>"))
         )
       },
       test("checks repository assignee membership with escaped path and exact statuses") {
@@ -76,7 +77,7 @@ object IssueAssigneesSpec extends ZIOSpecDefault:
           request.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/assignees/a%2Fb",
           foundResult == Right(true),
           missingResult == Right(false),
-          unexpectedResult.isLeft
+          unexpectedResult == Left(GiteaError.ServerError(200, "<html>login</html>"))
         )
       },
       test("the versioned facade reaches the new assignee write") {

@@ -134,6 +134,18 @@ object GiteaConfig:
     */
   val defaultMaxRetries: Int = 3
 
+  /** Ceiling on one request attempt, end to end, including the response body.
+    *
+    * [[GiteaConfig.timeout]] bounds the wait for response headers only, so a
+    * server that answers at once and then dribbles the body would otherwise
+    * hang the call. This is a backstop against a stalled connection, not a
+    * latency target, and it is large enough for a slow archive download.
+    * It bounds one attempt, not the call: wrap the call in ZIO's `.timeout`
+    * for a single deadline across retries. Backends that set a whole-call
+    * timeout of their own align it with this value.
+    */
+  val attemptTimeoutCeiling: java.time.Duration = java.time.Duration.ofMinutes(5)
+
   def default(baseUrl: Uri, auth: Auth = Auth.Anonymous): GiteaConfig =
     GiteaConfig(
       baseUrl = baseUrl,
@@ -176,8 +188,7 @@ object GiteaConfig:
       .flatMap(fromTypesafeConfig(_, path))
 
   def fromEnvironment: ZIO[Any, GiteaConfigError, GiteaConfig] =
-    ZIO
-      .attempt(scala.sys.env.toMap)
+    zio.System.envs
       .mapError(error => GiteaConfigError.EnvironmentUnavailable(GiteaConfigParsing.safeMessage(error)))
       .flatMap(env => ZIO.fromEither(fromEnv(env)))
 

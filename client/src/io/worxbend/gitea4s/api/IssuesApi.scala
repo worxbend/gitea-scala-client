@@ -68,7 +68,12 @@ trait IssuesApi extends IssuesOperations:
 
   def addAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue]
   def removeAssignees(owner: String, repo: String, index: Long, assignees: Chunk[String]): IO[GiteaError, Issue]
-  /** A 404 also occurs when an issue is inaccessible. */
+  /** Answers through the status code: `true` on 204, `false` on 404. Gitea
+    * also returns 404 for a missing or invisible repository or issue, so `false` may
+    * mean that instead. Any other status fails with the mapped
+    * `GiteaError`. Callers who must tell these cases apart should check that
+    * the repository or issue exists first.
+    */
   def isAssignee(owner: String, repo: String, index: Long, assignee: String): IO[GiteaError, Boolean]
 
   def get(owner: String, repo: String, index: Long): IO[GiteaError, Issue]
@@ -111,7 +116,16 @@ trait IssuesApi extends IssuesOperations:
 
   def editDeadline(owner: String, repo: String, index: Long, body: EditDeadlineOption): IO[GiteaError, IssueDeadline]
 
+  /** POSTs a new comment with text `body` on issue or pull request `index`.
+    *
+    * The overload `comment(owner, repo, id)` without `body` instead GETs an
+    * existing comment by its id; prefer [[createComment]], which names the write.
+    */
   def comment(owner: String, repo: String, index: Long, body: String): IO[GiteaError, Comment]
+
+  /** POSTs a new comment with text `body` on issue or pull request `index`. */
+  def createComment(owner: String, repo: String, index: Long, body: String): IO[GiteaError, Comment] =
+    comment(owner, repo, index, body)
 
   def comments(
       owner: String,
@@ -126,6 +140,7 @@ trait IssuesApi extends IssuesOperations:
       params: RepositoryCommentListParams = RepositoryCommentListParams.default
   ): ZStream[Any, GiteaError, Comment]
 
+  /** GETs the existing comment `id`; to post a new comment use [[createComment]]. */
   def comment(owner: String, repo: String, id: Long): IO[GiteaError, Comment]
 
   def editComment(owner: String, repo: String, id: Long, body: EditIssueComment): IO[GiteaError, Comment]

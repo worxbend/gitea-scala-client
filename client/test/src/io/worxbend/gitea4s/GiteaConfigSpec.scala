@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s
 
+import io.worxbend.gitea4s.http.HttpSpecFixtures
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
 import sttp.model.Uri.UriContext
@@ -26,17 +27,11 @@ object GiteaConfigSpec extends ZIOSpecDefault:
             )
           )
 
-        result match
-          case Right(config) =>
-            assertTrue(
-              config.baseUrl.toString == "https://gitea.example/root",
-              config.auth == Auth.Token("token-secret"),
-              config.pageSize == 100,
-              config.timeout == 45.seconds,
-              config.userAgent.contains("gitea4s"),
-              config.maxRetries == 2
-            )
-          case Left(_) => assertTrue(false)
+        assertTrue(
+          result.map(config =>
+            (config.baseUrl.toString, config.auth, config.pageSize, config.timeout, config.userAgent, config.maxRetries)
+          ) == Right(("https://gitea.example/root", Auth.Token("token-secret"), 100, 45.seconds, Some("gitea4s"), 2))
+        )
       },
       test("prefers token credentials over username and password") {
         val result =
@@ -134,13 +129,27 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           )
         )
       },
-      test("rejects relative or non-HTTP base URLs") {
-        val relative = GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> "gitea.local"))
-        val ssh = GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> "ssh://gitea.example"))
+      test("both readers reject a base URL that is relative, hostless or not HTTP(S)") {
+        val rejected = List("gitea.local", "ssh://gitea.example", "https:///root", "file:///etc/passwd")
+        val envError = GiteaConfigError.InvalidEnv(GiteaConfig.Env.url, "must be an absolute HTTP(S) URL")
+        val hoconError = GiteaConfigError.InvalidConfig("gitea4s.url", "must be an absolute HTTP(S) URL")
 
-        val invalid = Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.url, "must be an absolute HTTP(S) URL"))
+        assertTrue(
+          rejected.map(baseUrlFromEnv) == rejected.map(_ => Left(envError)),
+          rejected.map(baseUrlFromHocon) == rejected.map(_ => Left(hoconError))
+        )
+      },
+      test("both readers accept an uppercase HTTPS scheme") {
+        val raw = "HTTPS://gitea.example"
 
-        assertTrue(relative == invalid, ssh == invalid)
+        assertTrue(baseUrlFromEnv(raw) == Right(Uri.unsafeParse(raw)), baseUrlFromHocon(raw) == Right(Uri.unsafeParse(raw)))
+      },
+      test("reads the process environment through zio.System") {
+        for
+          _ <- TestSystem.putEnv(GiteaConfig.Env.url, "https://gitea.example/root")
+          _ <- TestSystem.putEnv(GiteaConfig.Env.token, "token-secret")
+          config <- GiteaConfig.fromEnvironment
+        yield assertTrue(config.baseUrl == uri"https://gitea.example/root", config.auth == Auth.Token("token-secret"))
       },
       test("loads token auth and non-secret settings from Typesafe config") {
         val result =
@@ -158,18 +167,21 @@ object GiteaConfigSpec extends ZIOSpecDefault:
               |""".stripMargin
           )
 
-        result match
-          case Right(config) =>
-            assertTrue(
-              config.baseUrl.toString == "https://gitea.example/root",
-              config.auth == Auth.Token("token-secret"),
-              config.pageSize == 75,
-              config.timeout == 20.seconds,
-              config.userAgent.contains("gitea4s-test"),
-              config.otp.contains("123456"),
-              config.maxRetries == 3
+        assertTrue(
+          result.map(config =>
+            (
+              config.baseUrl.toString,
+              config.auth,
+              config.pageSize,
+              config.timeout,
+              config.userAgent,
+              config.otp,
+              config.maxRetries
             )
-          case Left(_) => assertTrue(false)
+          ) == Right(
+            ("https://gitea.example/root", Auth.Token("token-secret"), 75, 20.seconds, Some("gitea4s-test"), Some("123456"), 3)
+          )
+        )
       },
       test("prefers Typesafe token credentials over username and password") {
         val result =
@@ -374,9 +386,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         // Default-locale lowercasing turns 'I' into a dotless 'ı' under tr-TR,
         // so `MAX_RETRIES` would no longer collapse onto `max-retries`.
         val effect =
-          ZIO.acquireReleaseWith(
-            ZIO.succeed(Locale.getDefault).tap(_ => ZIO.succeed(Locale.setDefault(Locale.forLanguageTag("tr-TR"))))
-          )(original => ZIO.succeed(Locale.setDefault(original)))(_ =>
+          HttpSpecFixtures.withDefaultLocale(Locale.forLanguageTag("tr-TR"))(
             ZIO.succeed(
               GiteaConfig.fromTypesafeString(
                 """gitea4s { url = "https://gitea.example", token = "t", MAX_RETRIES = 9 }"""
@@ -479,15 +489,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
       test("strips userinfo credentials from the base URL") {
         val result = GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> "https://alice:hunter2@gitea.example/root"))
 
-        result match
-          case Right(config) =>
-            val rendered = config.baseUrl.toString
-            assertTrue(
-              !rendered.contains("hunter2"),
-              !rendered.contains("alice"),
-              rendered == "https://gitea.example/root"
-            )
-          case Left(_) => assertTrue(false)
+        assertTrue(result.map(_.baseUrl.toString) == Right("https://gitea.example/root"))
       },
       test("does not echo HOCON source text when parsing fails") {
         // The offending text in a syntax error is frequently the credential
@@ -600,5 +602,11 @@ object GiteaConfigSpec extends ZIOSpecDefault:
   private val timeoutReason = "must be a finite duration between 1ms and 24 days such as 30s"
 
   /** The rendered failure, so a test can assert that no secret value leaks into it. */
+  private def baseUrlFromEnv(raw: String): Either[GiteaConfigError, Uri] =
+    GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> raw)).map(_.baseUrl)
+
+  private def baseUrlFromHocon(raw: String): Either[GiteaConfigError, Uri] =
+    GiteaConfig.fromTypesafeString(s"""gitea4s.url = "$raw"""").map(_.baseUrl)
+
   private def failureText(result: Either[GiteaConfigError, GiteaConfig]): String =
     result.left.toOption.fold("")(_.message)

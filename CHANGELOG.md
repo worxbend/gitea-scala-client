@@ -9,10 +9,12 @@ release; version 2.0.0 communicates this breaking change. The
 
 ## Unreleased
 
+- `GiteaConfig.attemptTimeoutCeiling` publishes the five-minute per-attempt ceiling; `backend-okhttp` uses it instead of an internal client symbol. `GiteaConfig.fromEnvironment` reads the environment through `zio.System`, so `TestSystem` can drive it; live behaviour is unchanged.
 - `AddTimeOption.seconds` and `TrackedTime.seconds` name a duration whose JSON field stays `time`.
 - Internal `GiteaResponseMapper` helpers `decodeUnitAt`, `decodeStringAt`, and `toError`/`retryAt` overloads taking an explicit `Instant`; `GiteaRequests.redirectPolicy` is shared with `backend-zio` downloads. All are `private[gitea4s]`.
 - Internal `CredentialHeaders`, `GiteaConfigParsing`, `GiteaConfigEnvReader`, and `GiteaConfigTypesafeReader` split the config readers out of `GiteaConfig`; `Accept` and `GiteaConfigError` move to their own files unchanged. All new objects are `private[gitea4s]`.
 - Contract models `AccessToken`, `CreateOrUpdateSecretOption`, `CreateHookOption`, `EditHookOption`, `Hook`, and `CreateHookOptionConfig` render as `Name(<redacted>)` in `toString`, so tokens, secret values, and hook authorization headers stay out of logs. JSON, `copy`, and equality are unchanged; the API snapshot only reorders their `toString` member.
+- Internal `GiteaRequests.binaryGet` (`private[gitea4s]`) builds the binary GET once for the buffered builders and `backend-zio` downloads; the request sent is unchanged.
 - Generated `*Operations` trait methods carry one-line Scaladoc from the Gitea spec summary.
 - Internal `GiteaResponseMapper.decodeJsonUnlessNoContent` (`private[gitea4s]`): `issueComment` and `editIssueComment` report Gitea's 204 for a non-plain comment as a named `DecodeError` instead of an empty-body decode failure.
 - `GiteaConfig.toString` and `GiteaDownloadRequest.toString` omit userinfo (`user:password@`) from the base URL and request URI; the values sent on the wire are unchanged. The HOCON near-miss key guard lowercases with `Locale.ROOT`. Internal `GiteaConfigParsing.IntRequirement` and `GiteaConfigParsing.stripUserInfo` (object is `private[gitea4s]`) back both config readers.
@@ -20,7 +22,9 @@ release; version 2.0.0 communicates this breaking change. The
 - Attachment file names also percent-encode double quotes, so a name cannot close `filename="..."` early. Endpoint verbs are trimmed the same way for request building and `isReadOnly`. A malformed trailing Link value no longer hides an earlier `rel="next"`.
 - `OkHttpGiteaBackend.usingClient` turns OkHttp's own redirect following off on the derived client, so sttp's redirect handling (and the OTP redirect policy) decides every 3xx; the caller's client is not mutated. An out-of-range timeout on a borrowed client now surfaces as a layer defect. The proxy authenticator gives up on a second 407 instead of resending rejected credentials; internal `OkHttpGiteaBackend.proxyAuthenticator` is `private[okhttp]`. Backend factories document client ownership.
 - `GITEA_TIMEOUT` and HOCON `gitea4s.timeout` must lie between 1ms and `Int.MaxValue` milliseconds (about 24 days); values outside that range, which the JDK and OkHttp backends cannot apply, are rejected at load time with the usual config error.
+- The executor anchors a relative `Retry-After` delay to ZIO's `Clock` instead of the wall clock, so a non-live clock waits the stated delay rather than the 60 s cap; `GiteaResponseMapper.toError` still anchors to `Instant.now()`. Internal `GiteaResponseMapper.retryAtFromHeaders` (`private[gitea4s]`) reads the reset time from any response's headers.
 - Attachment file names also percent-encode backslashes (`%5C`), so a trailing `\` cannot escape the closing quote of `filename="..."`.
+- `IssuesApi.createComment(owner, repo, index, body)` names the write that the `comment` overload with a body performs; both `comment` overloads, the 204/404 boolean checks (`isAssignee`, `isCollaborator`, `isMerged`), and the test-double-only implementation policy for `GiteaClient` and the `api` traits are now documented.
 
 ## 2.0.0 — 2026-10-15
 

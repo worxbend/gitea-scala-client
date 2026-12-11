@@ -191,6 +191,7 @@ enum IssueState(val jsonValue: String):
 object IssueState:
   private val json = JsonValueLookup(IssueState.values, "issue state", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, IssueState] = json.fromString(value)
 
   given JsonCodec[IssueState] = json.codec

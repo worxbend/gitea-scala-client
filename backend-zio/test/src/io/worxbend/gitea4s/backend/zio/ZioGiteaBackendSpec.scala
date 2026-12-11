@@ -36,7 +36,7 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
           val config = GiteaConfig.default(server.url, Auth.Anonymous)
           val httpClient = HttpClient.newHttpClient()
 
-          for
+          (for
             user <- currentUser(ZioGiteaBackend.usingClient(config, httpClient))
             requestLine <- server.methodAndPath
             statusAfterLayerClosed <- ZIO.attemptBlocking(
@@ -47,7 +47,7 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             user == expectedUser,
             requestLine.contains(UserRequestLine),
             statusAfterLayerClosed.statusCode == 200
-          )
+          )).ensuring(ZIO.attemptBlocking(httpClient.close()).orDie)
         }
       },
       test("sends the token credential from the token convenience layer") {
@@ -85,6 +85,23 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             requestLine <- server.methodAndPath
           yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), authorization.isEmpty)
         }
+      },
+      test("drops the Authorization header when following a redirect to another origin") {
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
+            for
+              user <- currentUser(ZioGiteaBackend.withToken(redirector.url, "secret"))
+              redirectorAuthorization <- redirector.authorization
+              targetRequestLine <- target.methodAndPath
+              targetAuthorization <- target.authorization
+            yield assertTrue(
+              user == expectedUser,
+              redirectorAuthorization.contains("token secret"),
+              targetRequestLine.contains(UserRequestLine),
+              targetAuthorization.isEmpty
+            )
+          }
+        }
       }
     )
 
@@ -93,12 +110,21 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
 
   private final case class RecordedRequest(method: String, path: String, authorization: Option[String])
 
-  /** A loopback server that answers every path with one user and remembers the last request it saw. */
+  /** A loopback server that remembers the last request it saw. */
   private final class LocalServer(val url: Uri, lastRequest: AtomicReference[Option[RecordedRequest]]):
     def authorization: UIO[Option[String]] = ZIO.succeed(lastRequest.get.flatMap(_.authorization))
     def methodAndPath: UIO[Option[(String, String)]] = ZIO.succeed(lastRequest.get.map(r => (r.method, r.path)))
 
   private def withLocalServer[E, A](use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
+    withServerAnswering(ServerAnswer.CurrentUser)(use)
+
+  /** What a loopback server sends back for every request it receives. */
+  private enum ServerAnswer:
+    case CurrentUser
+    case RedirectTo(location: Uri)
+
+  /** Starts a loopback server on a port picked by the OS that sends `answer` for any path. */
+  private def withServerAnswering[E, A](answer: ServerAnswer)(use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
     val lastRequest = AtomicReference(Option.empty[RecordedRequest])
     ZIO.acquireReleaseWith(
       ZIO.attempt {
@@ -115,11 +141,17 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
                 )
               )
             )
-            val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
-            exchange.sendResponseHeaders(200, body.length.toLong)
-            val out = exchange.getResponseBody
-            try out.write(body)
-            finally out.close()
+            answer match
+              case ServerAnswer.CurrentUser =>
+                val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
+                exchange.sendResponseHeaders(200, body.length.toLong)
+                val out = exchange.getResponseBody
+                try out.write(body)
+                finally out.close()
+              case ServerAnswer.RedirectTo(location) =>
+                exchange.getResponseHeaders.set("Location", location.toString)
+                exchange.sendResponseHeaders(302, -1L)
+                exchange.close()
         )
         server.start()
         server

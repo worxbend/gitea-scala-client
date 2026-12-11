@@ -12,7 +12,9 @@ from __future__ import annotations
 import json
 import re
 import textwrap
+from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import yaml
@@ -42,6 +44,15 @@ QUERY_ENUMS = {
 HANDWRITTEN_ENUMS = {"CompareOutput"}
 # Hand-written Scala sources that live beside generated output in the model package.
 HANDWRITTEN_MODEL_FILES = {"CompareOutput.scala", "TeamSearchResult.scala"}
+CONTRACT_MODEL_PACKAGE = "io.worxbend.gitea4s.model.contract"
+# Longest line the generator emits; wider code and Scaladoc is wrapped.
+MAX_LINE = 120
+# Short type names scala_type emits, with the import each needs; no contract definition may shadow them.
+IMPORTED_TYPES = {"Instant": "java.time.Instant", "Json": "zio.json.ast.Json"}
+# The timestamp every generated fixture and wire sample uses for a date-time value.
+SAMPLE_INSTANT = "2026-09-29T00:00:00Z"
+# The secret value redaction specs feed in and expect never to see rendered.
+REDACTION_SENTINEL = "s3cr3t"
 
 
 def query_enum_values(parameter: dict) -> list[str]:
@@ -76,10 +87,20 @@ SENSITIVE_MODEL_FIELDS = {("CreateOrUpdateSecretOption", "data"), ("AccessToken"
 SENSITIVE_ALIAS_MODELS = {"CreateHookOptionConfig"}
 
 
-def identifier(value: str) -> str:
+def camel_name(value: str) -> str:
+    """A wire name in lower camel case, e.g. `subject-type` -> `subjectType`; never quoted."""
     words = re.split(r"[^A-Za-z0-9]+", value)
-    result = words[0] + "".join(word[:1].upper() + word[1:] for word in words[1:])
-    return f"`{result}`" if result in SCALA_KEYWORDS else result
+    return words[0] + "".join(word[:1].upper() + word[1:] for word in words[1:])
+
+
+def quoted(name: str) -> str:
+    """`name` as a Scala identifier: backquoted when it is a reserved word."""
+    return f"`{name}`" if name in SCALA_KEYWORDS else name
+
+
+def identifier(value: str) -> str:
+    """The Scala identifier generated for a wire name: camel-cased, backquoted when reserved."""
+    return quoted(camel_name(value))
 
 
 def ref_name(schema: dict) -> str:
@@ -108,8 +129,6 @@ def scala_type(schema: dict) -> str:
     return "Json"
 
 
-# Short type names scala_type emits, with the import each needs; no contract definition may shadow them.
-IMPORTED_TYPES = {"Instant": "java.time.Instant", "Json": "zio.json.ast.Json"}
 DOC_COMMENT = re.compile(r"/\*\*.*?\*/", re.DOTALL)
 
 
@@ -185,7 +204,7 @@ def model_doc(name: str, schema: dict) -> str:
     if name in HANDWRITTEN_MODEL_NAMES:
         paragraphs.append(f"Hand-written counterpart: `io.worxbend.gitea4s.model.{name}`.")
     tags = tuple(
-        f"@param {identifier(field).strip('`')} {definition['description']}"
+        f"@param {camel_name(field)} {definition['description']}"
         for field, definition in schema.get("properties", {}).items()
         if definition.get("description")
     )
@@ -215,21 +234,24 @@ def model_definition(name: str, schema: dict) -> str:
         return alias_model(name, schema)
 
     required = required_fields(schema)
-    members = []
-    for field, definition in schema["properties"].items():
-        tpe = scala_type(definition)
-        optional = field not in required
-        name_in_scala = identifier(field)
-        annotation = f'@jsonField("{field}") ' if name_in_scala.strip("`") != field else ""
-        declared = f"{name_in_scala}: {'Option[' + tpe + ']' if optional else tpe}"
-        members.append(f"    {annotation}{declared}{' = None' if optional else ''}")
-    params = ",\n".join(members)
-    redaction = redacted_to_string(name) if sensitive_fields(name, schema) else ""
+    params = ",\n".join(
+        field_declaration(field, definition, field in required)
+        for field, definition in schema["properties"].items()
+    )
+    redaction = redacted_to_string(name) if is_sensitive_model(name, schema) else ""
     return (
         f"final case class {name}(\n{params}\n){':' if redaction else ''}\n{redaction}\n"
         f"object {name}:\n"
         f"  given JsonCodec[{name}] = DeriveJsonCodec.gen[{name}]\n"
     )
+
+
+def field_declaration(field: str, definition: dict, required: bool) -> str:
+    """One case class parameter; an optional field is an `Option` defaulting to `None`."""
+    annotation = f'@jsonField("{field}") ' if camel_name(field) != field else ""
+    tpe = scala_type(definition)
+    declared = f"{identifier(field)}: {tpe}" if required else f"{identifier(field)}: Option[{tpe}] = None"
+    return f"    {annotation}{declared}"
 
 
 def sensitive_fields(name: str, schema: dict) -> set[str]:
@@ -241,6 +263,7 @@ def sensitive_fields(name: str, schema: dict) -> set[str]:
 
 
 def is_sensitive_model(name: str, schema: dict) -> bool:
+    """The single redaction rule: whether a model's `toString` must hide its values."""
     return name in SENSITIVE_ALIAS_MODELS or bool(sensitive_fields(name, schema))
 
 
@@ -250,7 +273,7 @@ def redacted_to_string(name: str) -> str:
 
 def alias_model(name: str, schema: dict) -> str:
     value_type = scala_type(schema)
-    redaction = redacted_to_string(name) if name in SENSITIVE_ALIAS_MODELS else ""
+    redaction = redacted_to_string(name) if is_sensitive_model(name, schema) else ""
     return (
         f"final case class {name}(value: {value_type}){':' if redaction else ''}\n{redaction}\n"
         f"object {name}:\n"
@@ -268,7 +291,7 @@ def generate_models() -> None:
     for name, schema in SPEC["definitions"].items():
         source = model(name, schema)
         text = (
-            "package io.worxbend.gitea4s.model.contract\n\n"
+            f"package {CONTRACT_MODEL_PACKAGE}\n\n"
             f"{java_imports(source)}"
             "import zio.json.*\n"
             f"{type_imports(source, 'zio.')}\n"
@@ -277,22 +300,29 @@ def generate_models() -> None:
         (MODELS / f"{name}.scala").write_text(text)
 
 
+def query_parameter(operation_id: str, key: str) -> dict:
+    """The query parameter `key` of a spec operation; fails naming both when the spec lacks it."""
+    for parameter in spec_operation(operation_id).get("parameters", ()):
+        if parameter["name"] == key:
+            return parameter
+    raise KeyError(f"{operation_id}: no parameter named {key} (see QUERY_ENUMS)")
+
+
+def query_enum_source(enum_name: str, parameter: dict) -> list[str]:
+    """The Scala enum lines for one QUERY_ENUMS parameter, each case carrying its wire value."""
+    cases = [
+        f"  case {enum_case_name(value)} extends {enum_name}({scala_literal(value)})"
+        for value in query_enum_values(parameter)
+    ]
+    return [f"enum {enum_name}(val value: String):", *cases, ""]
+
+
 def generate_query_enums() -> None:
-    lines = ["package io.worxbend.gitea4s.model.contract", ""]
+    lines = [f"package {CONTRACT_MODEL_PACKAGE}", ""]
     for (operation_id, key), enum_name in QUERY_ENUMS.items():
-        if enum_name in HANDWRITTEN_ENUMS:
-            continue
-        operation = spec_operation(operation_id)
-        parameter = next(p for p in operation["parameters"] if p["name"] == key)
-        lines.append(f"enum {enum_name}(val value: String):")
-        for value in query_enum_values(parameter):
-            lines.append(f'  case {enum_case_name(value)} extends {enum_name}("{value}")')
-        lines.append("")
+        if enum_name not in HANDWRITTEN_ENUMS:
+            lines += query_enum_source(enum_name, query_parameter(operation_id, key))
     (MODELS / "QueryEnums.scala").write_text("\n".join(lines))
-
-
-# The timestamp every generated fixture and wire sample uses for a date-time value.
-SAMPLE_INSTANT = "2026-09-29T00:00:00Z"
 
 
 def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
@@ -327,7 +357,6 @@ def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
     return None
 
 
-CONTRACT_MODEL_PACKAGE = "io.worxbend.gitea4s.model.contract"
 MODEL_SPEC_IMPORTS = ("zio.json.*", "zio.test.*")
 
 
@@ -415,9 +444,6 @@ def packed(head: str, items: list[str], indent: int) -> str:
     return f"{head}(\n" + "\n".join(lines) + f"\n{' ' * indent})"
 
 
-REDACTION_SENTINEL = "s3cr3t"
-
-
 def scala_literal(value: str) -> str:
     """`value` as a Scala string literal; JSON string escaping is valid Scala escaping."""
     return json.dumps(value)
@@ -429,7 +455,8 @@ def scala_string(value: object) -> str:
 
 
 def secret_fixture(name: str, schema: dict) -> object:
-    if name in SENSITIVE_ALIAS_MODELS:
+    """Wire JSON for a model that is_sensitive_model accepts, with every secret set to the sentinel."""
+    if not is_record(schema):
         return {"example": REDACTION_SENTINEL}
     fixture = sample_value(schema, frozenset({name}))
     for field in sensitive_fields(name, schema):
@@ -497,7 +524,8 @@ def spec_operation(operation_id: str) -> dict:
     return OPERATIONS_BY_ID[operation_id]
 
 
-def handwritten_operation_ids() -> set[str]:
+@cache
+def handwritten_operation_ids() -> frozenset[str]:
     """Operation ids declared in GiteaEndpoints.scala, in named-argument (including `copy`) or positional form.
 
     The positional path may be a literal or a reference such as `repoGet.path`.
@@ -507,17 +535,19 @@ def handwritten_operation_ids() -> set[str]:
     methods = "|".join(sorted(SUPPORTED_METHODS))
     path = r'(?:"/[^"]*"|[\w.]+)'
     positional = re.findall(rf'GiteaEndpoint\(\s*"(?:{methods})",\s*{path},\s*"([^"]+)"', source)
-    return set(named) | set(positional)
+    return frozenset(named) | frozenset(positional)
 
 
-def remaining_operations() -> list[tuple[str, str, dict]]:
+@cache
+def remaining_operations() -> tuple[tuple[str, str, dict], ...]:
+    """Spec operations the generator owns: neither hand-written nor exceptional. Computed once per run."""
     implemented = handwritten_operation_ids()
-    return [
+    return tuple(
         (path, method, operation)
         for path, method, operation in spec_operations()
         if operation["operationId"] not in implemented
         and operation["operationId"] not in EXCEPTIONAL_OPERATIONS
-    ]
+    )
 
 
 def check_query_collection_format(operation: dict, query: dict) -> None:
@@ -646,7 +676,6 @@ def success_schema(response: dict) -> dict | None:
 
 
 STATUS = "StatusCode"
-MAX_LINE = 120
 ERROR_BRANCH = "else Left(GiteaResponseMapper.toError(response))"
 
 
@@ -885,7 +914,7 @@ def endpoint(path: str, method: str, op: dict) -> str:
     return f"  {render(value, 2)}\n"
 
 
-def grouped(operations: list[tuple[str, str, dict]]) -> dict[str, list[tuple[str, str, dict]]]:
+def grouped(operations: Iterable[tuple[str, str, dict]]) -> dict[str, list[tuple[str, str, dict]]]:
     """Operations keyed by client namespace group, keeping spec order within and across groups."""
     groups: dict[str, list[tuple[str, str, dict]]] = {}
     for path, method, op in operations:
@@ -904,7 +933,7 @@ def documented_operations() -> list[tuple[str, str, dict]]:
         for path, method, operation in spec_operations()
         if operation["operationId"] in EXCEPTIONAL_OPERATIONS
     ]
-    return remaining_operations() + exceptional
+    return [*remaining_operations(), *exceptional]
 
 
 def scaladoc(method: str, path: str, op: dict) -> str:
@@ -918,10 +947,22 @@ OPERATIONS_SCALADOC = (
     "  *\n"
     "  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a\n"
     "  * non-success status, on a transport failure or timeout, and on a body that does not decode.\n"
-    "  * A GET that fails with a retryable error is retried up to `GiteaConfig.maxRetries` times;\n"
-    "  * other methods are sent once.\n"
+    "  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`\n"
+    "  * times; other methods are sent once.\n"
+    "  *\n"
+    "  * Methods returning `Chunk` issue one request and return that single response; they do not\n"
+    "  * follow further pages, even when they take `page` and `limit`.\n"
     "  */\n"
 )
+
+
+def requests_scaladoc(group: str) -> str:
+    """Scaladoc of a Generated{group}Requests object."""
+    return doc_comment(
+        f"Request builders for the generated {group} operations. Each method returns a lazy, immutable "
+        f"`GiteaRequest` that sends nothing by itself; the client facades run it through the executor.",
+        0,
+    )
 
 
 def zio_import(source: str) -> str:
@@ -973,11 +1014,12 @@ def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
         "package io.worxbend.gitea4s.http\n\n"
         f"{java_imports(methods)}"
         f"{selector_import('io.worxbend.gitea4s', gitea)}"
-        "import io.worxbend.gitea4s.model.contract\n"
+        f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{selector_import('sttp.model', sttp_model)}"
         f"{chunk}"
         "import zio.json.*\n"
         f"{type_imports(methods, 'zio.')}\n"
+        f"{requests_scaladoc(group)}"
         f"object Generated{group}Requests:\n"
     ) + methods
 
@@ -997,7 +1039,7 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         "package io.worxbend.gitea4s.api.generated\n\n"
         f"{java_imports(methods)}"
         "import io.worxbend.gitea4s.error.GiteaError\n"
-        "import io.worxbend.gitea4s.model.contract\n"
+        f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{zio_import(methods)}"
         f"{type_imports(methods, 'zio.')}\n"
         f"{OPERATIONS_SCALADOC}"
@@ -1023,7 +1065,7 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
         "import io.worxbend.gitea4s.error.GiteaError\n"
         f"import io.worxbend.gitea4s.http.Generated{group}Requests\n"
         "import io.worxbend.gitea4s.internal.GiteaRequestExecutor\n"
-        "import io.worxbend.gitea4s.model.contract\n"
+        f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{zio_import(body)}"
         f"{type_imports(body, 'zio.')}\n"
         f"trait Live{group}Operations extends {group}Operations:\n"
@@ -1183,7 +1225,7 @@ EXPECTED_GENERATED_OPERATIONS = 308
 WIRE_SPEC_DIR = ROOT / "client/test/src/io/worxbend/gitea4s/http/contract"
 
 
-def wire_spec_chunks() -> list[tuple[str, list[tuple[str, str, dict]]]]:
+def wire_spec_chunks() -> list[tuple[str, tuple[tuple[str, str, dict], ...]]]:
     """Generated operations split into wire spec files, each paired with its spec object name."""
     entries = remaining_operations()
     chunks = [entries[start:start + WIRE_CASES_PER_SPEC] for start in range(0, len(entries), WIRE_CASES_PER_SPEC)]
@@ -1206,7 +1248,7 @@ def generate_wire_tests() -> None:
             "io.worxbend.gitea4s.error.GiteaError",
             "io.worxbend.gitea4s.http.*",
             "io.worxbend.gitea4s.model.Auth",
-            "io.worxbend.gitea4s.model.contract",
+            CONTRACT_MODEL_PACKAGE,
             "sttp.client4.*",
             "sttp.client4.testing.{BackendStub, ResponseStub}",
             "sttp.model.StatusCode",
@@ -1286,7 +1328,7 @@ def generate_docs() -> None:
         "",
         f"This page covers the {len(operations)} operations added after the initial handwritten client surface.",
         "Every method is available on the ordinary `GiteaClient` namespace named below.",
-        "The wire models live in `io.worxbend.gitea4s.model.contract`; see [contract models](contract-models.md).",
+        f"The wire models live in `{CONTRACT_MODEL_PACKAGE}`; see [contract models](contract-models.md).",
         "Path arguments are escaped as individual segments. Optional query arguments default to `None`.",
         "Mutating requests are not automatically retried. Multipart uploads require `AttachmentUpload`.",
         "",
@@ -1337,17 +1379,21 @@ def generate_docs() -> None:
         "",
     ]
     for name, definition in SPEC["definitions"].items():
-        model_lines.extend([f"## `{name}`", ""])
-        if not definition.get("properties"):
-            model_lines.extend([f"Value: {render_type(definition)}.", ""])
-            continue
-        required = required_fields(definition)
-        for field, shape in definition["properties"].items():
-            optional = "required" if field in required else "optional"
-            model_lines.append(f"- `{field}` — {render_type(shape)} ({optional})")
-        model_lines.append("")
+        model_lines += model_doc_lines(name, definition)
     (docs / "contract-models.md").write_text("\n".join(model_lines))
 
+
+def model_doc_lines(name: str, definition: dict) -> list[str]:
+    """The contract-models.md section of one definition: its fields, or the wrapped value type."""
+    heading = [f"## `{name}`", ""]
+    if not is_record(definition):
+        return [*heading, f"Value: {render_type(definition)}.", ""]
+    required = required_fields(definition)
+    fields = []
+    for field, shape in definition["properties"].items():
+        presence = "required" if field in required else "optional"
+        fields.append(f"- `{field}` — {render_type(shape)} ({presence})")
+    return [*heading, *fields, ""]
 
 
 if __name__ == "__main__":

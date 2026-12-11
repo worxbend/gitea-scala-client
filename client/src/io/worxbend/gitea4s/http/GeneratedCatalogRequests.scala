@@ -6,6 +6,9 @@ import sttp.model.{MediaType, StatusCode}
 import zio.Chunk
 import zio.json.*
 
+/** Request builders for the generated Catalog operations. Each method returns a lazy, immutable `GiteaRequest` that
+  * sends nothing by itself; the client facades run it through the executor.
+  */
 object GeneratedCatalogRequests:
   def listGitignoresTemplates(config: GiteaConfig): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(

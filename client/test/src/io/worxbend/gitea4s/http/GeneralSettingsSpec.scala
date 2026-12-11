@@ -44,7 +44,7 @@ object GeneralSettingsSpec extends ZIOSpecDefault:
           repoValue.map(_.lfsDisabled) == Right(Some(true)),
           uiValue.map(_.customEmojis) == Right(Some(Nil)),
           missing == Left(GiteaError.NotFound("Not Found", "")),
-          malformed.isLeft
+          malformed == Left(GiteaError.DecodeError("(expected '{' got '<')", "<html>error</html>"))
         )
       },
       test("the ordinary client exposes the settings namespace") {

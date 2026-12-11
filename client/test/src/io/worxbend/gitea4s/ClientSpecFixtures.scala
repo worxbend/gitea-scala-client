@@ -6,6 +6,8 @@ import sttp.client4.testing.BackendStub
 import zio.test.TestClock
 import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
 
+import java.time.Instant
+
 /** Shared fixtures for specs that drive the client through a stubbed `Task` backend.
   *
   * The retry helpers exist because a forked call that retries sleeps on the
@@ -29,11 +31,31 @@ private[gitea4s] object ClientSpecFixtures:
 
   /** Waits until `count` retry sleeps are pending, for tests that fork several retrying calls at once. */
   def awaitRetrySleeps(count: Int): UIO[Unit] =
+    awaitRetrySleeps(count, baseline = Nil)
+
+  /** The sleeps pending right now; take it before forking a call and pass it to `awaitRetrySleeps`.
+    *
+    * The test clock keeps an interrupted sleep, so a call that runs after an
+    * earlier one in the same test could otherwise count a sleep that earlier
+    * call left behind.
+    */
+  def pendingSleeps: UIO[List[Instant]] =
+    TestClock.sleeps
+
+  /** Waits until `count` retry sleeps that are not in `baseline` are pending. */
+  def awaitRetrySleeps(count: Int, baseline: List[Instant]): UIO[Unit] =
     Clock.instant.flatMap { now =>
       val latestRetryDeadline = now.plus(retryDelayCap)
       awaitUntil(TestClock.sleeps)(
-        _.count(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)) >= count
+        _.diff(baseline).count(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)) >= count
       )
+    }
+
+  /** Waits until a sleep ending within `window` of now is pending, ignoring longer ones such as the attempt timeout. */
+  def awaitSleepWithin(window: Duration): UIO[Unit] =
+    Clock.instant.flatMap { now =>
+      val latestDeadline = now.plus(window)
+      awaitUntil(TestClock.sleeps)(_.exists(deadline => deadline.isAfter(now) && !deadline.isAfter(latestDeadline)))
     }
 
   /** Waits until any sleep, such as the attempt timeout or the observer budget, is pending on the test clock. */

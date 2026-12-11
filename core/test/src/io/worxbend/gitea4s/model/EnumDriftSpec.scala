@@ -6,11 +6,7 @@ import zio.test.*
 
 /** Forward compatibility with a Gitea that has learned a new enum value.
   *
-  * Gitea adds enum members between minor versions. Before these tests, one
-  * unrecognised string anywhere in a page failed the decode of the entire page
-  * — `GiteaResponseMapper` decodes a page as a single `Chunk[A]` — so a caller
-  * lost every other item on it, and the `ZStream` above it then failed, losing
-  * every later page too.
+  * An unknown value in an optional enum field reads as `None`, so one item cannot fail the decode of a whole page.
   */
 object EnumDriftSpec extends ZIOSpecDefault:
   def spec =
@@ -62,7 +58,8 @@ object EnumDriftSpec extends ZIOSpecDefault:
         assertTrue(
           MergePullRequestMethod.fromString("teleport") == Left("Unknown merge pull request method: teleport"),
           IssueState.fromString("archived") == Left("Unknown issue state: archived"),
-          """{"do":"teleport"}""".fromJson[MergePullRequestOption].isLeft
+          """{"do":"teleport"}""".fromJson[MergePullRequestOption] ==
+            Left(".do(Unknown merge pull request method: teleport)")
         )
       }
     )

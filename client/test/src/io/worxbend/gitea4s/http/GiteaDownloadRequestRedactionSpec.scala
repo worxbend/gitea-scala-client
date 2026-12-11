@@ -21,18 +21,13 @@ object GiteaDownloadRequestRedactionSpec extends ZIOSpecDefault:
       30.seconds
     )
 
-  private def withDefaultLocale[A](locale: Locale)(effect: UIO[A]): UIO[A] =
-    ZIO.acquireReleaseWith(ZIO.succeed(Locale.getDefault).tap(_ => ZIO.succeed(Locale.setDefault(locale))))(
-      original => ZIO.succeed(Locale.setDefault(original))
-    )(_ => effect)
-
   def spec =
     suite("download request redaction")(
       test("redacts uppercase credential headers independently of the default locale") {
         val request = downloadOf(
           Map("AUTHORIZATION" -> "token secret", "X-GITEA-OTP" -> "123456", "Accept" -> "application/octet-stream")
         )
-        for rendered <- withDefaultLocale(Locale.forLanguageTag("tr-TR"))(ZIO.succeed(request.toString))
+        for rendered <- HttpSpecFixtures.withDefaultLocale(Locale.forLanguageTag("tr-TR"))(ZIO.succeed(request.toString))
         yield assertTrue(
           rendered.contains("AUTHORIZATION -> ***"),
           rendered.contains("X-GITEA-OTP -> ***"),

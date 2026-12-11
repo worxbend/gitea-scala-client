@@ -1,6 +1,5 @@
 package io.worxbend.gitea4s.backend.okhttp
 
-import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import okhttp3.{Authenticator, Credentials, OkHttpClient, Request as OkHttpRequest, Response as OkHttpResponse, Route}
 import sttp.capabilities.Effect
@@ -235,13 +234,13 @@ object OkHttpGiteaBackend:
     * and queues the rest without bound, so a handful of stuck calls stalls
     * every request behind them.
     *
-    * Set from the executor's attempt budget rather than `GiteaConfig.timeout`:
+    * Set from `GiteaConfig.attemptTimeoutCeiling` rather than `GiteaConfig.timeout`:
     * by the time that budget is spent the caller's fiber has already given up,
     * so ending the call costs nothing — whereas `config.timeout` would kill a
     * legitimately slow archive fetch that is still making progress.
     */
   private val callTimeoutMillis: Long =
-    GiteaRequestExecutor.defaultAttemptTimeout.toMillis
+    GiteaConfig.attemptTimeoutCeiling.toMillis
 
   /** Acquires the layer's own client and shuts it down when the scope closes.
     *

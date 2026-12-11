@@ -15,6 +15,7 @@ enum CommitStatusState(val jsonValue: String):
 object CommitStatusState:
   private val json = JsonValueLookup(CommitStatusState.values, "commit status state", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, CommitStatusState] = json.fromString(value)
 
   given JsonCodec[CommitStatusState] = json.codec

@@ -1,11 +1,13 @@
 package io.worxbend.gitea4s.internal
 
+import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.http.GiteaRequest
+import io.worxbend.gitea4s.http.{GiteaRequest, GiteaResponseMapper}
 import io.worxbend.gitea4s.model.Page
 import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent, RequestOutcome}
 import sttp.capabilities.StreamMaxLengthExceededException
-import sttp.client4.{Backend, SttpClientException}
+import sttp.client4.{Backend, Response, SttpClientException}
+import sttp.model.StatusCode
 import zio.{Clock, Exit, IO, Random, Task, UIO, ZIO}
 import zio.stream.ZStream
 
@@ -130,10 +132,24 @@ final class GiteaRequestExecutor(
         .mapError(GiteaError.TransportError.apply)
         .flatMap { response =>
           recorder.recordStatus(response.code.code)
-          ZIO.fromEither(request.decode(response))
+          decodeOnClock(request, response)
         }
         .timeoutFail(GiteaRequestExecutor.attemptBudgetExhausted(attemptTimeout))(attemptTimeout)
     }
+
+  /** Decodes `response`, re-anchoring a relative `Retry-After` to ZIO's `Clock`.
+    *
+    * The mapper anchors that delay to the wall clock, but `retryDelay`
+    * measures the wait with `Clock`; on any other clock the two disagree and
+    * the wait collapses to the cap or to zero.
+    */
+  private def decodeOnClock[A](request: GiteaRequest[A], response: Response[request.Body]): IO[GiteaError, A] =
+    request.decode(response) match
+      case Left(GiteaError.RateLimited(_, body)) if response.code == StatusCode.TooManyRequests =>
+        Clock.instant.flatMap { now =>
+          ZIO.fail(GiteaError.RateLimited(GiteaResponseMapper.retryAtFromHeaders(response, now), body))
+        }
+      case decoded => ZIO.fromEither(decoded)
 
   private def retryDelay(error: GiteaError, attempt: Int): UIO[Option[Duration]] =
     error match
@@ -195,7 +211,7 @@ object GiteaRequestExecutor:
     * most once. A caller who wants a single deadline covering retries,
     * backoff sleeps and all should wrap the call in ZIO's own `.timeout`.
     */
-  val defaultAttemptTimeout: Duration = Duration.ofMinutes(5)
+  val defaultAttemptTimeout: Duration = GiteaConfig.attemptTimeoutCeiling
 
   /** Raised when one attempt outlives [[defaultAttemptTimeout]].
     *

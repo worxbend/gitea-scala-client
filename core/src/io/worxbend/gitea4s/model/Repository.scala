@@ -118,6 +118,7 @@ enum ObjectFormatName(val jsonValue: String):
 object ObjectFormatName:
   private val json = JsonValueLookup(ObjectFormatName.values, "object format name", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, ObjectFormatName] = json.fromString(value)
 
   given JsonCodec[ObjectFormatName] = json.codec
@@ -135,6 +136,7 @@ enum RepoTrustModel(val jsonValue: String):
 object RepoTrustModel:
   private val json = JsonValueLookup(RepoTrustModel.values, "repository trust model", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label; write-only, so `Option` fields stay strict too. */
   def fromString(value: String): Either[String, RepoTrustModel] = json.fromString(value)
 
   given JsonCodec[RepoTrustModel] = json.codec

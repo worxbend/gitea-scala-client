@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
 import sttp.client4.testing.ResponseStub
@@ -27,7 +28,7 @@ object PullReviewCommentReplySpec extends ZIOSpecDefault:
           stringBody(request) == """{"body":"Looks good"}""",
           !built.retryable,
           created.map(_.id) == Right(Some(43L)),
-          rejected.isLeft
+          rejected == Left(GiteaError.UnprocessableEntity("invalid reply", """{"message":"invalid reply"}"""))
         )
       },
       test("replies through the versioned client") {

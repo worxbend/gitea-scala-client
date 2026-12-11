@@ -16,12 +16,9 @@ import java.time.Instant
 
 /** Retry timing, the total time budget, and what an observer is told.
   *
-  * Note which clock each case runs on. `Retry-After` states a *delay*, and
-  * turning that into the absolute instant `GiteaError.RateLimited` carries has
-  * to be anchored to the wall clock, so those cases run on the live clock with
-  * a zero delay. `x-ratelimit-reset` is already absolute, so the cases that
-  * need to observe a long wait — without waiting it out — state it against the
-  * test clock.
+  * Every case runs on the test clock. The executor anchors a relative
+  * `Retry-After` delay to ZIO's `Clock`, and `x-ratelimit-reset` is already
+  * absolute, so a long wait can be observed without waiting it out.
   */
 object GiteaRequestExecutorSpec extends ZIOSpecDefault:
   private val config = GiteaConfig.anonymous(uri"https://gitea.example")
@@ -121,12 +118,18 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result <- fiber.join
         yield assertTrue(early.isEmpty, result.login.contains("alice"))
       },
-      test("honours Retry-After and then succeeds") {
+      test("waits exactly the Retry-After delay, measured on the effect clock, and then succeeds") {
         for
-          backend <- respondWith(rateLimited("retry-after" -> "0"), ok(user))
-          alice <- GiteaRequestExecutor(backend, maxRetries = 2).send(GiteaRequests.currentUser(config))
-        yield assertTrue(alice.login.contains("alice"))
-      } @@ TestAspect.withLiveClock,
+          backend <- respondWith(rateLimited("retry-after" -> "5"), ok(user))
+          _ <- TestClock.setTime(Instant.parse("2030-01-01T00:00:00Z"))
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 2).send(GiteaRequests.currentUser(config)).fork
+          _ <- awaitRetrySleep
+          _ <- TestClock.adjust(Duration.fromSeconds(4))
+          early <- fiber.poll
+          _ <- TestClock.adjust(Duration.fromSeconds(1))
+          alice <- fiber.join
+        yield assertTrue(early.isEmpty, alice.login.contains("alice"))
+      },
       test("backs off and retries a 429 that names no reset time") {
         for
           backend <- respondWith(rateLimited(), ok(user))
@@ -165,21 +168,21 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
       },
       test("gives up once the retry budget is spent instead of retrying forever") {
         // The attempt count, not `result.isLeft`, shows the budget was spent.
+        val now = Instant.parse("2030-01-01T00:00:00Z")
+
         for
           backend <- respondWith(rateLimited("retry-after" -> "0"))
+          _ <- TestClock.setTime(now)
           ref <- Ref.make(Chunk.empty[RequestEvent])
           result <- GiteaRequestExecutor(backend, maxRetries = 2, recordingObserver(ref))
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get
         yield assertTrue(
-          // `Retry-After` is anchored to the live clock, so only the shape of the reset instant is pinned.
-          result match
-            case Left(GiteaError.RateLimited(Some(_), "")) => true
-            case _ => false,
+          result == Left(GiteaError.RateLimited(Some(now), "")),
           events.headOption.map(_.attempts) == Some(3)
         )
-      } @@ TestAspect.withLiveClock,
+      },
       test("backs off further after each failed attempt") {
         // Wait for each retry sleep to be registered before advancing time.
         // The backend counter advances earlier, so observing an attempt alone
@@ -265,6 +268,17 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
             attempts <- sent.get
           yield assertTrue(result.login.contains("alice"), attempts == 2)
         }
+      },
+      test("does not follow or retry a redirect, which surfaces as a ServerError") {
+        // The OTP request disables redirects on purpose, so a 3xx can reach the mapper.
+        for
+          sent <- Ref.make(0)
+          backend = taskStub.whenAnyRequest.thenRespondF { _ =>
+            sent.update(_ + 1).as(ResponseStub.adjust("moved", StatusCode.Found, Seq(Header("Location", "/login"))))
+          }
+          result <- GiteaRequestExecutor(backend, maxRetries = 3).send(GiteaRequests.currentUser(config)).either
+          attempts <- sent.get
+        yield assertTrue(result == Left(GiteaError.ServerError(302, "moved")), attempts == 1)
       },
       test("does not retry the server statuses 501 and 505, which will not change on a second attempt") {
         check(Gen.fromIterable(List(501, 505))) { code =>
@@ -364,7 +378,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- GiteaRequestExecutor(backend, maxRetries = 2, recordingObserver(ref)).send(GiteaRequests.currentUser(config))
           events <- ref.get
         yield assertTrue(events.size == 1, events.headOption.map(_.attempts) == Some(2), events.exists(_.retried))
-      } @@ TestAspect.withLiveClock,
+      },
       test("counts transport failures before a successful response") {
         for
           sent <- Ref.make(0)
@@ -425,7 +439,8 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           fiber <- GiteaRequestExecutor(backend, maxRetries = 0, stalling)
             .send(GiteaRequests.currentUser(config))
             .fork
-          _ <- awaitPendingSleep
+          // The observer budget, not the attempt timeout the finished call left behind.
+          _ <- awaitSleepWithin(Duration.fromSeconds(1))
           _ <- TestClock.adjust(Duration.fromSeconds(1))
           result <- fiber.join
         yield assertTrue(result.login.contains("alice"))
@@ -466,6 +481,30 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- fiber.join
           events <- ref.get
         yield assertTrue(events.map(_.duration) == Chunk(Duration.fromSeconds(2)))
+      },
+      test("reports the status of an earlier attempt when the final attempt got no response") {
+        for
+          sent <- Ref.make(0)
+          backend = taskStub.whenAnyRequest.thenRespondF { _ =>
+            sent.getAndUpdate(_ + 1).flatMap { previous =>
+              if previous == 0 then ZIO.succeed(ResponseStub.adjust("", StatusCode.ServiceUnavailable))
+              else ZIO.fail(new RuntimeException("connection refused"))
+            }
+          }
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 1, recordingObserver(ref))
+            .send(GiteaRequests.currentUser(config))
+            .either
+            .fork
+          _ <- elapseRetrySleeps(1)
+          result <- fiber.join
+          events <- ref.get
+        yield assertTrue(
+          result.isLeft,
+          events.size == 1,
+          events.headOption.flatMap(_.status) == Some(503),
+          events.headOption.map(_.attempts) == Some(2)
+        )
       },
       test("reports no status when no response ever arrived") {
         val backend = taskStub

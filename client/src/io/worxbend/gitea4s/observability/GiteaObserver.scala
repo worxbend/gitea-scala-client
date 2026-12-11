@@ -19,8 +19,10 @@ enum RequestOutcome:
   * @param endpoint the Gitea operation that was called
   * @param duration how long the whole call took, retries and backoff included
   * @param outcome whether it succeeded, and the error if it did not
-  * @param status the HTTP status of the last response, absent when no response
-  *               arrived at all (a connection failure, or the time budget
+  * @param status the HTTP status of the most recent response received during
+  *               the call, which can come from an earlier attempt when a later
+  *               one failed without a response; absent when no attempt got a
+  *               response at all (a connection failure, or the time budget
   *               expiring)
   * @param attempts how many HTTP requests were actually issued; greater than
   *                 one means the call was retried

@@ -88,7 +88,7 @@ import io.worxbend.gitea4s.model.{
 }
 import io.worxbend.gitea4s.model.contract.Attachment
 import sttp.client4.*
-import sttp.model.{MediaType, StatusCode, Uri}
+import sttp.model.{MediaType, Method, StatusCode, Uri}
 import zio.Chunk
 import zio.json.*
 
@@ -112,7 +112,7 @@ object GiteaRequests:
       path: List[String],
       query: List[(String, String)] = Nil
   ): GiteaRequest[Chunk[Byte]] =
-    getBytes(config, endpoint, path, query)
+    getBytes(config, BinaryTarget(endpoint, path, query))
 
   def downloadArtifact(config: GiteaConfig, owner: String, repo: String, artifactId: String): GiteaRequest[Chunk[Byte]] =
     binaryFromContract(config, GiteaEndpoints.downloadArtifact,
@@ -173,8 +173,7 @@ object GiteaRequests:
       contentType: MediaType = MediaType.ApplicationJson,
       accept: Accept = Accept.Json
   ): GiteaRequest[A] =
-    val request = jsonRequest(config).method(endpoint.httpMethod, apiUri(config.baseUrl, path, query))
-    jsonCall(config, endpoint, body.fold(request)(json => request.body(json).contentType(contentType)), decode, accept)
+    call(config, endpoint, endpoint.httpMethod, path, query, body, decode, contentType, accept)
 
   def generalAPISettings(config: GiteaConfig): GiteaRequest[GeneralAPISettings] =
     get(config, GiteaEndpoints.getGeneralAPISettings, List("settings", "api"), Nil,
@@ -532,16 +531,8 @@ object GiteaRequests:
     get(config, GiteaEndpoints.userGet, List("users", username), Nil, GiteaResponseMapper.decodeJson[User])
 
   def userSearch(config: GiteaConfig, params: UserSearchParams = UserSearchParams.default): GiteaRequest[Page[User]] =
-    val page = params.page.getOrElse(1)
-    val pageSize = params.limit.getOrElse(config.pageSize)
-
-    get(
-      config,
-      GiteaEndpoints.userSearch,
-      List("users", "search"),
-      userSearchQuery(params, page, pageSize),
-      response => GiteaResponseMapper.decodeUserSearchPage(response, page, pageSize)
-    )
+    pagedGet(config, GiteaEndpoints.userSearch, List("users", "search"), params.page, params.limit,
+      userSearchQuery(params, _, _), GiteaResponseMapper.decodeUserSearchPage)
 
   def userStopwatches(config: GiteaConfig, page: Int = 1): GiteaRequest[Page[StopWatch]] =
     paginated[StopWatch](config, GiteaEndpoints.userGetStopWatches, List("user", "stopwatches"), page)
@@ -589,15 +580,8 @@ object GiteaRequests:
     paginatedWindow[Repository](config, GiteaEndpoints.userListRepos, List("users", username, "repos"), params.page, params.limit)
 
   def repoTopics(config: GiteaConfig, owner: String, repo: String, page: Int = 1): GiteaRequest[Page[String]] =
-    val pageSize = config.pageSize
-
-    get(
-      config,
-      GiteaEndpoints.repoListTopics,
-      List("repos", owner, repo, "topics"),
-      pageQuery(page, pageSize),
-      response => GiteaResponseMapper.decodeTopicNamesPage(response, page, pageSize)
-    )
+    pagedGet(config, GiteaEndpoints.repoListTopics, List("repos", owner, repo, "topics"), Some(page), None,
+      pageQuery, GiteaResponseMapper.decodeTopicNamesPage)
 
   def repoNewPinAllowed(config: GiteaConfig, owner: String, repo: String): GiteaRequest[NewIssuePinsAllowed] =
     get(
@@ -2022,10 +2006,7 @@ object GiteaRequests:
     )
 
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
-    request
-      .body(json)
-      .contentType(MediaType.ApplicationJson)
-      .headers(commonHeaders(config))
+    withJson(request, json).headers(commonHeaders(config))
 
   // sttp's `asStringAlways` and `asByteArrayAlways` are `def`s whose bodies
   // capture the charset, so every call rebuilds an identical description graph
@@ -2101,12 +2082,28 @@ object GiteaRequests:
       retryable = GiteaRequest.isReadOnly(endpoint)
     )
 
-  /** The JSON body every write helper attaches, spelled once. */
-  private def withJson(
-      request: Request[Either[String, String]],
-      json: String
-  ): Request[Either[String, String]] =
-    request.body(json).contentType(MediaType.ApplicationJson)
+  /** The request body every write helper attaches, spelled once. */
+  private def withJson[T](
+      request: Request[T],
+      json: String,
+      contentType: MediaType = MediaType.ApplicationJson
+  ): Request[T] =
+    request.body(json).contentType(contentType)
+
+  /** Builds one JSON endpoint call; every verb helper and [[fromContract]] delegates here. */
+  private def call[A](
+      config: GiteaConfig,
+      endpoint: GiteaEndpoint,
+      method: Method,
+      path: List[String],
+      query: List[(String, String)],
+      body: Option[String],
+      decode: Response[String] => Either[GiteaError, A],
+      contentType: MediaType = MediaType.ApplicationJson,
+      accept: Accept = Accept.Json
+  ): GiteaRequest[A] =
+    val request = jsonRequest(config).method(method, apiUri(config.baseUrl, path, query))
+    jsonCall(config, endpoint, body.fold(request)(withJson(request, _, contentType)), decode, accept)
 
   private def get[A](
       config: GiteaConfig,
@@ -2116,7 +2113,7 @@ object GiteaRequests:
       decode: Response[String] => Either[GiteaError, A],
       accept: Accept = Accept.Json
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, jsonRequest(config).get(apiUri(config.baseUrl, path, query)), decode, accept)
+    call(config, endpoint, Method.GET, path, query, None, decode, accept = accept)
 
   /** Where one binary endpoint lives, named once so the buffered and
     * streaming builders for the same file or archive address the same request.
@@ -2137,40 +2134,33 @@ object GiteaRequests:
     BinaryTarget(GiteaEndpoints.repoGetArchive, List("repos", owner, repo, "archive", archive), archiveQuery(params))
 
   private def getBytes(config: GiteaConfig, target: BinaryTarget): GiteaRequest[Chunk[Byte]] =
-    getBytes(config, target.endpoint, target.path, target.query)
-
-  private def download(config: GiteaConfig, target: BinaryTarget): GiteaDownloadRequest =
-    download(config, target.endpoint, target.path, target.query)
-
-  private def getBytes(
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)]
-  ): GiteaRequest[Chunk[Byte]] =
     GiteaRequest.withBody[Chunk[Byte], Array[Byte]](
-      endpoint = endpoint,
-      request = binaryRequest(config)
-        .get(apiUri(config.baseUrl, path, query))
-        .response(byteArrayResponse)
-        .readTimeout(config.timeout)
-        .headers(commonHeaders(config, Accept.OctetStream)),
+      endpoint = target.endpoint,
+      request = binaryGet(config, download(config, target)).response(byteArrayResponse),
       decode = GiteaResponseMapper.decodeBytes,
-      retryable = GiteaRequest.isReadOnly(endpoint)
+      retryable = GiteaRequest.isReadOnly(target.endpoint)
     )
 
-  private def download(
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)]
-  ): GiteaDownloadRequest =
+  private def download(config: GiteaConfig, target: BinaryTarget): GiteaDownloadRequest =
     GiteaDownloadRequest(
-      endpoint = endpoint,
-      uri = apiUri(config.baseUrl, path, query),
+      endpoint = target.endpoint,
+      uri = apiUri(config.baseUrl, target.path, target.query),
       headers = commonHeaders(config, Accept.OctetStream),
       timeout = config.timeout
     )
+
+  /** The binary GET a download descriptor describes, shared by the buffered
+    * builders here and backend-zio's streaming `GiteaDownloads`; callers pick
+    * the response handling.
+    */
+  private[gitea4s] def binaryGet(
+      config: GiteaConfig,
+      descriptor: GiteaDownloadRequest
+  ): Request[Either[String, String]] =
+    binaryRequest(config)
+      .get(descriptor.uri)
+      .headers(descriptor.headers)
+      .readTimeout(descriptor.timeout)
 
   private def post[A](
       config: GiteaConfig,
@@ -2179,7 +2169,7 @@ object GiteaRequests:
       query: List[(String, String)],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, jsonRequest(config).post(apiUri(config.baseUrl, path, query)), decode)
+    call(config, endpoint, Method.POST, path, query, None, decode)
 
   private def post[A](
       config: GiteaConfig,
@@ -2187,7 +2177,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    post(config, endpoint, path, Nil, decode)
+    call(config, endpoint, Method.POST, path, Nil, None, decode)
 
   private def postJson[A](
       config: GiteaConfig,
@@ -2196,7 +2186,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, withJson(jsonRequest(config).post(apiUri(config.baseUrl, path, Nil)), json), decode)
+    call(config, endpoint, Method.POST, path, Nil, Some(json), decode)
 
   private def putJson[A](
       config: GiteaConfig,
@@ -2205,7 +2195,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, withJson(jsonRequest(config).put(apiUri(config.baseUrl, path, Nil)), json), decode)
+    call(config, endpoint, Method.PUT, path, Nil, Some(json), decode)
 
   private def put[A](
       config: GiteaConfig,
@@ -2213,7 +2203,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, jsonRequest(config).put(apiUri(config.baseUrl, path, Nil)), decode)
+    call(config, endpoint, Method.PUT, path, Nil, None, decode)
 
   private def patchJson[A](
       config: GiteaConfig,
@@ -2222,7 +2212,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, withJson(jsonRequest(config).patch(apiUri(config.baseUrl, path, Nil)), json), decode)
+    call(config, endpoint, Method.PATCH, path, Nil, Some(json), decode)
 
   private def patch[A](
       config: GiteaConfig,
@@ -2230,7 +2220,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, jsonRequest(config).patch(apiUri(config.baseUrl, path, Nil)), decode)
+    call(config, endpoint, Method.PATCH, path, Nil, None, decode)
 
   private def delete[A](
       config: GiteaConfig,
@@ -2238,7 +2228,7 @@ object GiteaRequests:
       path: List[String],
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, jsonRequest(config).delete(apiUri(config.baseUrl, path, Nil)), decode)
+    call(config, endpoint, Method.DELETE, path, Nil, None, decode)
 
   private def deleteJson[A](
       config: GiteaConfig,
@@ -2247,7 +2237,7 @@ object GiteaRequests:
       json: String,
       decode: Response[String] => Either[GiteaError, A]
   ): GiteaRequest[A] =
-    jsonCall(config, endpoint, withJson(jsonRequest(config).delete(apiUri(config.baseUrl, path, Nil)), json), decode)
+    call(config, endpoint, Method.DELETE, path, Nil, Some(json), decode)
 
   private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
     baseUrl.addPath(List("api", "v1") ++ path).addParams(query*)
@@ -2386,11 +2376,7 @@ object GiteaRequests:
   ): GiteaRequest[Page[A]] =
     paginatedWindow[A](config, endpoint, path, Some(page), None)
 
-  /** A paged GET whose window comes from a caller's `*Params`.
-    *
-    * The page and size are resolved once and fed to both the query sent and
-    * the `Page` built from the reply, so the two cannot disagree.
-    */
+  /** A paged GET whose window comes from a caller's `*Params` and whose reply is a plain JSON array. */
   private def paginatedWindow[A: JsonDecoder](
       config: GiteaConfig,
       endpoint: GiteaEndpoint,
@@ -2399,16 +2385,26 @@ object GiteaRequests:
       requestedLimit: Option[Int],
       query: (Int, Int) => List[(String, String)] = pageQuery
   ): GiteaRequest[Page[A]] =
+    pagedGet(config, endpoint, path, requestedPage, requestedLimit, query, GiteaResponseMapper.decodePage[A])
+
+  /** A paged GET with a caller-chosen page decoder, for replies wrapped in an envelope.
+    *
+    * The page and size are resolved once and fed to both the query sent and
+    * the `Page` built from the reply, so the two cannot disagree.
+    */
+  private def pagedGet[A](
+      config: GiteaConfig,
+      endpoint: GiteaEndpoint,
+      path: List[String],
+      requestedPage: Option[Int],
+      requestedLimit: Option[Int],
+      query: (Int, Int) => List[(String, String)],
+      decodePage: (Response[String], Int, Int) => Either[GiteaError, Page[A]]
+  ): GiteaRequest[Page[A]] =
     val page = requestedPage.getOrElse(1)
     val pageSize = requestedLimit.getOrElse(config.pageSize)
 
-    get(
-      config,
-      endpoint,
-      path,
-      query(page, pageSize),
-      response => GiteaResponseMapper.decodePage[A](response, page, pageSize)
-    )
+    get(config, endpoint, path, query(page, pageSize), decodePage(_, page, pageSize))
 
   private def pageQuery(page: Int, pageSize: Int): List[(String, String)] =
     List(

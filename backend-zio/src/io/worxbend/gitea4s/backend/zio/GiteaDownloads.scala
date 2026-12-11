@@ -178,10 +178,7 @@ final class ZioGiteaDownloads private (
     ZIO
       .suspend(
         GiteaRequests
-          .redirectPolicy(config, basicRequest)
-          .get(descriptor.uri)
-          .headers(descriptor.headers)
-          .readTimeout(descriptor.timeout)
+          .binaryGet(config, descriptor)
           .response(asStreamAlwaysUnsafe(ZioStreams))
           .send(backend)
       )

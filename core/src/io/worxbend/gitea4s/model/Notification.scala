@@ -45,6 +45,7 @@ enum NotificationSubjectState(val jsonValue: String):
 object NotificationSubjectState:
   private val json = JsonValueLookup(NotificationSubjectState.values, "notification subject state", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, NotificationSubjectState] = json.fromString(value)
 
   given JsonCodec[NotificationSubjectState] = json.codec
@@ -61,6 +62,7 @@ enum NotificationSubjectType(val jsonValue: String, val queryValue: String):
 object NotificationSubjectType:
   private val json = JsonValueLookup(NotificationSubjectType.values, "notification subject type", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, NotificationSubjectType] = json.fromString(value)
 
   given JsonCodec[NotificationSubjectType] = json.codec

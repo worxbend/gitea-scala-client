@@ -99,6 +99,7 @@ enum PullReviewState(val jsonValue: String):
 object PullReviewState:
   private val json = JsonValueLookup(PullReviewState.values, "pull review state", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, PullReviewState] = json.fromString(value)
 
   given JsonCodec[PullReviewState] = json.codec

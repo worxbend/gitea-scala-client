@@ -35,7 +35,13 @@ final case class Team(
 object Team:
   given JsonCodec[Team] = DeriveJsonCodec.gen[Team]
 
+/** A team's access level.
+  *
+  * `TeamPermission.None` shadows `scala.None` under `import TeamPermission.*`: write it qualified and avoid the
+  * wildcard import.
+  */
 enum TeamPermission(val jsonValue: String):
+  /** No access. Shadows `scala.None` under a wildcard import; write `TeamPermission.None`. */
   case None extends TeamPermission("none")
   case Read extends TeamPermission("read")
   case Write extends TeamPermission("write")
@@ -45,6 +51,7 @@ enum TeamPermission(val jsonValue: String):
 object TeamPermission:
   private val json = JsonValueLookup(TeamPermission.values, "team permission", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, TeamPermission] = json.fromString(value)
 
   given JsonCodec[TeamPermission] = json.codec

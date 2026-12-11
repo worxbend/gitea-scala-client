@@ -72,7 +72,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           stringBody(request) == """{"has_issues":false,"mirror_token":"write-only-secret"}""",
           !built.retryable,
           successResult.map(_.name) == Right(Some("repo/one")),
-          wrongResult.isLeft
+          wrongResult == Left(GiteaError.ServerError(201, """{"name":"repo/one"}"""))
         )
       },
       test("deletes a repository only on the documented 204") {
@@ -91,7 +91,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           request.body == NoBody,
           !built.retryable,
           successResult == Right(()),
-          loginResult.isLeft,
+          loginResult == Left(GiteaError.ServerError(200, "<html>login</html>")),
           missingResult == Left(GiteaError.NotFound("Not Found", ""))
         )
       },
@@ -181,7 +181,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           rejectRequest.header("Content-Type").isEmpty,
           acceptedResult.map(_.name) == Right(Some("repo")),
           rejectedResult.map(_.name) == Right(Some("repo")),
-          wrongStatus.isLeft
+          wrongStatus == Left(GiteaError.ServerError(202, """{"name":"repo"}"""))
         )
       },
       test("versioned facade reaches repository and organization writes") {

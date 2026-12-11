@@ -70,8 +70,19 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
         yield assertTrue(
           warnings.size == 1,
-          warnings.forall(line => line.contains("ServerError(502)") && line.contains("status=502"))
+          warnings.forall(line => line.contains("ServerError(502)") && line.contains("status=502")),
+          warnings.forall(!_.contains("boom"))
         )
+      },
+      test("the logging observer leaves the server's error message out of the line") {
+        val backend = stub("""{"message":"token ghp_leak"}""", StatusCode.Unauthorized)
+
+        for
+          _ <- GiteaRequestExecutor(backend, maxRetries = 0, GiteaObserver.logging)
+            .send(GiteaRequests.currentUser(config))
+            .either
+          warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
+        yield assertTrue(warnings.size == 1, warnings.forall(!_.contains("ghp_leak")))
       },
       test("the logging observer names an anonymous transport cause by its full class name") {
         // An anonymous class has an empty simple name, which would log as a bare `TransportError()`.
@@ -83,7 +94,8 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
         yield assertTrue(
           warnings.size == 1,
-          warnings.forall(_.contains(s"TransportError(${anonymousCause.getClass.getName})"))
+          warnings.forall(_.contains(s"TransportError(${anonymousCause.getClass.getName})")),
+          warnings.forall(!_.contains("socket closed"))
         )
       },
       test("the logging observer reports a retried success at debug level") {

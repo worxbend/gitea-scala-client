@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
 import sttp.client4.testing.ResponseStub
@@ -43,8 +44,8 @@ object CurrentTokenSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           !built.retryable,
           successResult == Right(()),
-          failureResult.isLeft,
-          loginResult.isLeft
+          failureResult == Left(GiteaError.Forbidden("forbidden", """{"message":"forbidden"}""")),
+          loginResult == Left(GiteaError.ServerError(200, "<html>login</html>"))
         )
       },
       test("exposes token operations through the versioned facade") {

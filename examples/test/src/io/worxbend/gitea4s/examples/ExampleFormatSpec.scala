@@ -43,5 +43,19 @@ object ExampleFormatSpec extends ZIOSpecDefault:
         val error = GiteaError.ServerError(500, "x" * 300)
         val described = ExampleSupport.describeFailure(error)
         assertTrue(described == s"${error.message}: ${"x" * 200}")
+      },
+      test("a server error body excerpt replaces control characters and never splits a surrogate pair") {
+        val emoji = "\uD83D\uDE00"
+        val error = GiteaError.ServerError(502, "a\u001b[31mb\nc" + emoji * 300)
+        val described = ExampleSupport.describeFailure(error)
+        assertTrue(described == s"HTTP 502: a?[31mb?c${emoji * 191}")
+      },
+      test("a gitea error message with control characters is printed safely") {
+        val error = GiteaError.NotFound("missing\u0007\uD800repo", "")
+        assertTrue(ExampleSupport.describeFailure(error) == "missing??repo")
+      },
+      test("a throwable without a message is described by its class name") {
+        val described = ExampleSupport.describeFailure(IllegalStateException())
+        assertTrue(described == "backend initialization failed: java.lang.IllegalStateException")
       }
     )

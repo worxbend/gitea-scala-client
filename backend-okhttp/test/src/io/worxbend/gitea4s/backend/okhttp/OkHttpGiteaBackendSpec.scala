@@ -1,7 +1,6 @@
 package io.worxbend.gitea4s.backend.okhttp
 
 import com.sun.net.httpserver.HttpServer
-import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
@@ -40,14 +39,12 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           val okHttpClient = OkHttpClient()
           val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
 
-          for
+          (for
             user <- currentUser(OkHttpGiteaBackend.usingClient(localConfig, okHttpClient))
             requestLine <- server.methodAndPath
-          yield assertTrue(
-            user == expectedUser,
-            requestLine.contains(UserRequestLine),
-            !okHttpClient.dispatcher().executorService().isShutdown
-          )
+            // Sampled before the release below: assertTrue reads its operands lazily.
+            stillRunning <- ZIO.succeed(!okHttpClient.dispatcher().executorService().isShutdown)
+          yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), stillRunning)).ensuring(shutDown(okHttpClient))
         }
       },
       test("sends the token credential from the token convenience layer") {
@@ -86,6 +83,23 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), authorization.isEmpty)
         }
       },
+      test("drops the Authorization header when following a redirect to another origin") {
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
+            for
+              user <- currentUser(OkHttpGiteaBackend.withToken(redirector.url, "secret"))
+              redirectorAuthorization <- redirector.authorization
+              targetRequestLine <- target.methodAndPath
+              targetAuthorization <- target.authorization
+            yield assertTrue(
+              user == expectedUser,
+              redirectorAuthorization.contains("token secret"),
+              targetRequestLine.contains(UserRequestLine),
+              targetAuthorization.isEmpty
+            )
+          }
+        }
+      },
       test("gives its client the read timeout that requests will ask for") {
         // sttp compares the request's read timeout against the client's in
         // `OkHttpBackend.updateClientIfCustomReadTimeout` and, when they differ,
@@ -112,7 +126,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         // queues everything behind the five it runs per host.
         val client = OkHttpGiteaBackend.ownedClient(config)
 
-        assertTrue(client.callTimeoutMillis().toLong == GiteaRequestExecutor.defaultAttemptTimeout.toMillis)
+        assertTrue(client.callTimeoutMillis().toLong == GiteaConfig.attemptTimeoutCeiling.toMillis)
       },
       test("caps a whole call on a borrowed client that had no limit") {
         // Already carries the read timeout gitea4s wants, so the call timeout
@@ -122,7 +136,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         val derived = OkHttpGiteaBackend.withRequestReadTimeout(borrowed, config)
 
         assertTrue(
-          derived.callTimeoutMillis().toLong == GiteaRequestExecutor.defaultAttemptTimeout.toMillis,
+          derived.callTimeoutMillis().toLong == GiteaConfig.attemptTimeoutCeiling.toMillis,
           // The caller's own client is never mutated.
           borrowed.callTimeoutMillis() == 0
         )
@@ -224,18 +238,34 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       finally response.close()
     }
 
+  /** Releases a caller-owned client the way OkHttp documents: stop the dispatcher, evict the pool. */
+  private def shutDown(client: OkHttpClient): UIO[Unit] =
+    ZIO.attemptBlocking {
+      client.dispatcher().executorService().shutdown()
+      client.connectionPool().evictAll()
+    }.orDie
+
   private def currentUser(layer: ZLayer[Any, Throwable, GiteaClient]): IO[GiteaError | Throwable, User] =
     ZIO.serviceWithZIO[GiteaClient](_.users.me).provideLayer(layer)
 
   private final case class RecordedRequest(method: String, path: String, authorization: Option[String])
 
-  /** A loopback server that answers every path with one user and remembers the last request it saw. */
+  /** A loopback server that remembers the last request it saw. */
   private final class LocalServer(val url: Uri, lastRequest: AtomicReference[Option[RecordedRequest]]):
     def authorization: UIO[Option[String]] = ZIO.succeed(lastRequest.get.flatMap(_.authorization))
     def methodAndPath: UIO[Option[(String, String)]] = ZIO.succeed(lastRequest.get.map(r => (r.method, r.path)))
 
   /** Serves the user on any path from a loopback port picked by the OS. */
   private def withLocalServer[E, A](use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
+    withServerAnswering(ServerAnswer.CurrentUser)(use)
+
+  /** What a loopback server sends back for every request it receives. */
+  private enum ServerAnswer:
+    case CurrentUser
+    case RedirectTo(location: Uri)
+
+  /** Starts a loopback server on a port picked by the OS that sends `answer` for any path. */
+  private def withServerAnswering[E, A](answer: ServerAnswer)(use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
     val lastRequest = AtomicReference(Option.empty[RecordedRequest])
     ZIO.acquireReleaseWith(
       ZIO.attempt {
@@ -252,11 +282,17 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
                 )
               )
             )
-            val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
-            exchange.sendResponseHeaders(200, body.length.toLong)
-            val out = exchange.getResponseBody
-            try out.write(body)
-            finally out.close()
+            answer match
+              case ServerAnswer.CurrentUser =>
+                val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
+                exchange.sendResponseHeaders(200, body.length.toLong)
+                val out = exchange.getResponseBody
+                try out.write(body)
+                finally out.close()
+              case ServerAnswer.RedirectTo(location) =>
+                exchange.getResponseHeaders.set("Location", location.toString)
+                exchange.sendResponseHeaders(302, -1L)
+                exchange.close()
         )
         server.start()
         server

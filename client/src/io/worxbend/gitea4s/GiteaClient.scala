@@ -34,6 +34,12 @@ import zio.Task
   *   - [[teams]] — organization teams and their members/repositories
   *   - [[packages]] — package registry entries, versions, and files
   *   - [[catalog]] — instance-wide lookups: templates, markup rendering, signing keys, topics, version
+  *
+  * Implementation policy: obtain instances from [[GiteaClient.fromBackend]].
+  * Implementing `GiteaClient` or any namespace trait (`ReposApi`, `IssuesApi`,
+  * and the other `api` traits) is supported for test doubles only. Minor
+  * releases may add abstract members to these traits, which breaks source and
+  * binary compatibility for such implementations.
   */
 trait GiteaClient:
   def admin: AdminOperations

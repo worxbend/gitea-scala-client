@@ -8,8 +8,11 @@ import zio.{Chunk, IO}
   *
   * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
   * non-success status, on a transport failure or timeout, and on a body that does not decode.
-  * A GET that fails with a retryable error is retried up to `GiteaConfig.maxRetries` times;
-  * other methods are sent once.
+  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`
+  * times; other methods are sent once.
+  *
+  * Methods returning `Chunk` issue one request and return that single response; they do not
+  * follow further pages, even when they take `page` and `limit`.
   */
 trait ActionsOperations:
   /** Lists all jobs. `GET /admin/actions/jobs`. */

@@ -1083,8 +1083,9 @@ object GiteaClientSpec extends ZIOSpecDefault:
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           raw <- rawFiber.join
+          baseline <- pendingSleeps
           mediaFiber <- mediaClient.repos.mediaFile("alice", "api", "docs/readme.md").fork
-          _ <- awaitRetrySleep
+          _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           media <- mediaFiber.join
         yield assertTrue(
@@ -1310,6 +1311,21 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val client = GiteaClient.fromBackend(config, backend)
 
         assertZIO(client.issues.comment("owner", "repo", 8, "Looks good").map(comment => comment.id -> comment.body))(
+          Assertion.equalTo(Some(30L) -> Some("Looks good"))
+        )
+      },
+      test("createComment POSTs a new comment on the issue like the comment overload with a body") {
+        val backend =
+          taskStub.whenRequestMatches { request =>
+            request.method == Method.POST &&
+              request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "comments")) &&
+              (request.body match
+                case StringBody(body, _, _) => body.contains(""""body":"Looks good"""")
+                case _ => false)
+          }.thenRespond(ResponseStub.adjust("""{"id":30,"body":"Looks good"}""", StatusCode.Created))
+        val client = GiteaClient.fromBackend(config, backend)
+
+        assertZIO(client.issues.createComment("owner", "repo", 8, "Looks good").map(comment => comment.id -> comment.body))(
           Assertion.equalTo(Some(30L) -> Some("Looks good"))
         )
       },
@@ -1917,11 +1933,12 @@ object GiteaClientSpec extends ZIOSpecDefault:
             )
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
+          baseline <- pendingSleeps
           fiber <- client.users.me.fork
-          _ <- awaitRetrySleep
+          _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           early <- fiber.poll
-          _ <- awaitRetrySleep
+          _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           user <- fiber.join
           remaining <- responses.get
@@ -2553,8 +2570,9 @@ object GiteaClientSpec extends ZIOSpecDefault:
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protections <- listFiber.join
+          baseline <- pendingSleeps
           detailFiber <- detailClient.repos.tagProtection("alice", "api", 7).fork
-          _ <- awaitRetrySleep
+          _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protection <- detailFiber.join
         yield assertTrue(
@@ -2669,8 +2687,9 @@ object GiteaClientSpec extends ZIOSpecDefault:
           _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protections <- listFiber.join
+          baseline <- pendingSleeps
           detailFiber <- detailClient.repos.branchProtection("alice", "api", "release/2026").fork
-          _ <- awaitRetrySleep
+          _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protection <- detailFiber.join
         yield assertTrue(

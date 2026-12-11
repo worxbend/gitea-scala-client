@@ -16,6 +16,8 @@ private[model] final class JsonValueLookup[A](
   private val byJsonValue: Map[String, A] =
     values.map(value => jsonValue(value) -> value).toMap
 
+  require(byJsonValue.size == values.length, s"duplicate $label wire values")
+
   /** Strict: an unrecognised value is an error, because write positions must not send a value Gitea rejects. */
   def fromString(value: String): Either[String, A] =
     byJsonValue.get(value).toRight(s"Unknown $label: $value")

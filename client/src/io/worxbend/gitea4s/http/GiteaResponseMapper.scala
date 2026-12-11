@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.PaginationLinks
 import io.worxbend.gitea4s.model.{GiteaErrorPayload, Page, TopicNames, User}
 import sttp.client4.Response
-import sttp.model.StatusCode
+import sttp.model.{HasHeaders, StatusCode}
 import zio.Chunk
 import zio.json.*
 
@@ -40,7 +40,7 @@ object GiteaResponseMapper:
     *
     * UTF-8 never yields more chars than bytes, so this many bytes always covers the kept text.
     */
-  private val errorBodyLimitBytes: Int = 8 * 1024
+  private val errorBodyLimitBytes: Int = errorBodyLimitChars
 
   /** Decodes the JSON body of any 2xx response. */
   def decodeJson[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
@@ -209,9 +209,13 @@ object GiteaResponseMapper:
 
   /** `retryAt`, with a relative `Retry-After` delay counted from `now`. */
   private[gitea4s] def retryAt(response: Response[String], now: Instant): Option[Instant] =
+    retryAtFromHeaders(response, now)
+
+  /** `retryAt` for a response of any body type, read from its headers alone. */
+  private[gitea4s] def retryAtFromHeaders(response: HasHeaders, now: Instant): Option[Instant] =
     retryAfter(response, now).orElse(rateLimitReset(response))
 
-  private def retryAfter(response: Response[String], now: Instant): Option[Instant] =
+  private def retryAfter(response: HasHeaders, now: Instant): Option[Instant] =
     response.header("retry-after").flatMap { raw =>
       val value = raw.trim
       retryAfterDelay(value, now).orElse(parseHttpDate(value))
@@ -319,14 +323,14 @@ object GiteaResponseMapper:
     PaginationLinks.hasNext(response.headers("link")) ||
       (received > 0 && totalCount.exists(total => page.toLong * received.toLong < total))
 
-  private def rateLimitReset(response: Response[String]): Option[Instant] =
+  private def rateLimitReset(response: HasHeaders): Option[Instant] =
     epochHeader(response, "x-ratelimit-reset")
       .orElse(epochHeader(response, "x-rate-limit-reset"))
 
-  private def epochHeader(response: Response[String], name: String): Option[Instant] =
+  private def epochHeader(response: HasHeaders, name: String): Option[Instant] =
     longHeader(response, name).flatMap(epochSeconds => Try(Instant.ofEpochSecond(epochSeconds)).toOption)
 
-  private def longHeader(response: Response[String], name: String): Option[Long] =
+  private def longHeader(response: HasHeaders, name: String): Option[Long] =
     response.header(name).flatMap(_.trim.toLongOption)
 
   private final case class UserSearchResults(

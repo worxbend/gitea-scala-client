@@ -145,6 +145,7 @@ enum MergePullRequestMethod(val jsonValue: String):
 object MergePullRequestMethod:
   private val json = JsonValueLookup(MergePullRequestMethod.values, "merge pull request method", _.jsonValue)
 
+  /** Strict: an unknown value is a `Left` naming the label, for write positions; `Option` fields read it as `None`. */
   def fromString(value: String): Either[String, MergePullRequestMethod] = json.fromString(value)
 
   given JsonCodec[MergePullRequestMethod] = json.codec

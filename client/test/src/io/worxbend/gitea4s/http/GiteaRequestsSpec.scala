@@ -3278,6 +3278,14 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.uri.paramsMap == Map("q" -> "space user", "page" -> "2", "limit" -> "5")
         )
       },
+      test("escapes query delimiters in a user search term on the wire") {
+        val request = GiteaRequests.userSearch(config, UserSearchParams(q = Some("a&b=c+d#e"))).request
+
+        assertTrue(
+          request.uri.toString == "https://gitea.example/root/api/v1/users/search?q=a%26b%3Dc%2Bd%23e&page=1&limit=25",
+          request.uri.paramsMap == Map("q" -> "a&b=c+d#e", "page" -> "1", "limit" -> "25")
+        )
+      },
       test("builds schema-traceable notification list request with filters") {
         val params = NotificationListParams(
           all = Some(true),

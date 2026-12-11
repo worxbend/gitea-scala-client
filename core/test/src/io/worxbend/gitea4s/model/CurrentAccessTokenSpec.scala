@@ -10,7 +10,9 @@ object CurrentAccessTokenSpec extends ZIOSpecDefault:
   def spec =
     suite("current access token")(
       test("decodes all documented token metadata without a secret") {
-        val json = """{"created_at":"2026-09-29T00:00:00Z","id":42,"last_used_at":"2026-09-29T01:00:00Z","name":"automation","scopes":["read:repository"],"user":{"id":7,"login":"alice"}}"""
+        val json =
+          """{"created_at":"2026-09-29T00:00:00Z","id":42,"last_used_at":"2026-09-29T01:00:00Z",""" +
+            """"name":"automation","scopes":["read:repository"],"user":{"id":7,"login":"alice"}}"""
         val expected = CurrentAccessToken(
           createdAt = Some(Instant.parse("2026-09-29T00:00:00Z")),
           id = Some(42L),

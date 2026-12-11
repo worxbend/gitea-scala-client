@@ -96,7 +96,12 @@ trait ReposApi extends ReposOperations:
   def transfer(owner: String, repo: String, body: TransferRepoOption): IO[GiteaError, Repository]
   def acceptTransfer(owner: String, repo: String): IO[GiteaError, Repository]
   def rejectTransfer(owner: String, repo: String): IO[GiteaError, Repository]
-  /** A 404 also occurs when a repository is inaccessible. */
+  /** Answers through the status code: `true` on 204, `false` on 404. Gitea
+    * also returns 404 for a missing or invisible repository, so `false` may
+    * mean that instead. Any other status fails with the mapped
+    * `GiteaError`. Callers who must tell these cases apart should check that
+    * the repository exists first.
+    */
   def isAssignee(owner: String, repo: String, assignee: String): IO[GiteaError, Boolean]
 
   def get(owner: String, repo: String): IO[GiteaError, Repository]
@@ -176,6 +181,12 @@ trait ReposApi extends ReposOperations:
 
   def collaborators(owner: String, repo: String): ZStream[Any, GiteaError, User]
 
+  /** Answers through the status code: `true` on 204, `false` on 404. Gitea
+    * also returns 404 for a missing or invisible repository, so `false` may
+    * mean that instead. Any other status fails with the mapped
+    * `GiteaError`. Callers who must tell these cases apart should check that
+    * the repository exists first.
+    */
   def isCollaborator(owner: String, repo: String, collaborator: String): IO[GiteaError, Boolean]
 
   def collaboratorPermission(

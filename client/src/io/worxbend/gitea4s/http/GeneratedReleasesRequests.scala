@@ -5,6 +5,9 @@ import io.worxbend.gitea4s.model.contract
 import sttp.model.StatusCode
 import zio.json.*
 
+/** Request builders for the generated Releases operations. Each method returns a lazy, immutable `GiteaRequest` that
+  * sends nothing by itself; the client facades run it through the executor.
+  */
 object GeneratedReleasesRequests:
   def repoCreateRelease(
       config: GiteaConfig,

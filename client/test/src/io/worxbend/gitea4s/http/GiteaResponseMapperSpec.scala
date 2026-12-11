@@ -271,6 +271,8 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         test("maps a status without a dedicated case to ServerError, keeping the body") {
           val body = """{"message":"why"}"""
           val expected = List(
+            302 -> GiteaError.ServerError(302, body),
+            307 -> GiteaError.ServerError(307, body),
             410 -> GiteaError.ServerError(410, body),
             503 -> GiteaError.ServerError(503, body)
           )
