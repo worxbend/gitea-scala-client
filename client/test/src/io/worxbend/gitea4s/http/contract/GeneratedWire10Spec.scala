@@ -1,34 +1,31 @@
 package io.worxbend.gitea4s.http.contract
 
-import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.*
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import io.worxbend.gitea4s.model.contract
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.StatusCode
 import zio.Chunk
 import zio.json.*
 import zio.test.*
 
 object GeneratedWire10Spec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-  private def respond(body: String, status: StatusCode) =
-    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, status))
-
-  private def stringBody(request: Request[?]): String =
-    request.body match
-      case StringBody(value, _, _) => value
-      case other => other.toString
+  /** A non-empty error payload, so a decoder that dropped the body on an error status would fail. */
+  private val errorBody = """{"message":"wire failure"}"""
 
   private def decodeAt[A](built: GiteaRequest[A], body: String, status: StatusCode): Either[GiteaError, A] =
     built.decode(built.request.send(respond(body, status)))
 
-  private def failsWith(built: GiteaRequest[?], status: StatusCode): Boolean =
-    val response = built.request.send(respond("", status))
-    // The body type is abstract here; restating the empty body gives toError its Response[String].
-    built.decode(response) == Left(GiteaResponseMapper.toError(response.copy(body = "")))
+  /** What `built` decodes from an `errorBody` response with `status`. */
+  private def decodedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =
+    decodeAt(built, errorBody, status)
+
+  /** What `GiteaResponseMapper.toError` makes of that same response. */
+  private def mappedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =
+    val response = built.request.send(respond(errorBody, status))
+    // The body type is abstract here; restating the body gives toError its Response[String].
+    Left(GiteaResponseMapper.toError(response.copy(body = errorBody)))
 
   private def fixture[A: JsonDecoder](json: String): A =
     json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)
@@ -46,7 +43,7 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == true,
           decoded == Right(fixture[Chunk[contract.Organization]](body)),
-          failsWith(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           request.uri.paramsSeq == Seq(("page", "11"), ("limit", "11")),
           request.body == NoBody
         )
@@ -62,8 +59,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == true,
           decoded == Right(fixture[contract.OrganizationPermissions](body)),
-          failsWith(built, StatusCode.NotFound),
-          failsWith(built, StatusCode(403)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -79,8 +76,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == true,
           decoded == Right(fixture[Chunk[contract.Repository]](body)),
-          failsWith(built, StatusCode.NotFound),
-          failsWith(built, StatusCode(403)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           request.uri.paramsSeq == Seq(("page", "11"), ("limit", "11")),
           request.body == NoBody
         )
@@ -96,7 +93,7 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == true,
           decoded == Right(fixture[Chunk[contract.Repository]](body)),
-          failsWith(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           request.uri.paramsSeq == Seq(("page", "11"), ("limit", "11")),
           request.body == NoBody
         )
@@ -112,8 +109,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == true,
           decoded == Right(fixture[Chunk[contract.AccessToken]](body)),
-          failsWith(built, StatusCode.NotFound),
-          failsWith(built, StatusCode(403)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           request.uri.paramsSeq == Seq(("page", "11"), ("limit", "11")),
           request.body == NoBody
         )
@@ -129,9 +126,9 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == false,
           decoded == Right(fixture[contract.AccessToken](body)),
-          failsWith(built, StatusCode.NotFound),
-          failsWith(built, StatusCode(400)),
-          failsWith(built, StatusCode(403)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
+          decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"name\":\"example\",\"scopes\":[\"example\"]}".fromJson[zio.json.ast.Json]
@@ -148,9 +145,9 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == false,
           decoded == Right(()),
-          failsWith(built, StatusCode.NotFound),
-          failsWith(built, StatusCode(403)),
-          failsWith(built, StatusCode(422)),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
+          decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -166,7 +163,7 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable == true,
           decoded == Right(fixture[contract.ServerVersion](body)),
-          failsWith(built, StatusCode.NotFound),
+          decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )

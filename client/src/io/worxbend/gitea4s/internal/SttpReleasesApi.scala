@@ -27,8 +27,8 @@ private[gitea4s] final class SttpReleasesApi(
       repo: String,
       params: ReleaseListParams
   ): ZStream[Any, GiteaError, Release] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoReleases(config, owner, repo, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoReleases(config, owner, repo, pageParams)
     }
 
   override def get(owner: String, repo: String, id: Long): IO[GiteaError, Release] =

@@ -5,6 +5,8 @@
 ## io.worxbend.gitea4s.error.GiteaError
 public interface io.worxbend.gitea4s.error.GiteaError extends scala.Product,java.io.Serializable {
   public abstract java.lang.String message();
+  public static scala.Option statusCode$(io.worxbend.gitea4s.error.GiteaError);
+  public default scala.Option<java.lang.Object> statusCode();
   public static int ordinal(io.worxbend.gitea4s.error.GiteaError);
 }
 
@@ -37,6 +39,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$BadRequest implements io
   public io.worxbend.gitea4s.error.GiteaError$BadRequest(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -74,6 +77,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Conflict implements io.w
   public io.worxbend.gitea4s.error.GiteaError$Conflict(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -111,6 +115,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$DecodeError implements i
   public io.worxbend.gitea4s.error.GiteaError$DecodeError(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -148,6 +153,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Forbidden implements io.
   public io.worxbend.gitea4s.error.GiteaError$Forbidden(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -185,6 +191,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Locked implements io.wor
   public io.worxbend.gitea4s.error.GiteaError$Locked(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -222,6 +229,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$MethodNotAllowed impleme
   public io.worxbend.gitea4s.error.GiteaError$MethodNotAllowed(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -259,6 +267,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$NotFound implements io.w
   public io.worxbend.gitea4s.error.GiteaError$NotFound(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -296,6 +305,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$PreconditionFailed imple
   public io.worxbend.gitea4s.error.GiteaError$PreconditionFailed(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -333,6 +343,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$RateLimited implements i
   public io.worxbend.gitea4s.error.GiteaError$RateLimited(scala.Option<java.time.Instant>, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -371,6 +382,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$ServerError implements i
   public io.worxbend.gitea4s.error.GiteaError$ServerError(int, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -409,6 +421,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$TransportError implement
   public io.worxbend.gitea4s.error.GiteaError$TransportError(java.lang.Throwable);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -444,6 +457,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Unauthorized implements 
   public io.worxbend.gitea4s.error.GiteaError$Unauthorized(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -481,6 +495,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$UnprocessableEntity impl
   public io.worxbend.gitea4s.error.GiteaError$UnprocessableEntity(java.lang.String, java.lang.String);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Option<java.lang.Object> statusCode();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -5700,6 +5715,7 @@ public final class io.worxbend.gitea4s.model.Page<A> implements scala.Product, j
   public int page();
   public int pageSize();
   public boolean hasNext();
+  public boolean isLastPage();
   public <A> io.worxbend.gitea4s.model.Page<A> copy(zio.Chunk<A>, scala.Option<java.lang.Object>, int, int, boolean);
   public <A1> zio.Chunk<A> copy$default$1();
   public <A> scala.Option<java.lang.Object> copy$default$2();
@@ -9566,6 +9582,7 @@ public abstract class io.worxbend.gitea4s.model.contract.AdminHookType implement
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String value();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.AdminHookType fromOrdinal(int);
   public static io.worxbend.gitea4s.model.contract.AdminHookType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.AdminHookType[] values();
@@ -16429,6 +16446,7 @@ public abstract class io.worxbend.gitea4s.model.contract.IssueSearchState implem
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String value();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.IssueSearchState fromOrdinal(int);
   public static io.worxbend.gitea4s.model.contract.IssueSearchState valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.IssueSearchState[] values();
@@ -16456,6 +16474,7 @@ public abstract class io.worxbend.gitea4s.model.contract.IssueSearchType impleme
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String value();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.IssueSearchType fromOrdinal(int);
   public static io.worxbend.gitea4s.model.contract.IssueSearchType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.IssueSearchType[] values();
@@ -17729,6 +17748,7 @@ public abstract class io.worxbend.gitea4s.model.contract.NotificationSubjectType
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String value();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.NotificationSubjectType fromOrdinal(int);
   public static io.worxbend.gitea4s.model.contract.NotificationSubjectType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.NotificationSubjectType[] values();
@@ -18227,6 +18247,7 @@ public abstract class io.worxbend.gitea4s.model.contract.PackageType implements 
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String value();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.PackageType fromOrdinal(int);
   public static io.worxbend.gitea4s.model.contract.PackageType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.PackageType[] values();

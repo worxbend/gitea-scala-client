@@ -65,18 +65,18 @@ object ExampleFormatSpec extends ZIOSpecDefault:
       },
       test("a server error description carries at most 200 body characters") {
         val error = GiteaError.ServerError(500, "x" * 300)
-        val described = ExampleSupport.describeFailure(error)
+        val described = ExampleFormat.describeFailure(error)
         assertTrue(described == s"${error.message}: ${"x" * 200}")
       },
       test("a server error body excerpt replaces control characters and never splits a surrogate pair") {
         val emoji = "\uD83D\uDE00"
         val error = GiteaError.ServerError(502, "a\u001b[31mb\nc" + emoji * 300)
-        val described = ExampleSupport.describeFailure(error)
+        val described = ExampleFormat.describeFailure(error)
         assertTrue(described == s"HTTP 502: a?[31mb?c${emoji * 191}")
       },
       test("a gitea error message with control characters is printed safely") {
         val error = GiteaError.NotFound("missing\u0007\uD800repo", "")
-        assertTrue(ExampleSupport.describeFailure(error) == "missing??repo")
+        assertTrue(ExampleFormat.describeFailure(error) == "missing??repo")
       },
       test("without credentials in zio.System the example prints the reference line and hints") {
         for
@@ -103,7 +103,7 @@ object ExampleFormatSpec extends ZIOSpecDefault:
         )
       } @@ TestAspect.silent,
       test("a throwable without a message is described by its class name") {
-        val described = ExampleSupport.describeFailure(IllegalStateException())
+        val described = ExampleFormat.describeFailure(IllegalStateException())
         assertTrue(described == "backend initialization failed: java.lang.IllegalStateException")
       }
     )

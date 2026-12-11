@@ -9,9 +9,13 @@ package io.worxbend.gitea4s.model
   * field directly when you genuinely need the value.
   */
 enum Auth:
+  /** A personal access token, sent as `Authorization: token <value>`. */
   case Token(value: String)
+  /** Username and password, sent as HTTP Basic: `Authorization: Basic <base64(username:password)>`. */
   case Basic(username: String, password: String)
+  /** An OAuth2 access token, sent as `Authorization: Bearer <token>`. */
   case OAuth2(token: String)
+  /** No credentials: no `Authorization` header is sent. */
   case Anonymous
 
   // Defined once on the enum rather than per case: an enum case that takes

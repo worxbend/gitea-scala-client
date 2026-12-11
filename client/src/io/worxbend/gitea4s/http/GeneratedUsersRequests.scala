@@ -23,7 +23,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.OAuth2Application]](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.OAuth2Application]](response, StatusCode(200))
     )
 
   def userCreateOAuth2Application(
@@ -36,7 +36,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(201))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.OAuth2Application](response, StatusCode(201))
     )
 
   def userGetOAuth2Application(config: GiteaConfig, id: Long): GiteaRequest[contract.OAuth2Application] =
@@ -46,7 +46,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.OAuth2Application](response, StatusCode(200))
     )
 
   def userDeleteOAuth2Application(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -70,7 +70,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.OAuth2Application](response, StatusCode(200))
     )
 
   def userUpdateAvatar(config: GiteaConfig, body: contract.UpdateUserAvatarOption): GiteaRequest[Unit] =
@@ -301,7 +301,7 @@ object GeneratedUsersRequests:
       List("user", "hooks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def userCreateHook(config: GiteaConfig, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
@@ -311,7 +311,7 @@ object GeneratedUsersRequests:
       List("user", "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(201))
     )
 
   def userGetHook(config: GiteaConfig, id: Long): GiteaRequest[contract.Hook] =
@@ -321,7 +321,7 @@ object GeneratedUsersRequests:
       List("user", "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def userDeleteHook(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -341,7 +341,7 @@ object GeneratedUsersRequests:
       List("user", "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def userCurrentListKeys(
@@ -682,7 +682,7 @@ object GeneratedUsersRequests:
       List("users", username, "tokens"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.AccessToken]](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.AccessToken]](response, StatusCode(200))
     )
 
   def userCreateToken(
@@ -696,7 +696,7 @@ object GeneratedUsersRequests:
       List("users", username, "tokens"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.AccessToken](response, StatusCode(201))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.AccessToken](response, StatusCode(201))
     )
 
   def userDeleteAccessToken(config: GiteaConfig, username: String, token: String): GiteaRequest[Unit] =

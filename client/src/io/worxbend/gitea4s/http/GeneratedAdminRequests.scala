@@ -83,7 +83,7 @@ object GeneratedAdminRequests:
         `type`.map(value => ("type", value.value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def adminCreateHook(config: GiteaConfig, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
@@ -93,7 +93,7 @@ object GeneratedAdminRequests:
       List("admin", "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(201))
     )
 
   def adminGetHook(config: GiteaConfig, id: Long): GiteaRequest[contract.Hook] =
@@ -103,7 +103,7 @@ object GeneratedAdminRequests:
       List("admin", "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def adminDeleteHook(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -123,7 +123,7 @@ object GeneratedAdminRequests:
       List("admin", "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def adminGetAllOrgs(

@@ -128,9 +128,9 @@ object compatibility extends Module:
   // Task code runs in a sandbox directory, so only Mill knows the real workspace root.
   private def workspaceRoot: os.Path = mill.api.BuildCtx.workspaceRoot
 
-  // Every module that is actually published needs a baseline. Deriving the list
-  // from `publishedModules` rather than repeating the names keeps a new module
-  // from being added to the build without also being added to the guard.
+  // Every module that is actually published needs a baseline. This list is
+  // maintained by hand: each new PublishableGitea4sModule must be added here,
+  // and each key is the name of its api-snapshot/<key>.txt baseline file.
   private val publishedModules: Seq[(String, PublishableGitea4sModule)] = Seq(
     "core" -> core,
     "client" -> client,

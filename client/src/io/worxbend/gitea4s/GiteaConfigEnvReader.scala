@@ -18,9 +18,17 @@ private[gitea4s] object GiteaConfigEnvReader:
       pageSize <- int(env, Env.pageSize, GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(env, Env.timeout, GiteaConfig.defaultTimeout)
       maxRetries <- int(env, Env.maxRetries, GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
-      userAgent <- header(env, Env.userAgent)
-      otp <- header(env, Env.otp)
-    yield ParsedSettings(baseUrl, auth, timeout, pageSize, maxRetries, userAgent, otp).toConfig
+      userAgent <- optionalHeader(env, Env.userAgent)
+      otp <- optionalHeader(env, Env.otp)
+    yield ParsedSettings(
+      baseUrl = baseUrl,
+      auth = auth,
+      timeout = timeout,
+      pageSize = pageSize,
+      maxRetries = maxRetries,
+      userAgent = userAgent,
+      otp = otp
+    ).toConfig
 
   private def requiredBaseUrl(env: Map[String, String]): Either[GiteaConfigError, Uri] =
     nonBlank(env, Env.url) match
@@ -30,14 +38,14 @@ private[gitea4s] object GiteaConfigEnvReader:
 
   private def authFromEnv(env: Map[String, String]): Either[GiteaConfigError, Auth] =
     for
-      token <- header(env, Env.token)
-      username <- header(env, Env.username)
-      password <- header(env, Env.password)
+      token <- optionalHeader(env, Env.token)
+      username <- optionalHeader(env, Env.username)
+      password <- optionalHeader(env, Env.password)
       auth <- credentials(token, username, password, CredentialLabels(Env.token, Env.username, Env.password))
     yield auth
 
   /** Reads a variable whose value becomes header content. */
-  private def header(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
+  private def optionalHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
     headerSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
 
   private def int(

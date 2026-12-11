@@ -2,7 +2,13 @@ package io.worxbend.gitea4s.backend.zio
 
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.http.{ArchiveParams, ContentsParams, GiteaDownloadRequest, GiteaRequests, GiteaResponseMapper}
+import io.worxbend.gitea4s.http.{
+  ArchiveParams,
+  ContentsParams,
+  GiteaDownloadRequest,
+  GiteaRequests,
+  GiteaResponseMapper
+}
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
 import zio.{Chunk, Clock, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}

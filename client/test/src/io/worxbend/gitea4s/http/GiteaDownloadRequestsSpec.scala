@@ -27,7 +27,7 @@ object GiteaDownloadRequestsSpec extends ZIOSpecDefault:
         )
       },
       test("repository and Actions binary requests share the configured download policy") {
-        val otpConfig = config.copy(otp = Some("123456"))
+        val otpConfig = config.withOtp(Some("123456"))
         val requests = List(
           GiteaRequests.repoRawFile(otpConfig, "alice", "api", "logo.png"),
           GiteaRequests.downloadArtifact(otpConfig, "alice", "api", "42"),

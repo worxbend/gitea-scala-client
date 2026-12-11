@@ -56,6 +56,16 @@ final class GiteaRequestExecutor(
   private[gitea4s] def stream[A](pageRequest: Int => GiteaRequest[Page[A]]): ZStream[Any, GiteaError, A] =
     stream(None)(pageRequest)
 
+  /** Streams every item of a paginated listing from the page `params` names.
+    *
+    * Each request receives `params` pointed at the page being fetched, so the
+    * caller's other query parameters travel unchanged on every page.
+    */
+  private[gitea4s] def streamFrom[P, A](params: P)(
+      pageRequest: P => GiteaRequest[Page[A]]
+  )(using paged: PagedParams[P]): ZStream[Any, GiteaError, A] =
+    stream(paged.startPage(params))(page => pageRequest(paged.atPage(params, page)))
+
   private def sendWithRetryPolicy[A](
       request: GiteaRequest[A],
       recorder: GiteaRequestExecutor.AttemptRecorder

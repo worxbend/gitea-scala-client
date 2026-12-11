@@ -1,8 +1,11 @@
 package io.worxbend.gitea4s
 
 import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent}
+import sttp.client4.{Backend, GenericRequest, Response, StringBody}
 import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.BackendStub
+import sttp.client4.testing.{BackendStub, StubBody}
+import zio.json.*
+import zio.json.ast.Json
 import zio.test.TestClock
 import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
 
@@ -19,8 +22,34 @@ private[gitea4s] object ClientSpecFixtures:
   /** The longest retry delay the executor will schedule; anything later is the attempt timeout. */
   private val retryDelayCap: Duration = Duration.fromSeconds(61)
 
+  /** Outcomes a scripted backend replays in order, one per request. */
+  type ResponseScript = Ref[List[Task[Response[StubBody]]]]
+
   def taskStub: BackendStub[Task] =
     BackendStub[Task](new RIOMonadAsyncError[Any])
+
+  /** A script of request outcomes, failures included, for `scriptedBackend`. */
+  def scriptedResults(results: Task[Response[StubBody]]*): UIO[ResponseScript] =
+    Ref.make(results.toList)
+
+  /** A script of successful responses, for `scriptedBackend`. */
+  def scriptedResponses(responses: Response[StubBody]*): UIO[ResponseScript] =
+    scriptedResults(responses.map(ZIO.succeed(_))*)
+
+  /** A backend answering each request with the next entry of `script`; it fails once the script runs out. */
+  def scriptedBackend(script: ResponseScript): Backend[Task] =
+    scriptedBackend(script, _ => ZIO.unit)
+
+  /** Like `scriptedBackend(script)`, but runs `inspect` on every request first; a failing `inspect` fails the send. */
+  def scriptedBackend(script: ResponseScript, inspect: GenericRequest[?, ?] => Task[Unit]): Backend[Task] =
+    taskStub.whenAnyRequest.thenRespondF(request => inspect(request) *> nextScripted(script))
+
+  /** Whether the body of `request` is a JSON object holding every field of `expectedFields`, compared structurally. */
+  def hasJsonFields(request: GenericRequest[?, ?], expectedFields: String): Boolean =
+    (jsonObjectBody(request), expectedFields.fromJson[Json.Obj]) match
+      case (Some(actual), Right(expected)) =>
+        expected.fields.forall((name, value) => actual.get(name).contains(value))
+      case _ => false
 
   def recordingObserver(events: Ref[Chunk[RequestEvent]]): GiteaObserver =
     GiteaObserver.fromFunction(event => events.update(_ :+ event))
@@ -70,9 +99,35 @@ private[gitea4s] object ClientSpecFixtures:
   def awaitCount(counter: Ref[Int], count: Int): UIO[Unit] =
     awaitUntil(counter.get)(_ >= count)
 
-  /** Lets `retries` jittered backoff sleeps elapse; each is at most a few hundred milliseconds. */
+  /** Lets `retries` jittered backoff sleeps elapse, one at a time.
+    *
+    * Moves the clock exactly to the pending sleep's deadline rather than by a
+    * fixed step: a step long enough for one backoff can also cover the next
+    * one when the retried attempt fails fast, which leaves a later wait with
+    * no sleep to find.
+    */
   def elapseRetrySleeps(retries: Int): UIO[Unit] =
-    ZIO.foreachDiscard(1 to retries)(_ => awaitRetrySleep *> TestClock.adjust(Duration.fromSeconds(1)))
+    ZIO.foreachDiscard(1 to retries)(_ => nextRetryDeadline.flatMap(deadline => TestClock.setTime(deadline)))
+
+  private def nextScripted(script: ResponseScript): Task[Response[StubBody]] =
+    script.modify {
+      case next :: rest => (next, rest)
+      case Nil => (ZIO.fail(IllegalStateException("scripted backend has no remaining responses")), Nil)
+    }.flatten
+
+  private def jsonObjectBody(request: GenericRequest[?, ?]): Option[Json.Obj] =
+    request.body match
+      case StringBody(value, _, _) => value.fromJson[Json.Obj].toOption
+      case _ => None
+
+  /** Waits for a retry sleep to be pending and returns the earliest such deadline. */
+  private def nextRetryDeadline: UIO[Instant] =
+    Clock.instant.flatMap { now =>
+      val latestRetryDeadline = now.plus(retryDelayCap)
+      val pendingRetryDeadlines =
+        TestClock.sleeps.map(_.filter(deadline => deadline.isAfter(now) && deadline.isBefore(latestRetryDeadline)))
+      (ZIO.yieldNow *> pendingRetryDeadlines).repeatUntil(_.nonEmpty).map(_.min)
+    }
 
   /** Polls `probe` until `done` holds, yielding before each poll so the fiber under test can progress. */
   private def awaitUntil[A](probe: UIO[A])(done: A => Boolean): UIO[Unit] =

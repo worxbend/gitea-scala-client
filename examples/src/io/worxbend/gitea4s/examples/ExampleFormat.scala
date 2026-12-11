@@ -1,8 +1,11 @@
 package io.worxbend.gitea4s.examples
 
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Branch, NotificationThread, PullRequest, Release, Repository, Tag, User}
 
-/** One-line, human-readable renderings of the models the examples print. */
+import java.util.stream.IntStream
+
+/** One-line, human-readable renderings of the models the examples print and the failures they report. */
 private[examples] object ExampleFormat:
   def repositoryName(repository: Repository): String =
     repository.fullName
@@ -54,7 +57,6 @@ private[examples] object ExampleFormat:
       yield s" $head -> $base"
     s"$number [$state$draft]${branches.getOrElse("")} $title"
 
-
   def branchSummary(branch: Branch): String =
     val name = branch.name.getOrElse("<unnamed branch>")
     val commit = branch.commit.flatMap(_.id).fold("")(sha => s" @ ${shortSha(sha)}")
@@ -68,3 +70,37 @@ private[examples] object ExampleFormat:
 
   private def shortSha(value: String): String =
     value.take(12)
+
+  def describeFailure(error: GiteaError | Throwable): String =
+    error match
+      case giteaError: GiteaError => s"${printable(giteaError.message)}${detail(giteaError)}"
+      case throwable: Throwable => s"backend initialization failed: ${throwableMessage(throwable)}"
+
+  /** Include a bounded body excerpt because server-error messages contain only the HTTP status. */
+  private def detail(error: GiteaError): String =
+    error match
+      case GiteaError.ServerError(_, body) =>
+        val text = body.trim
+        if text.isEmpty then "" else s": ${printableExcerpt(text, bodyExcerptCodePoints)}"
+      case _ => ""
+
+  private val bodyExcerptCodePoints: Int = 200
+
+  /** Falls back to the class name because `getMessage` may be null or empty. */
+  private def throwableMessage(throwable: Throwable): String =
+    Option(throwable.getMessage).filter(_.nonEmpty).getOrElse(throwable.getClass.getName)
+
+  /** Server-supplied text with control characters and lone surrogates replaced, safe to print to a terminal. */
+  private def printable(text: String): String =
+    printableCodePoints(text.codePoints)
+
+  /** Like `printable`, cut after `limit` code points so a surrogate pair is never split. */
+  private def printableExcerpt(text: String, limit: Int): String =
+    printableCodePoints(text.codePoints.limit(limit.toLong))
+
+  private def printableCodePoints(codePoints: IntStream): String =
+    val safe = codePoints.map(codePoint => if isUnprintable(codePoint) then '?'.toInt else codePoint).toArray
+    String(safe, 0, safe.length)
+
+  private def isUnprintable(codePoint: Int): Boolean =
+    Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.SURROGATE

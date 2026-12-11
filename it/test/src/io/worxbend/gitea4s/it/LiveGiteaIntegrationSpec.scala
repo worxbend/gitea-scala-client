@@ -65,7 +65,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       } @@ requiresRepositoryEnv(Env.rawFilepath),
       test("downloads a configured repository archive through the live backend") {
         withLiveClient { client =>
-          val params = archiveParams(environment)
+          val params = archiveParams
 
           for
             repository <- liveRepository
@@ -197,10 +197,13 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     ZIO.fromOption(value.toLongOption).orElseFail(LiveSettingError.NotWholeNumber(name))
 
   private def nonBlank(env: Map[String, String], name: String): Option[String] =
-    env.get(name).map(_.trim).filter(_.nonEmpty)
+    env.get(name).filter(isNonBlank).map(_.trim)
 
-  private def archiveParams(env: Map[String, String]): ArchiveParams =
-    val paths = nonBlank(env, Env.archivePaths)
+  private def isNonBlank(value: String): Boolean =
+    value.trim.nonEmpty
+
+  private def archiveParams: ArchiveParams =
+    val paths = nonBlank(environment, Env.archivePaths)
       .map(_.split(Env.archivePathsDelimiter).toIndexedSeq.map(_.trim).filter(_.nonEmpty))
       .getOrElse(IndexedSeq.empty)
 
@@ -220,15 +223,12 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
   /** Ignores a test unless every named variable holds a non-blank value. */
   private def requiresEnv(names: String*): TestAspectPoly =
     names.foldLeft[TestAspectPoly](TestAspect.identity)((aspect, name) =>
-      aspect >>> TestAspect.ifEnv(name)(nonEmptyValue)
+      aspect >>> TestAspect.ifEnv(name)(isNonBlank)
     )
 
   /** Ignores a repository test unless the repository and every `extra` variable are set. */
   private def requiresRepositoryEnv(extra: String*): TestAspectPoly =
     requiresEnv((Env.owner +: Env.repo +: extra)*)
-
-  private def nonEmptyValue(value: String): Boolean =
-    value.trim.nonEmpty
 
   private object Env:
     /** Explicit opt-in for the whole suite.

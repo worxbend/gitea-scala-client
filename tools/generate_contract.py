@@ -382,21 +382,51 @@ def checked_case_names(enum_name: str, values: list[str]) -> list[str]:
     return names
 
 
-def query_enum_source(enum_name: str, parameter: dict) -> list[str]:
+# Extra Scaladoc for a generated query enum that shares its name with a hand-written model enum.
+QUERY_ENUM_NOTES = {
+    "NotificationSubjectType": (
+        "Its JSON-side counterpart, which reads the subject type of a notification, is "
+        "[[io.worxbend.gitea4s.model.NotificationSubjectType]]."
+    ),
+}
+
+
+def operation_route(operation_id: str) -> tuple[str, str]:
+    """The (METHOD, path) a spec operation is served at."""
+    return next(
+        (method, path) for path, method, operation in spec_operations() if operation["operationId"] == operation_id
+    )
+
+
+def query_enum_doc(enum_name: str, operation_id: str, key: str) -> str:
+    """The Scaladoc of a generated query enum: which query parameter of which operation it fills."""
+    method, path = operation_route(operation_id)
+    note = QUERY_ENUM_NOTES.get(enum_name)
+    text = f"Fills the `{key}` query parameter of `{method} {path}` (`{operation_id}`)."
+    return doc_comment(f"{text} {note}" if note else text, 0)
+
+
+def query_enum_source(enum_name: str, operation_id: str, key: str) -> list[str]:
     """The Scala enum lines for one QUERY_ENUMS parameter, each case carrying its wire value."""
-    values = query_enum_values(parameter)
+    values = query_enum_values(query_parameter(operation_id, key))
     cases = [
         f"  case {name} extends {enum_name}({scala_literal(value)})"
         for value, name in zip(values, checked_case_names(enum_name, values))
     ]
-    return [f"enum {enum_name}(val value: String):", *cases, ""]
+    query_value = [
+        "",
+        "  /** The wire value, under the name the hand-written query enums use. */",
+        "  def queryValue: String = value",
+    ]
+    return [query_enum_doc(enum_name, operation_id, key).rstrip("\n"),
+            f"enum {enum_name}(val value: String):", *cases, *query_value, ""]
 
 
 def generate_query_enums() -> None:
     lines = [f"package {CONTRACT_MODEL_PACKAGE}", ""]
     for (operation_id, key), enum_name in QUERY_ENUMS.items():
         if enum_name not in HANDWRITTEN_ENUMS:
-            lines += query_enum_source(enum_name, query_parameter(operation_id, key))
+            lines += query_enum_source(enum_name, operation_id, key)
     (MODELS / "QueryEnums.scala").write_text("\n".join(lines))
 
 
@@ -608,7 +638,8 @@ def generate_null_tolerance_tests(tests: Path) -> None:
 
 
 def generate_required_field_tests(tests: Path) -> None:
-    """For each required field: leaving it out fails with zio-json's `(missing)` error, and null is rejected."""
+    """For each required field: leaving it out fails with zio-json's `(missing)` error, and null fails with an error
+    naming that field."""
     cases = []
     for name, schema in SPEC["definitions"].items():
         if not is_record(schema):
@@ -623,8 +654,10 @@ def generate_required_field_tests(tests: Path) -> None:
                 f"assertTrue({scala_string(without)}.fromJson[{name}] == Left({missing}))",
             ]))
             if fixture[field] is not None:
+                field_error = scala_literal(f".{field}(")
                 cases.append(spec_case(f"{name}.{field} null", [
-                    f"assertTrue({scala_string({**minimal, field: None})}.fromJson[{name}].isLeft)",
+                    f"assertTrue({scala_string({**minimal, field: None})}.fromJson[{name}]"
+                    f".left.exists(_.startsWith({field_error})))",
                 ]))
     required_spec = SpecFile(
         CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedRequiredFieldsSpec",
@@ -912,6 +945,12 @@ def success(operation: dict) -> tuple[str, str]:
     else:
         tpe = scala_type(schema, CONTRACT_QUALIFIER)
     present = status_set(status for status, _ in nonempty)
+    if carries_secrets(schema):
+        assert len(typed) == 1, (
+            f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
+            f"but 2xx responses are {codes}; add a redacted decoder for that shape"
+        )
+        return tpe, f"response => GiteaResponseMapper.decodeJsonAtRedacted[{tpe}](response, {status_literal(code)})"
     if len(typed) != len(nonempty):
         absent = status_set(status for status, s in typed if s is None)
         decoder = Call(f"response => GiteaResponseMapper.decodeOptionalJsonAt[{tpe}]", ("response", present, absent))
@@ -919,6 +958,16 @@ def success(operation: dict) -> tuple[str, str]:
     if len(nonempty) > 1:
         return tpe, Call(f"response => GiteaResponseMapper.decodeJsonAt[{tpe}]", ("response", present))
     return tpe, f"response => GiteaResponseMapper.decodeJsonAt[{tpe}](response, {status_literal(code)})"
+
+
+def carries_secrets(schema: dict) -> bool:
+    """Whether a success body is, or lists, a model whose `toString` is redacted, so a decode failure must not
+    keep the raw body."""
+    target = schema.get("items", {}) if schema.get("type") == "array" else schema
+    if "$ref" not in target:
+        return False
+    name = ref_name(target)
+    return is_sensitive_model(name, SPEC["definitions"][name])
 
 
 def unit_decoder(codes: list[int]) -> str:
@@ -1100,7 +1149,18 @@ def documented_operations() -> list[tuple[str, str, dict]]:
 def scaladoc(method: str, path: str, op: dict) -> str:
     summary = doc_text(op.get("summary", "")).rstrip(".")
     lead = f"{summary}. " if summary else ""
-    return doc_comment(f"{lead}`{method} {path}`.", 2)
+    return doc_comment(f"{lead}`{method} {path}`.{optional_result_note(op)}", 2)
+
+
+def optional_result_note(op: dict) -> str:
+    """For an `Option[...]` result, which statuses give `None` and which `Some`; empty otherwise."""
+    result_type, _ = success(op)
+    if not result_type.startswith("Option["):
+        return ""
+    typed = [(status, success_schema(response)) for status, response in success_responses(op)]
+    absent = " or ".join(str(status) for status, schema in typed if schema is None)
+    present = " or ".join(str(status) for status, schema in typed if schema is not None)
+    return f" `None` when the server answers {absent} with no body; `Some` for {present}."
 
 
 OPERATIONS_SCALADOC = (
@@ -1109,7 +1169,12 @@ OPERATIONS_SCALADOC = (
     "  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a\n"
     "  * non-success status, on a transport failure or timeout, and on a body that does not decode.\n"
     "  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`\n"
-    "  * times; other methods are sent once.\n"
+    "  * times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient\n"
+    "  * transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent\n"
+    "  * write opts in by taking its request from the matching `Generated*Requests` builder, calling\n"
+    "  * `copy(retryable = true)` and running it with `GiteaRequestExecutor.send`.\n"
+    "  * Interrupting the effect interrupts the call and any pending retry; it is not reported as a\n"
+    "  * `GiteaError`.\n"
     "  *\n"
     "  * Methods returning `Chunk` issue one request and return that single response; they do not\n"
     "  * follow further pages, even when they take `page` and `limit`.\n"
@@ -1330,14 +1395,14 @@ def wire_case(path: str, method: str, op: dict) -> str:
         ])
     success_schemas = dict((status, success_schema(response)) for status, response in responses)
     failures = [int(status) for status in op["responses"] if not status.startswith("2") and int(status) != 404]
+    failure_statuses = ["StatusCode.NotFound", *(f"StatusCode({status})" for status in failures)]
     assertions = [
         f'request.method == sttp.model.Method.{method}',
         f'request.uri.copy(querySegments = Nil).toString == "{expected_uri}"',
         'request.header("Authorization").contains("token secret")',
         f'built.retryable == {str(method == "GET").lower()}',
         f"decoded == {expected_decoded(op, success_schemas[code], 'body')}",
-        "failsWith(built, StatusCode.NotFound)",
-        *(f"failsWith(built, StatusCode({status}))" for status in failures),
+        *(failure_assertion(status) for status in failure_statuses),
     ]
     for status, schema in success_schemas.items():
         if status == code:
@@ -1372,6 +1437,11 @@ def wire_case(path: str, method: str, op: dict) -> str:
         f"val decoded = decodeAt(built, body, StatusCode({code}))",
         render(Call("assertTrue", tuple(assertions)), 8),
     ])
+
+
+def failure_assertion(status: str) -> str:
+    """Compares what a request decodes from an error status with GiteaResponseMapper.toError, so both sides print."""
+    return f"decodedFailure(built, {status}) == mappedFailure(built, {status})"
 
 
 def expected_decoded(op: dict, schema: dict | None, body: str) -> str:
@@ -1414,33 +1484,32 @@ def generate_wire_tests() -> None:
             if "fixture[" in joined else ""
         )
         chunk_import = ("zio.Chunk",) if re.search(r"\bChunk\b", joined) else ()
+        stub_import = ("sttp.client4.testing.{BackendStub, ResponseStub}",) if "BackendStub" in joined else ()
         imports = (
-            "io.worxbend.gitea4s.GiteaConfig",
             "io.worxbend.gitea4s.error.GiteaError",
             "io.worxbend.gitea4s.http.*",
-            "io.worxbend.gitea4s.model.Auth",
+            "io.worxbend.gitea4s.http.HttpSpecFixtures.*",
             CONTRACT_MODEL_PACKAGE,
             "sttp.client4.*",
-            "sttp.client4.testing.{BackendStub, ResponseStub}",
+            *stub_import,
             "sttp.model.StatusCode",
             *chunk_import,
             "zio.json.*",
             "zio.test.*",
         )
         members = (
-            '  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))\n'
-            "  private def respond(body: String, status: StatusCode) =\n"
-            "    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, status))\n\n"
-            "  private def stringBody(request: Request[?]): String =\n"
-            "    request.body match\n"
-            "      case StringBody(value, _, _) => value\n"
-            "      case other => other.toString\n\n"
+            "  /** A non-empty error payload, so a decoder that dropped the body on an error status would fail. */\n"
+            '  private val errorBody = """{"message":"wire failure"}"""\n\n'
             "  private def decodeAt[A](built: GiteaRequest[A], body: String, status: StatusCode): Either[GiteaError, A] =\n"
             "    built.decode(built.request.send(respond(body, status)))\n\n"
-            "  private def failsWith(built: GiteaRequest[?], status: StatusCode): Boolean =\n"
-            '    val response = built.request.send(respond("", status))\n'
-            "    // The body type is abstract here; restating the empty body gives toError its Response[String].\n"
-            '    built.decode(response) == Left(GiteaResponseMapper.toError(response.copy(body = "")))\n\n'
+            "  /** What `built` decodes from an `errorBody` response with `status`. */\n"
+            "  private def decodedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =\n"
+            "    decodeAt(built, errorBody, status)\n\n"
+            "  /** What `GiteaResponseMapper.toError` makes of that same response. */\n"
+            "  private def mappedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =\n"
+            "    val response = built.request.send(respond(errorBody, status))\n"
+            "    // The body type is abstract here; restating the body gives toError its Response[String].\n"
+            "    Left(GiteaResponseMapper.toError(response.copy(body = errorBody)))\n\n"
             + fixture_helper
         )
         wire_spec = SpecFile("io.worxbend.gitea4s.http.contract", imports, name, "generated contract wire requests", members)

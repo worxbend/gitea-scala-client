@@ -375,7 +375,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def repoCreateHook(
@@ -390,7 +390,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(201))
     )
 
   def repoGetHook(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.Hook] =
@@ -400,7 +400,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def repoDeleteHook(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -426,7 +426,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def repoTestHook(

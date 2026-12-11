@@ -29,13 +29,21 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     for
       section <- typesafeSection(config, path)
       baseUrl <- requiredBaseUrl(section, key(Typesafe.url))
-      auth <- authFromConfig(section, path)
+      auth <- authFromConfig(section, key(Typesafe.token), key(Typesafe.username), key(Typesafe.password))
       pageSize <- int(section, key(Typesafe.pageSize), GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(section, key(Typesafe.timeout), GiteaConfig.defaultTimeout)
       maxRetries <- int(section, key(Typesafe.maxRetries), GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
       userAgent <- optionalHeader(section, key(Typesafe.userAgent))
       otp <- optionalHeader(section, key(Typesafe.otp))
-    yield ParsedSettings(baseUrl, auth, timeout, pageSize, maxRetries, userAgent, otp).toConfig
+    yield ParsedSettings(
+      baseUrl = baseUrl,
+      auth = auth,
+      timeout = timeout,
+      pageSize = pageSize,
+      maxRetries = maxRetries,
+      userAgent = userAgent,
+      otp = otp
+    ).toConfig
 
   // A HOCON syntax error quotes the offending source text back, and that text
   // is frequently adjacent to the token: a missing `=` after `token` yields
@@ -100,10 +108,12 @@ private[gitea4s] object GiteaConfigTypesafeReader:
         parseBaseUrl(raw, GiteaConfigError.InvalidConfig(key.qualified, baseUrlRequirement))
     }
 
-  private def authFromConfig(config: Config, rootPath: String): Either[GiteaConfigError, Auth] =
-    val tokenKey = SettingKey(rootPath, Typesafe.token)
-    val usernameKey = SettingKey(rootPath, Typesafe.username)
-    val passwordKey = SettingKey(rootPath, Typesafe.password)
+  private def authFromConfig(
+      config: Config,
+      tokenKey: SettingKey,
+      usernameKey: SettingKey,
+      passwordKey: SettingKey
+  ): Either[GiteaConfigError, Auth] =
     val labels = CredentialLabels(tokenKey.qualified, usernameKey.qualified, passwordKey.qualified)
 
     for

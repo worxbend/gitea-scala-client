@@ -36,6 +36,6 @@ private[gitea4s] final class SttpOrgsApi(
     }
 
   override def repos(org: String, params: RepoListParams): ZStream[Any, GiteaError, Repository] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.organizationRepos(config, org, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.organizationRepos(config, org, pageParams)
     }

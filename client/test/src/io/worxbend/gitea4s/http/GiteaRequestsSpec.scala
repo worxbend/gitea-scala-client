@@ -56,11 +56,11 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 object GiteaRequestsSpec extends ZIOSpecDefault:
-  private val otpConfig = HttpSpecFixtures.config.copy(otp = Some("123456"))
+  private val otpConfig = HttpSpecFixtures.config.withOtp(Some("123456"))
 
-  private val noOtpConfig = HttpSpecFixtures.config.copy(otp = None)
+  private val noOtpConfig = HttpSpecFixtures.config.withOtp(None)
 
-  private val config = otpConfig.copy(pageSize = 25, userAgent = Some("gitea4s-test"))
+  private val config = otpConfig.withPageSize(25).withUserAgent(Some("gitea4s-test"))
 
   def spec =
     suite("Gitea request layer")(

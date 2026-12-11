@@ -52,6 +52,23 @@ object GiteaResponseMapper:
   def decodeJsonAt[A: JsonDecoder](response: Response[String], status: StatusCode): Either[GiteaError, A] =
     decodeJsonAt[A](response, Set(status))
 
+  /** `decodeJsonAt` for a body that carries secrets: a decode failure keeps its message but not the body.
+    *
+    * The decoded model hides its secrets in `toString`; copying the raw body onto a `DecodeError` would
+    * undo that. A status error keeps its body, because it is the server's error payload, not the model.
+    */
+  private[gitea4s] def decodeJsonAtRedacted[A: JsonDecoder](
+      response: Response[String],
+      status: StatusCode
+  ): Either[GiteaError, A] =
+    decodeJsonAt[A](response, status).left.map {
+      case GiteaError.DecodeError(message, _) => GiteaError.DecodeError(message, redactedBody)
+      case statusError => statusError
+    }
+
+  /** What a secret-bearing body is replaced with on a `DecodeError`. */
+  private val redactedBody: String = "<redacted>"
+
   /** Decodes the JSON body only when the status is a 2xx in `accepted`; any other status is an error. */
   private[gitea4s] def decodeJsonAt[A: JsonDecoder](
       response: Response[String],
@@ -337,6 +354,9 @@ object GiteaResponseMapper:
     * `received >= pageSize` is deliberately not used instead: under the very
     * clamping this exists to fix, 50 >= 100 is false.
     *
+    * A `page` below 1 counts as the first page, so a reply holding the whole
+    * collection is not read as having a successor.
+    *
     * No `Link` header and no total count means the last page. Continuing on
     * no evidence would add a request to every such stream, and against a
     * server that keeps answering with a full page it would never terminate.
@@ -348,7 +368,7 @@ object GiteaResponseMapper:
       totalCount: Option[Long]
   ): Boolean =
     PaginationLinks.hasNext(response.headers("link")) ||
-      (received > 0 && totalCount.exists(total => page.toLong * received.toLong < total))
+      (received > 0 && totalCount.exists(total => math.max(page, 1).toLong * received.toLong < total))
 
   private def rateLimitReset(response: HasHeaders): Option[Instant] =
     epochHeader(response, "x-ratelimit-reset")

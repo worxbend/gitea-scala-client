@@ -43,8 +43,8 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
       repo: String,
       params: PullRequestListParams
   ): ZStream[Any, GiteaError, PullRequest] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoPullRequests(config, owner, repo, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoPullRequests(config, owner, repo, pageParams)
     }
 
   override def pinned(owner: String, repo: String): IO[GiteaError, Chunk[PullRequest]] =
@@ -191,8 +191,8 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
       index: Long,
       params: PullRequestFilesParams
   ): ZStream[Any, GiteaError, ChangedFile] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoPullRequestFiles(config, owner, repo, index, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoPullRequestFiles(config, owner, repo, index, pageParams)
     }
 
   override def commits(
@@ -201,6 +201,6 @@ private[gitea4s] final class SttpPullsApi(config: GiteaConfig, executor: GiteaRe
       index: Long,
       params: PullRequestCommitsParams
   ): ZStream[Any, GiteaError, Commit] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoPullRequestCommits(config, owner, repo, index, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoPullRequestCommits(config, owner, repo, index, pageParams)
     }

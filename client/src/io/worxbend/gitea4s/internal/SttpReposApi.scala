@@ -292,8 +292,8 @@ private[gitea4s] final class SttpReposApi(
       owner: String,
       params: RepoListParams
   ): ZStream[Any, GiteaError, Repository] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.userRepos(config, owner, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.userRepos(config, owner, pageParams)
     }
 
   override def newIssuePinsAllowed(owner: String, repo: String): IO[GiteaError, NewIssuePinsAllowed] =
@@ -354,8 +354,8 @@ private[gitea4s] final class SttpReposApi(
       ref: String,
       params: CommitStatusListParams
   ): ZStream[Any, GiteaError, CommitStatus] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoStatusesByRef(config, owner, repo, ref, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoStatusesByRef(config, owner, repo, ref, pageParams)
     }
 
   override def statuses(
@@ -364,8 +364,8 @@ private[gitea4s] final class SttpReposApi(
       sha: String,
       params: CommitStatusListParams
   ): ZStream[Any, GiteaError, CommitStatus] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoStatuses(config, owner, repo, sha, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoStatuses(config, owner, repo, sha, pageParams)
     }
 
   override def createStatus(

@@ -53,6 +53,23 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           }
         }
       ),
+      suite("statusCode")(
+        test("reports the HTTP status of every status-mapped error") {
+          val statuses = messageBearingStatuses.map(_._1) ++ List(429, 418, 500, 503)
+
+          assertTrue(
+            statuses.forall { status =>
+              GiteaResponseMapper.toError(raw("{}", StatusCode(status)), fixedNow).statusCode == Some(status)
+            }
+          )
+        },
+        test("is None for errors without a failed HTTP status") {
+          assertTrue(
+            GiteaError.DecodeError("bad json", "").statusCode.isEmpty,
+            GiteaError.TransportError(new java.io.IOException("reset")).statusCode.isEmpty
+          )
+        }
+      ),
       suite("status-set decoders")(
         test("decodeJsonAt decodes only the accepted statuses") {
           val accepted = Set(StatusCode.Ok, StatusCode.Created)
@@ -133,6 +150,11 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val page = decodeIntPage("[" + (1 to 50).mkString(",") + "]", Some(100), page = 2, pageSize = 50)
 
           assertTrue(page.map(_.hasNext) == Right(false))
+        },
+        test("stops when a page below 1 already holds the whole collection") {
+          val page = decodeIntPage("[1,2,3]", Some(3), page = 0, pageSize = 50)
+
+          assertTrue(page.map(p => (p.page, p.hasNext)) == Right((0, false)))
         },
         test("stops on an empty page") {
           val page = decodeIntPage("[]", Some(200), page = 3, pageSize = 50)

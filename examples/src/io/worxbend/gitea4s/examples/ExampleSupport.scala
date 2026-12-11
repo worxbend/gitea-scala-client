@@ -8,8 +8,6 @@ import zio.{Console, System, ZIO}
 
 import java.io.IOException
 
-import java.util.stream.IntStream
-
 /** Owner and name of the repository an example reads, taken from the environment. */
 private[examples] final case class RepositoryRef(owner: String, repo: String):
   def fullName: String = s"$owner/$repo"
@@ -65,7 +63,7 @@ private[examples] object ExampleSupport:
             .provideLayer(ZioGiteaBackend.configured(config))
             .foldZIO(
               error =>
-                Console.printLineError(s"$failureLabel failed: ${describeFailure(error)}") *> ZIO.fail(error),
+                Console.printLineError(s"$failureLabel failed: ${ExampleFormat.describeFailure(error)}") *> ZIO.fail(error),
               printLines
             )
 
@@ -104,11 +102,6 @@ private[examples] object ExampleSupport:
     if nonBlank(environment, GiteaConfig.Env.url).isEmpty || !hasCredentials(environment) then Right(None)
     else GiteaConfig.fromEnv(environment).map(Some(_))
 
-  def describeFailure(error: GiteaError | Throwable): String =
-    error match
-      case giteaError: GiteaError => s"${printable(giteaError.message)}${detail(giteaError)}"
-      case throwable: Throwable => s"backend initialization failed: ${throwableMessage(throwable)}"
-
   /** Shared by the env-gated runners: prints `hint` when credentials or the `setting` are absent from the environment. */
   private def runConfiguredExample[A](failureLabel: String, hint: String, setting: Map[String, String] => Option[A])(
       use: (GiteaClient, A) => ZIO[Any, GiteaError, Seq[String]]
@@ -134,32 +127,3 @@ private[examples] object ExampleSupport:
 
   private def nonBlank(env: Map[String, String], name: String): Option[String] =
     env.get(name).map(_.trim).filter(_.nonEmpty)
-
-  /** Include a bounded body excerpt because server-error messages contain only the HTTP status. */
-  private def detail(error: GiteaError): String =
-    error match
-      case GiteaError.ServerError(_, body) =>
-        val text = body.trim
-        if text.isEmpty then "" else s": ${printableExcerpt(text, bodyExcerptCodePoints)}"
-      case _ => ""
-
-  private val bodyExcerptCodePoints: Int = 200
-
-  /** Falls back to the class name because `getMessage` may be null or empty. */
-  private def throwableMessage(throwable: Throwable): String =
-    Option(throwable.getMessage).filter(_.nonEmpty).getOrElse(throwable.getClass.getName)
-
-  /** Server-supplied text with control characters and lone surrogates replaced, safe to print to a terminal. */
-  private def printable(text: String): String =
-    printableCodePoints(text.codePoints)
-
-  /** Like `printable`, cut after `limit` code points so a surrogate pair is never split. */
-  private def printableExcerpt(text: String, limit: Int): String =
-    printableCodePoints(text.codePoints.limit(limit.toLong))
-
-  private def printableCodePoints(codePoints: IntStream): String =
-    val safe = codePoints.map(codePoint => if isUnprintable(codePoint) then '?'.toInt else codePoint).toArray
-    String(safe, 0, safe.length)
-
-  private def isUnprintable(codePoint: Int): Boolean =
-    Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.SURROGATE

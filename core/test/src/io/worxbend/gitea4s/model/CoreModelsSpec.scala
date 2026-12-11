@@ -2,7 +2,6 @@ package io.worxbend.gitea4s.model
 
 import zio.{Chunk, ZIO}
 import zio.json.*
-import zio.json.ast.Json
 import zio.test.*
 
 import java.time.Instant
@@ -366,11 +365,14 @@ object CoreModelsSpec extends ZIOSpecDefault:
       ).toJson
   )
 
-  private def topLevelJsonFields(json: String): Either[String, Set[String]] =
-    json.fromJson[Json].flatMap {
-      case obj: Json.Obj => Right(obj.keys.toList.toSet)
-      case other         => Left(s"expected object JSON, got ${other.getClass.getSimpleName}")
-    }
+  private def fixtureFields(
+      swaggerDefinition: String,
+      fixtures: Map[String, String]
+  ): Either[String, Set[String]] =
+    fixtures.get(swaggerDefinition) match
+      case None => Left(s"$swaggerDefinition fixture is missing")
+      case Some(json) =>
+        JsonFieldNames.topLevelSet(json).left.map(error => s"$swaggerDefinition fixture could not be inspected: $error")
 
   def spec =
     suite("Core models")(
@@ -393,7 +395,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
         )
       },
       test("branch protection response and writes match the v1.27.3 schema") {
-        val shared = BranchProtectionModelSpec.sharedSchemaFields
+        val shared = JsonFieldNames.branchProtectionSharedFields
         assertTrue(
           latestDefinitionFields.get("EditBranchProtectionOption").contains(shared),
           latestDefinitionFields.get("CreateBranchProtectionOption").contains(shared ++ Set("branch_name", "rule_name")),
@@ -534,19 +536,14 @@ object CoreModelsSpec extends ZIOSpecDefault:
           }
         val missingEncodedFields =
           schemaFieldChecklist.flatMap { checklist =>
-            schemaFieldEncodedFixtures.get(checklist.swaggerDefinition) match
-              case None =>
-                Some(s"${checklist.swaggerDefinition} fixture is missing")
-              case Some(json) =>
-                topLevelJsonFields(json) match
-                  case Left(error) =>
-                    Some(s"${checklist.swaggerDefinition} fixture could not be inspected: $error")
-                  case Right(actualFields) =>
-                    val missing = checklist.jsonFields.diff(actualFields)
+            fixtureFields(checklist.swaggerDefinition, schemaFieldEncodedFixtures) match
+              case Left(failure) => Some(failure)
+              case Right(actualFields) =>
+                val missing = checklist.jsonFields.diff(actualFields)
 
-                    Option.when(missing.nonEmpty)(
-                      s"${checklist.swaggerDefinition} encoded JSON missing ${missing.toList.sorted.mkString(", ")}"
-                    )
+                Option.when(missing.nonEmpty)(
+                  s"${checklist.swaggerDefinition} encoded JSON missing ${missing.toList.sorted.mkString(", ")}"
+                )
         }
 
         assertTrue(
@@ -558,21 +555,16 @@ object CoreModelsSpec extends ZIOSpecDefault:
       test("records Swagger checklist for dynamic map-shaped response models") {
         val missingFixtures =
           dynamicMapSchemaChecklist.flatMap { checklist =>
-            dynamicMapEncodedFixtures.get(checklist.swaggerDefinition) match
-              case None =>
-                Some(s"${checklist.swaggerDefinition} fixture is missing")
-              case Some(json) =>
-                topLevelJsonFields(json) match
-                  case Left(error) =>
-                    Some(s"${checklist.swaggerDefinition} fixture could not be inspected: $error")
-                  case Right(actualFields) =>
-                    val missing = checklist.sampleKeys.diff(actualFields)
-                    val wrapperFieldLeaked = actualFields.contains("bytesByLanguage")
-                    val valueSchemaRecorded = checklist.valueSchema == "additionalProperties integer int64"
+            fixtureFields(checklist.swaggerDefinition, dynamicMapEncodedFixtures) match
+              case Left(failure) => Some(failure)
+              case Right(actualFields) =>
+                val missing = checklist.sampleKeys.diff(actualFields)
+                val wrapperFieldLeaked = actualFields.contains("bytesByLanguage")
+                val valueSchemaRecorded = checklist.valueSchema == "additionalProperties integer int64"
 
-                    Option.when(missing.nonEmpty || wrapperFieldLeaked || !valueSchemaRecorded)(
-                      s"${checklist.swaggerDefinition} dynamic map checklist failed"
-                    )
+                Option.when(missing.nonEmpty || wrapperFieldLeaked || !valueSchemaRecorded)(
+                  s"${checklist.swaggerDefinition} dynamic map checklist failed"
+                )
           }
 
         assertTrue(missingFixtures == Nil)
@@ -670,7 +662,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
 
         assertTrue(
           json.fromJson[LanguageStatistics] == Right(payload),
-          topLevelJsonFields(json) == Right(Set("Scala", "Java")),
+          JsonFieldNames.topLevelSet(json) == Right(Set("Scala", "Java")),
           json.contains(""""Scala":1234"""),
           json.contains(""""Java":55"""),
           !json.contains("bytesByLanguage")
@@ -702,7 +694,8 @@ object CoreModelsSpec extends ZIOSpecDefault:
         val fit = "(language byte count for 'Scala' must fit in a 64-bit integer)"
         val integer = "(language byte count for 'Scala' must be a JSON integer)"
         val cases = List(
-          """{"Scala":1.5}""" -> fit,
+          """{"Scala":1.5}""" -> integer,
+          """{"Scala":1e-999999999}""" -> integer,
           """{"Scala":9223372036854775808}""" -> fit,
           """{"Scala":-9223372036854775809}""" -> fit,
           """{"Scala":1e999999999}""" -> fit,
@@ -718,6 +711,13 @@ object CoreModelsSpec extends ZIOSpecDefault:
         )
 
         assertTrue(cases.forall((input, error) => input.fromJson[LanguageStatistics] == Left(error)))
+      },
+      test("Page.isLastPage stops on an empty page even when the server reports a next page") {
+        val emptyWithNext = Page(Chunk.empty[Int], totalCount = None, page = 2, pageSize = 50, hasNext = true)
+        val fullWithNext = Page(Chunk(1), totalCount = None, page = 1, pageSize = 50, hasNext = true)
+        val fullWithoutNext = Page(Chunk(1), totalCount = None, page = 1, pageSize = 50, hasNext = false)
+
+        assertTrue(emptyWithNext.isLastPage, !fullWithNext.isLastPage, fullWithoutNext.isLastPage)
       },
       test("reuses one Page codec per element codec instead of re-deriving it") {
         // The given takes a type parameter, so Page memoises one codec per element codec.

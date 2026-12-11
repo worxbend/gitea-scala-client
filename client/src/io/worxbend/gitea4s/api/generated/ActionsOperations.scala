@@ -9,7 +9,12 @@ import zio.{Chunk, IO}
   * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
   * non-success status, on a transport failure or timeout, and on a body that does not decode.
   * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`
-  * times; other methods are sent once.
+  * times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient
+  * transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent
+  * write opts in by taking its request from the matching `Generated*Requests` builder, calling
+  * `copy(retryable = true)` and running it with `GiteaRequestExecutor.send`.
+  * Interrupting the effect interrupts the call and any pending retry; it is not reported as a
+  * `GiteaError`.
   *
   * Methods returning `Chunk` issue one request and return that single response; they do not
   * follow further pages, even when they take `page` and `limit`.
@@ -97,7 +102,9 @@ trait ActionsOperations:
   def updateOrgVariable(org: String, variablename: String, body: contract.UpdateVariableOption): IO[GiteaError, Unit]
   /** Create an org-level variable. `POST /orgs/{org}/actions/variables/{variablename}`. */
   def createOrgVariable(org: String, variablename: String, body: contract.CreateVariableOption): IO[GiteaError, Unit]
-  /** Delete an org-level variable. `DELETE /orgs/{org}/actions/variables/{variablename}`. */
+  /** Delete an org-level variable. `DELETE /orgs/{org}/actions/variables/{variablename}`. `None` when the server
+    * answers 201 or 204 with no body; `Some` for 200.
+    */
   def deleteOrgVariable(org: String, variablename: String): IO[GiteaError, Option[contract.ActionVariable]]
   /** Lists all artifacts for a repository. `GET /repos/{owner}/{repo}/actions/artifacts`. */
   def getArtifacts(
@@ -231,7 +238,9 @@ trait ActionsOperations:
       variablename: String,
       body: contract.CreateVariableOption
   ): IO[GiteaError, Unit]
-  /** Delete a repo-level variable. `DELETE /repos/{owner}/{repo}/actions/variables/{variablename}`. */
+  /** Delete a repo-level variable. `DELETE /repos/{owner}/{repo}/actions/variables/{variablename}`. `None` when the
+    * server answers 201 or 204 with no body; `Some` for 200.
+    */
   def deleteRepoVariable(
       owner: String,
       repo: String,
@@ -243,7 +252,9 @@ trait ActionsOperations:
   def ActionsGetWorkflow(owner: String, repo: String, workflowId: String): IO[GiteaError, contract.ActionWorkflow]
   /** Disable a workflow. `PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/disable`. */
   def ActionsDisableWorkflow(owner: String, repo: String, workflowId: String): IO[GiteaError, Unit]
-  /** Create a workflow dispatch event. `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches`. */
+  /** Create a workflow dispatch event. `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches`. `None`
+    * when the server answers 204 with no body; `Some` for 200.
+    */
   def ActionsDispatchWorkflow(
       owner: String,
       repo: String,

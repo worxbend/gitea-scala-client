@@ -32,8 +32,7 @@ object Pagination:
         ZIO.fail(GiteaError.DecodeError("Pagination exceeded the maximum supported page number", ""))
       else
         fetchPage(page.toInt).map { result =>
-          // An empty page terminates even when the server advertises another.
-          val next = Option.when(result.hasNext && result.data.nonEmpty)(page + 1)
+          val next = Option.when(!result.isLastPage)(page + 1)
           (result.data, next)
         }
     }

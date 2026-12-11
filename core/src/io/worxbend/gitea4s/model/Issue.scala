@@ -82,6 +82,11 @@ final case class CreateIssue(
 object CreateIssue:
   given JsonCodec[CreateIssue] = DeriveJsonCodec.gen[CreateIssue]
 
+/** A partial update to an issue.
+  *
+  * A `None` field is omitted from the JSON and leaves that value unchanged. `None` cannot clear the deadline: to
+  * remove it, set `unsetDueDate` to `true`, or send an [[EditDeadlineOption]].
+  */
 final case class EditIssue(
     assignee: Option[String] = None,
     assignees: Option[List[String]] = None,
@@ -106,6 +111,10 @@ final case class NewIssuePinsAllowed(
 object NewIssuePinsAllowed:
   given JsonCodec[NewIssuePinsAllowed] = DeriveJsonCodec.gen[NewIssuePinsAllowed]
 
+/** Tracked time to add to an issue.
+  *
+  * @param time the duration in seconds; [[AddTimeOption.seconds]] builds one by that name
+  */
 final case class AddTimeOption(
     time: Long,
     created: Option[Instant] = None,

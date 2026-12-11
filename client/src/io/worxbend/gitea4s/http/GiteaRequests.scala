@@ -2118,7 +2118,7 @@ object GiteaRequests:
   ): Request[T] =
     request.body(json).contentType(contentType)
 
-  /** Builds one JSON endpoint call; every verb helper and [[fromContract]] delegates here.
+  /** Builds one JSON endpoint call for [[fromContract]]; verb helpers reach the overload below through [[verbCall]].
     *
     * The verb comes from `endpoint` alone, so a helper cannot send a method its endpoint does not declare.
     */
@@ -2129,10 +2129,24 @@ object GiteaRequests:
       query: List[(String, String)],
       body: Option[String],
       decode: Response[String] => Either[GiteaError, A],
-      contentType: MediaType = MediaType.ApplicationJson,
+      contentType: MediaType,
       accept: Accept
   ): GiteaRequest[A] =
-    val request = jsonRequest(config).method(endpoint.httpMethod, apiUri(config.baseUrl, path, query))
+    call(endpoint.httpMethod, config, endpoint, path, query, body, decode, contentType, accept)
+
+  /** [[call]] for a verb the caller has already parsed from `endpoint`, so it is read once per build. */
+  private def call[A](
+      method: Method,
+      config: GiteaConfig,
+      endpoint: GiteaEndpoint,
+      path: List[String],
+      query: List[(String, String)],
+      body: Option[String],
+      decode: Response[String] => Either[GiteaError, A],
+      contentType: MediaType,
+      accept: Accept
+  ): GiteaRequest[A] =
+    val request = jsonRequest(config).method(method, apiUri(config.baseUrl, path, query))
     jsonCall(config, endpoint, body.fold(request)(withJson(request, _, contentType)), decode, accept)
 
   private def get[A](
@@ -2156,8 +2170,9 @@ object GiteaRequests:
       decode: Response[String] => Either[GiteaError, A],
       accept: Accept
   ): GiteaRequest[A] =
-    require(endpoint.httpMethod == expected, s"${endpoint.operationId} is ${endpoint.method}, not $expected")
-    call(config, endpoint, path, query, body, decode, accept = accept)
+    val method = endpoint.httpMethod
+    require(method == expected, s"${endpoint.operationId} is ${endpoint.method}, not $expected")
+    call(method, config, endpoint, path, query, body, decode, MediaType.ApplicationJson, accept)
 
   /** Where one binary endpoint lives, named once so the buffered and
     * streaming builders for the same file or archive address the same request.

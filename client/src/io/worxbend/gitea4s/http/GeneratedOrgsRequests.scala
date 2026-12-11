@@ -156,7 +156,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def orgCreateHook(config: GiteaConfig, org: String, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
@@ -166,7 +166,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(201))
     )
 
   def orgGetHook(config: GiteaConfig, org: String, id: Long): GiteaRequest[contract.Hook] =
@@ -176,7 +176,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def orgDeleteHook(config: GiteaConfig, org: String, id: Long): GiteaRequest[Unit] =
@@ -201,7 +201,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
+      response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode(200))
     )
 
   def orgListLabels(

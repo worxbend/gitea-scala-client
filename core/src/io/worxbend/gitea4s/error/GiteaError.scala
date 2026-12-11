@@ -25,6 +25,26 @@ sealed trait GiteaError extends Product with Serializable:
     */
   def message: String
 
+  /** The HTTP status of the response that caused this error, or `None` when no failed status applies.
+    *
+    * `DecodeError` came from an accepted response and `TransportError` from no response at all, so both give
+    * `None`.
+    */
+  def statusCode: Option[Int] = this match
+    case _: GiteaError.BadRequest => Some(400)
+    case _: GiteaError.Unauthorized => Some(401)
+    case _: GiteaError.Forbidden => Some(403)
+    case _: GiteaError.NotFound => Some(404)
+    case _: GiteaError.MethodNotAllowed => Some(405)
+    case _: GiteaError.Conflict => Some(409)
+    case _: GiteaError.PreconditionFailed => Some(412)
+    case _: GiteaError.UnprocessableEntity => Some(422)
+    case _: GiteaError.Locked => Some(423)
+    case _: GiteaError.RateLimited => Some(429)
+    case GiteaError.ServerError(status, _) => Some(status)
+    case _: GiteaError.DecodeError => None
+    case _: GiteaError.TransportError => None
+
 object GiteaError:
   /** The 4xx cases that carry a server `message` and `body` and are never retried. */
   private[gitea4s] type StatusFailure = BadRequest | Unauthorized | Forbidden | NotFound | MethodNotAllowed |

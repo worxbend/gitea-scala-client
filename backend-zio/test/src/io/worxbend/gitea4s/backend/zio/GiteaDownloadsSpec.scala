@@ -27,6 +27,9 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
   private def stubBackend(body: ZStream[Any, Throwable, Byte]): StreamBackend[Task, ZioStreams] =
     streamStub.thenRespond(ResponseStub.adjust(body))
 
+  private def stubBackend(body: ZStream[Any, Throwable, Byte], status: StatusCode): StreamBackend[Task, ZioStreams] =
+    streamStub.thenRespond(ResponseStub.adjust(body, status))
+
   /** A backend that throws from `send` itself instead of returning a failed effect. */
   private def throwingBackend(failure: Throwable): StreamBackend[Task, ZioStreams] =
     new StreamBackend[Task, ZioStreams]:
@@ -41,6 +44,16 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
   ): StreamBackend[Task, ZioStreams] =
     val body: ZStream[Any, Throwable, Byte] = ZStream.empty
     streamStub.thenRespondF(request => sent.set(Some(request)).as(ResponseStub.adjust(body)))
+
+  /** Runs `download` against a recording backend and returns the request it sent. */
+  private def sentRequest(
+      download: GiteaDownloads => ZStream[Any, GiteaError, Byte]
+  ): ZIO[Any, GiteaError, Option[GenericRequest[?, ?]]] =
+    for
+      sent <- Ref.make(Option.empty[GenericRequest[?, ?]])
+      _ <- download(ZioGiteaDownloads(config, recordingBackend(sent))).runDrain
+      request <- sent.get
+    yield request
 
   def spec =
     suite("GiteaDownloads")(
@@ -156,7 +169,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       test("maps a non-2xx download response to a typed GiteaError") {
         val errorBody = """{"message":"repository does not exist"}"""
         val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk.fromArray(errorBody.getBytes))
-        val backend = streamStub.thenRespond(ResponseStub.adjust(body, StatusCode.NotFound))
+        val backend = stubBackend(body, StatusCode.NotFound)
 
         ZioGiteaDownloads(config, backend)
           .archive("alice", "api", "main.zip")
@@ -180,7 +193,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       test("fails a non-2xx response whose error body never ends instead of hanging") {
         val body: ZStream[Any, Throwable, Byte] =
           ZStream.fromChunk(Chunk.fromArray("partial".getBytes)) ++ ZStream.fromZIO(ZIO.never)
-        val backend = streamStub.thenRespond(ResponseStub.adjust(body, StatusCode.InternalServerError))
+        val backend = stubBackend(body, StatusCode.InternalServerError)
 
         ZioGiteaDownloads
           .withStallTimeout(config, backend, 200.millis)
@@ -194,7 +207,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       } @@ TestAspect.withLiveClock,
       test("caps an endless non-2xx error body instead of reading it whole") {
         val body: ZStream[Any, Throwable, Byte] = ZStream.repeat('x'.toByte)
-        val backend = streamStub.thenRespond(ResponseStub.adjust(body, StatusCode.InternalServerError))
+        val backend = stubBackend(body, StatusCode.InternalServerError)
 
         ZioGiteaDownloads(config, backend)
           .rawFile("alice", "api", "README.md")
@@ -231,7 +244,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           yield (followed, sentOtp)
 
         for
-          withOtp <- observed(config.copy(otp = Some("123456")))
+          withOtp <- observed(config.withOtp(Some("123456")))
           withoutOtp <- observed(config)
         yield assertTrue(
           withOtp == (Some(false), Some("123456")),
@@ -240,10 +253,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       },
       test("sends the raw file request its descriptor names") {
         val params = ContentsParams(ref = Some("main"))
-        for
-          sent <- Ref.make(Option.empty[GenericRequest[?, ?]])
-          _ <- ZioGiteaDownloads(config, recordingBackend(sent)).rawFile("alice", "api", "README.md", params).runDrain
-          request <- sent.get
+        for request <- sentRequest(_.rawFile("alice", "api", "README.md", params))
         yield assertTrue(
           request.map(_.uri) == Some(GiteaRequests.rawFileDownload(config, "alice", "api", "README.md", params).uri),
           request.flatMap(_.header(HeaderNames.Authorization)) == Some("token secret"),
@@ -251,19 +261,12 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         )
       },
       test("sends the media file and archive requests their descriptors name") {
-        def sentUri(download: GiteaDownloads => ZStream[Any, GiteaError, Byte]) =
-          for
-            sent <- Ref.make(Option.empty[GenericRequest[?, ?]])
-            _ <- download(ZioGiteaDownloads(config, recordingBackend(sent))).runDrain
-            request <- sent.get
-          yield request.map(_.uri)
-
         for
-          mediaUri <- sentUri(_.mediaFile("alice", "api", "image.png"))
-          archiveUri <- sentUri(_.archive("alice", "api", "main.zip"))
+          media <- sentRequest(_.mediaFile("alice", "api", "image.png"))
+          archive <- sentRequest(_.archive("alice", "api", "main.zip"))
         yield assertTrue(
-          mediaUri == Some(GiteaRequests.mediaFileDownload(config, "alice", "api", "image.png").uri),
-          archiveUri == Some(GiteaRequests.archiveDownload(config, "alice", "api", "main.zip").uri)
+          media.map(_.uri) == Some(GiteaRequests.mediaFileDownload(config, "alice", "api", "image.png").uri),
+          archive.map(_.uri) == Some(GiteaRequests.archiveDownload(config, "alice", "api", "main.zip").uri)
         )
       }
     ) @@ TestAspect.timeout(60.seconds)

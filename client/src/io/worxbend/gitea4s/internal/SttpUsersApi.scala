@@ -30,8 +30,8 @@ private[gitea4s] final class SttpUsersApi(
     }
 
   override def search(params: UserSearchParams): ZStream[Any, GiteaError, User] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.userSearch(config, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.userSearch(config, pageParams)
     }
 
   override def stopwatches: ZStream[Any, GiteaError, StopWatch] =

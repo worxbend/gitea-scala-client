@@ -82,8 +82,8 @@ private[gitea4s] final class SttpIssuesApi(
       repo: String,
       params: IssueListParams
   ): ZStream[Any, GiteaError, Issue] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.issues(config, owner, repo, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.issues(config, owner, repo, pageParams)
     }
 
   override def pinned(owner: String, repo: String): IO[GiteaError, Chunk[Issue]] =
@@ -165,8 +165,8 @@ private[gitea4s] final class SttpIssuesApi(
       repo: String,
       params: RepositoryCommentListParams
   ): ZStream[Any, GiteaError, Comment] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.repoIssueComments(config, owner, repo, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.repoIssueComments(config, owner, repo, pageParams)
     }
 
   override def comment(owner: String, repo: String, id: Long): IO[GiteaError, Comment] =
@@ -270,8 +270,8 @@ private[gitea4s] final class SttpIssuesApi(
       index: Long,
       params: IssueTrackedTimeListParams
   ): ZStream[Any, GiteaError, TrackedTime] =
-    executor.stream(params.page) { page =>
-      GiteaRequests.issueTrackedTimes(config, owner, repo, index, params.copy(page = Some(page)))
+    executor.streamFrom(params) { pageParams =>
+      GiteaRequests.issueTrackedTimes(config, owner, repo, index, pageParams)
     }
 
   override def addTrackedTime(

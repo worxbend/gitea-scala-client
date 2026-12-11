@@ -84,6 +84,11 @@ final case class EditPullRequestOption(
 object EditPullRequestOption:
   given JsonCodec[EditPullRequestOption] = DeriveJsonCodec.gen[EditPullRequestOption]
 
+/** How to merge a pull request.
+  *
+  * The PascalCase `@jsonAliases` (`Do`, `MergeCommitID`, …) are accepted only when decoding; the encoder always
+  * writes the snake_case names. A `None` field is omitted from the JSON.
+  */
 final case class MergePullRequestOption(
     @jsonField("do") @jsonAliases("Do") mergeMethod: MergePullRequestMethod,
     @jsonField("merge_commit_id") @jsonAliases("MergeCommitID") mergeCommitId: Option[String] = None,

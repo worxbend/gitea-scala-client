@@ -57,13 +57,11 @@ import io.worxbend.gitea4s.model.{
   Team,
   TeamPermission
 }
-import sttp.capabilities.Effect
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.ResponseStub
-import sttp.model.{Header, Method, RequestMetadata, StatusCode}
-import sttp.monad.MonadError
-import zio.{Chunk, Ref, Task, UIO, ZIO, durationInt}
+import sttp.client4.testing.{ResponseStub, StubBody}
+import sttp.model.{Header, Method, StatusCode}
+import zio.{Chunk, IO, Ref, Task, ZIO, durationInt}
+import zio.stream.ZStream
 import zio.test.*
 
 import java.time.{Duration, Instant}
@@ -76,42 +74,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
   private val config =
     GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret")).withPageSize(1).withMaxRetries(0)
 
-  private def stringResponse(
-      body: String,
-      status: StatusCode = StatusCode.Ok,
-      headers: List[Header] = Nil
-  ): Response[String] =
-    Response(
-      body = body,
-      code = status,
-      statusText = "",
-      headers = headers,
-      history = Nil,
-      request = RequestMetadata(Method.GET, uri"https://gitea.example/api/v1/user", Nil)
-    )
-
-  private final class ScriptedBackend[B](
-      responses: Ref[List[Task[Response[B]]]],
-      inspect: GenericRequest[?, ?] => Task[Unit] = (_: GenericRequest[?, ?]) => ZIO.unit
-  ) extends Backend[Task]:
-    private val taskMonad = new RIOMonadAsyncError[Any]
-
-    override def send[T](request: GenericRequest[T, Effect[Task]]): Task[Response[T]] =
-      inspect(request) *> responses.modify {
-        case next :: rest =>
-          (next.map(_.asInstanceOf[Response[T]]), rest)
-        case Nil =>
-          (ZIO.fail(IllegalStateException("scripted backend has no remaining responses")), Nil)
-      }.flatten
-
-    override def close(): Task[Unit] =
-      ZIO.unit
-
-    override def monad: MonadError[Task] =
-      taskMonad
-
-  private def scriptedResponses(responses: Response[String]*): UIO[Ref[List[Task[Response[String]]]]] =
-    Ref.make(responses.toList.map(ZIO.succeed(_)))
+  private val transientUnavailable: Response[StubBody] =
+    ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable)
 
   /** Rejects anything but a GET to `path` and records the query parameters of every accepted request. */
   private def recordGetQueries(
@@ -121,6 +85,22 @@ object GiteaClientSpec extends ZIOSpecDefault:
     ZIO.unless(request.method == Method.GET && request.uri.path.endsWith(path))(
       ZIO.fail(IllegalStateException(s"unexpected request: ${request.method} ${request.uri}"))
     ) *> seenQueries.update(_ :+ request.uri.paramsMap)
+
+  /** Streams over two scripted pages and returns the emitted items plus the query of each GET sent to `path`. */
+  private def streamTwoPages[A](path: List[String], firstPageBody: String, secondPageBody: String)(
+      stream: GiteaClient => ZStream[Any, GiteaError, A]
+  ): IO[GiteaError, (Chunk[A], Vector[Map[String, String]])] =
+    val twoPageHeaders = List(Header("x-total-count", "2"))
+    for
+      seenQueries <- Ref.make(Vector.empty[Map[String, String]])
+      responses <- scriptedResponses(
+        ResponseStub.adjust(firstPageBody, StatusCode.Ok, twoPageHeaders),
+        ResponseStub.adjust(secondPageBody, StatusCode.Ok, twoPageHeaders)
+      )
+      client = GiteaClient.fromBackend(config, scriptedBackend(responses, recordGetQueries(path, seenQueries)))
+      emitted <- stream(client).runCollect
+      queries <- seenQueries.get
+    yield (emitted, queries)
 
   def spec =
     suite("GiteaClient")(
@@ -239,15 +219,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "git", "commits", "abc123"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"sha":"abc123","commit":{"message":"Retried commit"}}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.commit("alice", "api", "abc123").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           commit <- fiber.join
         yield assertTrue(
           commit.sha.contains("abc123"),
@@ -298,21 +277,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries commit diff or patch lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(stringResponse("diff --git a/README.md b/README.md\n"))
-            )
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust("diff --git a/README.md b/README.md\n")
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.commitDiffOrPatch("alice", "api", "abc123", CommitDiffType.diff).fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           diff <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -366,25 +337,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries commit note lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(
-                stringResponse(
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust(
                   """{"message":"Retried note","commit":{"sha":"abc123","commit":{"message":"Retried commit note"}}}"""
                 )
-              )
-            )
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.commitNote("alice", "api", "abc123").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           note <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -491,25 +452,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries Git tree lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(
-                stringResponse(
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust(
                   """{"sha":"abc123","tree":[{"path":"README.md","type":"blob","sha":"file-sha"}],"truncated":false}"""
                 )
-              )
-            )
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.gitTree("alice", "api", "abc123", GitTreeParams.default).fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           tree <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -585,25 +536,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries Git blob lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(
-                stringResponse(
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust(
                   """{"content":"UmV0cmllZAo=","encoding":"base64","sha":"blob123","size":8}"""
                 )
-              )
-            )
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.gitBlob("alice", "api", "blob123").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           blob <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -693,25 +634,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries annotated Git tag lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(
-                stringResponse(
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust(
                   """{"message":"Retried tag","object":{"sha":"commit123","type":"commit"},"sha":"tag123","tag":"v1.0.0"}"""
                 )
-              )
-            )
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.annotatedTag("alice", "api", "tag123").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           tag <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -807,25 +738,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries Git refs lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(
-                stringResponse(
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust(
                   """[{"ref":"refs/heads/main","object":{"sha":"abc123","type":"commit"}}]"""
                 )
-              )
-            )
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.gitRefs("alice", "api", "heads/main").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           refs <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -952,25 +873,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries repository contents lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(
-                stringResponse(
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust(
                   """{"name":"readme.md","path":"docs/readme.md","sha":"def456","type":"file","content":"SGVsbG8="}"""
                 )
-              )
-            )
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.repos.contents("alice", "api", "docs/readme.md", ContentsParams.default).fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           content <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -1080,8 +991,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           rawFiber <- rawClient.repos.rawFile("alice", "api", "docs/readme.md").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           raw <- rawFiber.join
           baseline <- pendingSleeps
           mediaFiber <- mediaClient.repos.mediaFile("alice", "api", "docs/readme.md").fork
@@ -1170,8 +1080,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.archive("alice", "api", "main.zip").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           result <- fiber.join
         yield assertTrue(result == Chunk.fromArray(bytes))
       },
@@ -1217,9 +1126,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.POST &&
               request.uri.path.endsWith(List("repos", "owner", "repo", "issues")) &&
-              (request.body match
-                case StringBody(body, _, _) => body.contains(""""title":"Created"""")
-                case _ => false)
+              hasJsonFields(request, """{"title":"Created"}""")
           }.thenRespond(ResponseStub.adjust("""{"id":18,"number":8,"title":"Created"}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -1274,9 +1181,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.PATCH &&
               request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8")) &&
-              (request.body match
-                case StringBody(body, _, _) => body.contains(""""title":"Retitle"""")
-                case _ => false)
+              hasJsonFields(request, """{"title":"Retitle"}""")
           }.thenRespond(ResponseStub.adjust("""{"id":18,"number":8,"title":"Retitle"}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -1289,9 +1194,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.PATCH &&
               request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8")) &&
-              (request.body match
-                case StringBody(body, _, _) => body.contains(""""state":"closed"""")
-                case _ => false)
+              hasJsonFields(request, """{"state":"closed"}""")
           }.thenRespond(ResponseStub.adjust("""{"id":18,"number":8,"state":"closed"}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -1304,9 +1207,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.POST &&
               request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "comments")) &&
-              (request.body match
-                case StringBody(body, _, _) => body.contains(""""body":"Looks good"""")
-                case _ => false)
+              hasJsonFields(request, """{"body":"Looks good"}""")
           }.thenRespond(ResponseStub.adjust("""{"id":30,"body":"Looks good"}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -1319,9 +1220,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.POST &&
               request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "comments")) &&
-              (request.body match
-                case StringBody(body, _, _) => body.contains(""""body":"Looks good"""")
-                case _ => false)
+              hasJsonFields(request, """{"body":"Looks good"}""")
           }.thenRespond(ResponseStub.adjust("""{"id":30,"body":"Looks good"}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -1356,9 +1255,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.PATCH &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "comments", "30")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""body":"Updated"""")
-                  case _ => false)
+                hasJsonFields(request, """{"body":"Updated"}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":30,"body":"Updated"}"""))
             .whenRequestMatches { request =>
@@ -1404,17 +1301,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "reactions")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""content":"+1"""")
-                  case _ => false)
+                hasJsonFields(request, """{"content":"+1"}""")
             }
             .thenRespond(ResponseStub.adjust("""{"content":"+1"}""", StatusCode.Created))
             .whenRequestMatches { request =>
               request.method == Method.DELETE &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "reactions")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""content":"+1"""")
-                  case _ => false)
+                hasJsonFields(request, """{"content":"+1"}""")
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
             .whenRequestMatches { request =>
@@ -1425,17 +1318,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "comments", "30", "reactions")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""content":"eyes"""")
-                  case _ => false)
+                hasJsonFields(request, """{"content":"eyes"}""")
             }
             .thenRespond(ResponseStub.adjust("""{"content":"eyes"}""", StatusCode.Created))
             .whenRequestMatches { request =>
               request.method == Method.DELETE &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "comments", "30", "reactions")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""content":"eyes"""")
-                  case _ => false)
+                hasJsonFields(request, """{"content":"eyes"}""")
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
         val client = GiteaClient.fromBackend(config, backend)
@@ -1518,9 +1407,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "times")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""time":900""")
-                  case _ => false)
+                hasJsonFields(request, """{"time":900}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":46,"time":900,"user_name":"octo"}"""))
             .whenRequestMatches { request =>
@@ -1603,17 +1490,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.PUT &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "labels")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""labels":[1,2]""")
-                  case _ => false)
+                hasJsonFields(request, """{"labels":[1,2]}""")
             }
             .thenRespond(ResponseStub.adjust("""[{"id":1,"name":"kind/api"},{"id":2,"name":"status/ready"}]"""))
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "labels")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""labels":[3]""")
-                  case _ => false)
+                hasJsonFields(request, """{"labels":[3]}""")
             }
             .thenRespond(ResponseStub.adjust("""[{"id":3,"name":"priority/high"}]"""))
             .whenRequestMatches { request =>
@@ -1648,9 +1531,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.PUT &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "lock")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""lock_reason":"resolved"""")
-                  case _ => false)
+                hasJsonFields(request, """{"lock_reason":"resolved"}""")
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
             .whenRequestMatches { request =>
@@ -1674,9 +1555,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.POST &&
               request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "deadline")) &&
-              (request.body match
-                case StringBody(body, _, _) => body.contains(""""due_date":"2026-07-03T00:00:00Z"""")
-                case _ => false)
+              hasJsonFields(request, """{"due_date":"2026-07-03T00:00:00Z"}""")
           }.thenRespond(ResponseStub.adjust("""{"due_date":"2026-07-03T00:00:00Z"}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -1699,17 +1578,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "blocks")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""index":13""")
-                  case _ => false)
+                hasJsonFields(request, """{"index":13}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":8,"number":8,"title":"Root"}""", StatusCode.Created))
             .whenRequestMatches { request =>
               request.method == Method.DELETE &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "blocks")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""index":13""")
-                  case _ => false)
+                hasJsonFields(request, """{"index":13}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":8,"number":8,"title":"Root"}"""))
         val client = GiteaClient.fromBackend(config, backend)
@@ -1739,17 +1614,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "dependencies")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""index":21""")
-                  case _ => false)
+                hasJsonFields(request, """{"index":21}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":8,"number":8,"title":"Root"}""", StatusCode.Created))
             .whenRequestMatches { request =>
               request.method == Method.DELETE &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "dependencies")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""index":21""")
-                  case _ => false)
+                hasJsonFields(request, """{"index":21}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":8,"number":8,"title":"Root"}"""))
         val client = GiteaClient.fromBackend(config, backend)
@@ -1818,9 +1689,9 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("sends nothing until the returned effect runs") {
         for
-          responses <- scriptedResponses(stringResponse("""{"id":42,"login":"octo"}"""))
+          responses <- scriptedResponses(ResponseStub.adjust("""{"id":42,"login":"octo"}"""))
           sent <- Ref.make(0)
-          client = GiteaClient.fromBackend(config, ScriptedBackend(responses, _ => sent.update(_ + 1)))
+          client = GiteaClient.fromBackend(config, scriptedBackend(responses, _ => sent.update(_ + 1)))
           me = client.users.me
           sentBeforeRun <- sent.get
           _ <- me
@@ -1831,12 +1702,12 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val nextPage = Header("Link", """<https://gitea.example/api/v1/users/u/followers?page=2>; rel="next"""")
         for
           responses <- scriptedResponses(
-            stringResponse("""[{"id":1,"login":"alice"},{"id":2,"login":"bob"}]""", headers = List(nextPage))
+            ResponseStub.adjust("""[{"id":1,"login":"alice"},{"id":2,"login":"bob"}]""", StatusCode.Ok, List(nextPage))
           )
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
           client = GiteaClient.fromBackend(
             config,
-            ScriptedBackend(responses, recordGetQueries(List("users", "u", "followers"), seenQueries))
+            scriptedBackend(responses, recordGetQueries(List("users", "u", "followers"), seenQueries))
           )
           first <- client.users.followers("u").take(1).runCollect
           queries <- seenQueries.get
@@ -1873,16 +1744,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val failure = RuntimeException("connection reset")
 
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.fail(failure),
-              ZIO.succeed(stringResponse("""{"id":42,"login":"retry"}"""))
-            )
+          responses <- scriptedResults(
+            ZIO.fail(failure),
+            ZIO.succeed(ResponseStub.adjust("""{"id":42,"login":"retry"}"""))
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.users.me.fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           user <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -1892,21 +1760,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries selected 5xx responses for read-only requests") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(stringResponse("""{"id":43,"login":"server-retry"}"""))
-            )
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust("""{"id":43,"login":"server-retry"}""")
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.users.me.fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           user <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -1920,19 +1780,15 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           _ <- TestClock.setTime(now)
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"rate limited"}""",
-                  StatusCode.TooManyRequests,
-                  List(Header("x-ratelimit-reset", resetAt.getEpochSecond.toString))
-                )
-              ),
-              ZIO.succeed(stringResponse("""{"id":44,"login":"limited"}"""))
-            )
+          responses <- scriptedResponses(
+            ResponseStub.adjust(
+              """{"message":"rate limited"}""",
+              StatusCode.TooManyRequests,
+              List(Header("x-ratelimit-reset", resetAt.getEpochSecond.toString))
+            ),
+            ResponseStub.adjust("""{"id":44,"login":"limited"}""")
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           baseline <- pendingSleeps
           fiber <- client.users.me.fork
           _ <- awaitRetrySleeps(1, baseline)
@@ -1952,13 +1808,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val failure = RuntimeException("connection reset")
 
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.fail(failure),
-              ZIO.succeed(stringResponse("""{"id":45,"login":"unused"}"""))
-            )
+          responses <- scriptedResults(
+            ZIO.fail(failure),
+            ZIO.succeed(ResponseStub.adjust("""{"id":45,"login":"unused"}"""))
           )
-          executor = GiteaRequestExecutor(ScriptedBackend(responses), maxRetries = 2)
+          executor = GiteaRequestExecutor(scriptedBackend(responses), maxRetries = 2)
           result <- executor.send(GiteaRequests.currentUser(config).copy(retryable = false)).either
           remaining <- responses.get
         yield assertTrue(
@@ -2077,15 +1931,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "languages"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"Scala":321,"TypeScript":12}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.languages("alice", "api").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           languages <- fiber.join
         yield assertTrue(
           languages == LanguageStatistics(Map("Scala" -> 321L, "TypeScript" -> 12L))
@@ -2156,15 +2009,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
               request.uri.path.endsWith(List("repos", "alice", "api", "signing-key.gpg")) &&
               request.uri.paramsMap.isEmpty
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("retried-key")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.gpgSigningKey("alice", "api").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           signingKey <- fiber.join
         yield assertTrue(
           signingKey == "retried-key"
@@ -2231,15 +2083,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
               request.uri.path.endsWith(List("repos", "alice", "api", "assignees")) &&
               request.uri.paramsMap.isEmpty
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""[{"id":42,"login":"retry"}]""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.assignees("alice", "api").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           assignees <- fiber.join
         yield assertTrue(
           assignees.map(_.login) == Chunk(Some("retry"))
@@ -2286,48 +2137,30 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("streams repository stargazers from page 1 with the configured page size") {
-        val twoPageHeaders = List(Header("x-total-count", "2"))
-
-        for
-          seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- scriptedResponses(
-            stringResponse("""[{"id":42,"login":"octo"}]""", StatusCode.Ok, twoPageHeaders),
-            stringResponse("""[{"id":43,"login":"mona"}]""", StatusCode.Ok, twoPageHeaders)
+        streamTwoPages(
+          List("repos", "alice", "api", "stargazers"),
+          """[{"id":42,"login":"octo"}]""",
+          """[{"id":43,"login":"mona"}]"""
+        )(_.repos.stargazers("alice", "api")).map { (stargazers, queries) =>
+          assertTrue(
+            stargazers.map(_.login) == Chunk(Some("octo"), Some("mona")),
+            queries.map(_.get("page")) == Vector(Some("1"), Some("2")),
+            queries.forall(_.get("limit").contains("1"))
           )
-          backend = ScriptedBackend(
-            responses,
-            recordGetQueries(List("repos", "alice", "api", "stargazers"), seenQueries)
-          )
-          client = GiteaClient.fromBackend(config, backend)
-          stargazers <- client.repos.stargazers("alice", "api").runCollect
-          queries <- seenQueries.get
-        yield assertTrue(
-          stargazers.map(_.login) == Chunk(Some("octo"), Some("mona")),
-          queries.map(_("page")) == Vector("1", "2"),
-          queries.forall(_.get("limit").contains("1"))
-        )
+        }
       },
       test("streams repository watchers through the subscribers endpoint from page 1 with the configured page size") {
-        val twoPageHeaders = List(Header("x-total-count", "2"))
-
-        for
-          seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- scriptedResponses(
-            stringResponse("""[{"id":44,"login":"watcher-a"}]""", StatusCode.Ok, twoPageHeaders),
-            stringResponse("""[{"id":45,"login":"watcher-b"}]""", StatusCode.Ok, twoPageHeaders)
+        streamTwoPages(
+          List("repos", "alice", "api", "subscribers"),
+          """[{"id":44,"login":"watcher-a"}]""",
+          """[{"id":45,"login":"watcher-b"}]"""
+        )(_.repos.watchers("alice", "api")).map { (watchers, queries) =>
+          assertTrue(
+            watchers.map(_.login) == Chunk(Some("watcher-a"), Some("watcher-b")),
+            queries.map(_.get("page")) == Vector(Some("1"), Some("2")),
+            queries.forall(_.get("limit").contains("1"))
           )
-          backend = ScriptedBackend(
-            responses,
-            recordGetQueries(List("repos", "alice", "api", "subscribers"), seenQueries)
-          )
-          client = GiteaClient.fromBackend(config, backend)
-          watchers <- client.repos.watchers("alice", "api").runCollect
-          queries <- seenQueries.get
-        yield assertTrue(
-          watchers.map(_.login) == Chunk(Some("watcher-a"), Some("watcher-b")),
-          queries.map(_("page")) == Vector("1", "2"),
-          queries.forall(_.get("limit").contains("1"))
-        )
+        }
       },
       test("propagates repository social metadata documented errors through the facade") {
         val reviewersBody = """{"message":"repository not found"}"""
@@ -2377,7 +2210,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "reviewers"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""[{"id":42,"login":"retry-reviewer"}]""")
           )
         val watcherBackend =
@@ -2385,7 +2218,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "subscribers"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""[{"id":43,"login":"retry-watcher"}]""")
           )
         val reviewerClient = GiteaClient.fromBackend(config.withMaxRetries(1), reviewerBackend)
@@ -2462,15 +2295,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "tags", "v1.0.0"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"id":"tag123","name":"v1.0.0","message":"Retried tag"}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.tag("alice", "api", "v1.0.0").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           tag <- fiber.join
         yield assertTrue(
           tag.id.contains("tag123"),
@@ -2550,7 +2382,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               request.uri.path.endsWith(List("repos", "alice", "api", "tag_protections")) &&
               request.uri.paramsMap.isEmpty
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""[{"id":7,"name_pattern":"v*"}]""")
           )
         val detailBackend =
@@ -2559,7 +2391,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               request.uri.path.endsWith(List("repos", "alice", "api", "tag_protections", "7")) &&
               request.uri.paramsMap.isEmpty
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"id":7,"name_pattern":"v*"}""")
           )
         val listClient = GiteaClient.fromBackend(config.withMaxRetries(1), listBackend)
@@ -2567,8 +2399,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           listFiber <- listClient.repos.tagProtections("alice", "api").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           protections <- listFiber.join
           baseline <- pendingSleeps
           detailFiber <- detailClient.repos.tagProtection("alice", "api", 7).fork
@@ -2667,7 +2498,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               request.uri.path.endsWith(List("repos", "alice", "api", "branch_protections")) &&
               request.uri.paramsMap.isEmpty
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""[{"rule_name":"main","required_approvals":2}]""")
           )
         val detailBackend =
@@ -2676,7 +2507,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
               request.uri.path.endsWith(List("repos", "alice", "api", "branch_protections", "release/2026")) &&
               request.uri.paramsMap.isEmpty
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"rule_name":"release/2026","required_approvals":1}""")
           )
         val listClient = GiteaClient.fromBackend(config.withMaxRetries(1), listBackend)
@@ -2684,8 +2515,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           listFiber <- listClient.repos.branchProtections("alice", "api").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           protections <- listFiber.join
           baseline <- pendingSleeps
           detailFiber <- detailClient.repos.branchProtection("alice", "api", "release/2026").fork
@@ -2738,11 +2568,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "statuses", "abc123")) &&
-                (request.body match
-                  case StringBody(body, _, _) =>
-                    body.contains(""""state":"success"""") &&
-                      body.contains(""""target_url":"https://ci.example/build/1"""")
-                  case _ => false)
+                hasJsonFields(request, """{"state":"success","target_url":"https://ci.example/build/1"}""")
             }
             .thenRespond(
               ResponseStub.adjust(
@@ -2829,13 +2655,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val failure = RuntimeException("connection reset")
 
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.fail(failure),
-              ZIO.succeed(stringResponse("""{"context":"unused","status":"success"}""", StatusCode.Created))
-            )
+          responses <- scriptedResults(
+            ZIO.fail(failure),
+            ZIO.succeed(ResponseStub.adjust("""{"context":"unused","status":"success"}""", StatusCode.Created))
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(2), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(2), scriptedBackend(responses))
           result <- client
             .repos.createStatus(
               "alice",
@@ -2881,11 +2705,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
         for
           seenQueries <- Ref.make(Vector.empty[Map[String, String]])
           responses <- scriptedResponses(
-            stringResponse("""[{"id":10,"tag_name":"v2.0.0-rc1"}]""", StatusCode.Ok, twoPageHeaders),
-            stringResponse("""[{"id":11,"tag_name":"v2.0.0-rc2"}]""", StatusCode.Ok, twoPageHeaders),
-            stringResponse("""[]""", StatusCode.Ok, twoPageHeaders)
+            ResponseStub.adjust("""[{"id":10,"tag_name":"v2.0.0-rc1"}]""", StatusCode.Ok, twoPageHeaders),
+            ResponseStub.adjust("""[{"id":11,"tag_name":"v2.0.0-rc2"}]""", StatusCode.Ok, twoPageHeaders),
+            ResponseStub.adjust("""[]""", StatusCode.Ok, twoPageHeaders)
           )
-          backend = ScriptedBackend(
+          backend = scriptedBackend(
             responses,
             recordGetQueries(List("repos", "alice", "api", "releases"), seenQueries)
           )
@@ -2894,15 +2718,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
           queries <- seenQueries.get
         yield assertTrue(
           releases.map(_.tagName) == Chunk(Some("v2.0.0-rc1"), Some("v2.0.0-rc2")),
-          queries.headOption.exists { first =>
-            first.get("page").contains("7") &&
-            first.get("limit").contains("2") &&
-            first.get("draft").contains("true") &&
-            first.get("pre-release").contains("false")
-          },
+          queries.headOption.map(_.filter((name, _) => Set("page", "limit", "draft", "pre-release").contains(name))) ==
+            Some(Map("page" -> "7", "limit" -> "2", "draft" -> "true", "pre-release" -> "false")),
           // Starts where it was asked to and keeps going from there; the empty
           // page 9 is what ends the stream.
-          queries.map(_("page")) == Vector("7", "8", "9"),
+          queries.map(_.get("page")) == Vector(Some("7"), Some("8"), Some("9")),
           queries.forall(_.get("draft").contains("true")),
           queries.forall(_.get("pre-release").contains("false")),
           queries.forall(_.get("limit").contains("2")),
@@ -2928,15 +2748,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "releases"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""[{"id":2,"tag_name":"v1.1.0","name":"Retried release"}]""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.list("alice", "api").runCollect.fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           releases <- fiber.join
         yield assertTrue(
           releases.map(_.id) == Chunk(Some(2L)),
@@ -2975,15 +2794,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "releases", "latest"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"id":3,"tag_name":"v2.0.0","name":"Retried latest release"}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.latest("alice", "api").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           release <- fiber.join
         yield assertTrue(
           release.id.contains(3L),
@@ -3046,15 +2864,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "releases", "tags", "v1.0.0"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"id":2,"tag_name":"v1.0.0","name":"Retried release"}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.byTag("alice", "api", "v1.0.0").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           release <- fiber.join
         yield assertTrue(
           release.id.contains(2L),
@@ -3122,15 +2939,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "releases", "2", "assets", "901"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"id":901,"name":"gitea4s.jar"}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.releases.asset("alice", "api", releaseId = 2, assetId = 901).fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           asset <- fiber.join
         yield assertTrue(
           asset.id.contains(901L),
@@ -3138,26 +2954,17 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("streams repository collaborators from page 1 with the configured page size") {
-        val twoPageHeaders = List(Header("x-total-count", "2"))
-
-        for
-          seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- scriptedResponses(
-            stringResponse("""[{"id":42,"login":"octo"}]""", StatusCode.Ok, twoPageHeaders),
-            stringResponse("""[{"id":43,"login":"mona"}]""", StatusCode.Ok, twoPageHeaders)
+        streamTwoPages(
+          List("repos", "alice", "api", "collaborators"),
+          """[{"id":42,"login":"octo"}]""",
+          """[{"id":43,"login":"mona"}]"""
+        )(_.repos.collaborators("alice", "api")).map { (collaborators, queries) =>
+          assertTrue(
+            collaborators.map(_.login) == Chunk(Some("octo"), Some("mona")),
+            queries.map(_.get("page")) == Vector(Some("1"), Some("2")),
+            queries.forall(_.get("limit").contains("1"))
           )
-          backend = ScriptedBackend(
-            responses,
-            recordGetQueries(List("repos", "alice", "api", "collaborators"), seenQueries)
-          )
-          client = GiteaClient.fromBackend(config, backend)
-          collaborators <- client.repos.collaborators("alice", "api").runCollect
-          queries <- seenQueries.get
-        yield assertTrue(
-          collaborators.map(_.login) == Chunk(Some("octo"), Some("mona")),
-          queries.map(_("page")) == Vector("1", "2"),
-          queries.forall(_.get("limit").contains("1"))
-        )
+        }
       },
       test("checks collaborator membership and loads collaborator permissions through the ReposApi") {
         val backend =
@@ -3257,15 +3064,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "collaborators", "octo", "permission"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"permission":"read","role_name":"Reader","user":{"login":"octo"}}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.collaboratorPermission("alice", "api", "octo").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           permission <- fiber.join
         yield assertTrue(
           permission.permission.contains("read"),
@@ -3274,27 +3080,18 @@ object GiteaClientSpec extends ZIOSpecDefault:
         )
       },
       test("streams repository teams from page 1 with the configured page size") {
-        val twoPageHeaders = List(Header("x-total-count", "2"))
-
-        for
-          seenQueries <- Ref.make(Vector.empty[Map[String, String]])
-          responses <- scriptedResponses(
-            stringResponse("""[{"id":12,"name":"reviewers","permission":"read"}]""", StatusCode.Ok, twoPageHeaders),
-            stringResponse("""[{"id":13,"name":"maintainers","permission":"write"}]""", StatusCode.Ok, twoPageHeaders)
+        streamTwoPages(
+          List("repos", "alice", "api", "teams"),
+          """[{"id":12,"name":"reviewers","permission":"read"}]""",
+          """[{"id":13,"name":"maintainers","permission":"write"}]"""
+        )(_.repos.teams("alice", "api")).map { (teams, queries) =>
+          assertTrue(
+            teams.map(_.name) == Chunk(Some("reviewers"), Some("maintainers")),
+            teams.map(_.permission) == Chunk(Some(TeamPermission.Read), Some(TeamPermission.Write)),
+            queries.map(_.get("page")) == Vector(Some("1"), Some("2")),
+            queries.forall(_.get("limit").contains("1"))
           )
-          backend = ScriptedBackend(
-            responses,
-            recordGetQueries(List("repos", "alice", "api", "teams"), seenQueries)
-          )
-          client = GiteaClient.fromBackend(config, backend)
-          teams <- client.repos.teams("alice", "api").runCollect
-          queries <- seenQueries.get
-        yield assertTrue(
-          teams.map(_.name) == Chunk(Some("reviewers"), Some("maintainers")),
-          teams.map(_.permission) == Chunk(Some(TeamPermission.Read), Some(TeamPermission.Write)),
-          queries.map(_("page")) == Vector("1", "2"),
-          queries.forall(_.get("limit").contains("1"))
-        )
+        }
       },
       test("loads a repository team with path-safe team name encoding") {
         val backend =
@@ -3371,15 +3168,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "teams", "maintainers"))
           ).thenRespondCyclic(
-            ResponseStub.adjust("""{"message":"temporarily unavailable"}""", StatusCode.ServiceUnavailable),
+            transientUnavailable,
             ResponseStub.adjust("""{"id":13,"name":"maintainers","permission":"write"}""")
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
         for
           fiber <- client.repos.team("alice", "api", "maintainers").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           team <- fiber.join
         yield assertTrue(
           team.id.contains(13L),
@@ -3409,22 +3205,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls")) &&
-                (request.body match
-                  case StringBody(body, _, _) =>
-                    body.contains(""""base":"main"""") &&
-                      body.contains(""""head":"feature"""") &&
-                      body.contains(""""title":"Created PR"""")
-                  case _ => false)
+                hasJsonFields(request, """{"base":"main","head":"feature","title":"Created PR"}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":5,"number":5,"title":"Created PR","state":"open"}""", StatusCode.Created))
             .whenRequestMatches { request =>
               request.method == Method.PATCH &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls", "2")) &&
-                (request.body match
-                  case StringBody(body, _, _) =>
-                    body.contains(""""content_version":7""") &&
-                      body.contains(""""title":"Retitled PR"""")
-                  case _ => false)
+                hasJsonFields(request, """{"content_version":7,"title":"Retitled PR"}""")
             }
             .thenRespond(ResponseStub.adjust("""{"id":2,"number":2,"title":"Retitled PR","state":"open"}"""))
             .whenRequestMatches(request =>
@@ -3445,11 +3232,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls", "2", "merge")) &&
-                (request.body match
-                  case StringBody(body, _, _) =>
-                     body.contains(""""do":"squash"""") &&
-                       body.contains(""""merge_title_field":"Merge typed facade"""")
-                  case _ => false)
+                hasJsonFields(request, """{"do":"squash","merge_title_field":"Merge typed facade"}""")
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.Ok))
             .whenRequestMatches { request =>
@@ -3474,17 +3257,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls", "2", "requested_reviewers")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""reviewers":["reviewer"]""")
-                  case _ => false)
+                hasJsonFields(request, """{"reviewers":["reviewer"]}""")
             }
             .thenRespond(ResponseStub.adjust("""[{"id":12,"state":"REQUEST_REVIEW"}]""", StatusCode.Created))
             .whenRequestMatches { request =>
               request.method == Method.DELETE &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls", "2", "requested_reviewers")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""reviewers":["reviewer"]""")
-                  case _ => false)
+                hasJsonFields(request, """{"reviewers":["reviewer"]}""")
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
             .whenRequestMatches { request =>
@@ -3729,21 +3508,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
       },
       test("retries commit pull-request lookup because it is a read-only GET") {
         for
-          responses <- Ref.make(
-            List[Task[Response[String]]](
-              ZIO.succeed(
-                stringResponse(
-                  """{"message":"temporarily unavailable"}""",
-                  StatusCode.ServiceUnavailable
-                )
-              ),
-              ZIO.succeed(stringResponse("""{"id":8,"number":8,"title":"Retried commit PR","state":"open"}"""))
-            )
+          responses <- scriptedResponses(
+            transientUnavailable,
+            ResponseStub.adjust("""{"id":8,"number":8,"title":"Retried commit PR","state":"open"}""")
           )
-          client = GiteaClient.fromBackend(config.withMaxRetries(1), ScriptedBackend(responses))
+          client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
           fiber <- client.pulls.forCommit("alice", "api", "abc123").fork
-          _ <- awaitRetrySleep
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
+          _ <- elapseRetrySleeps(1)
           pullRequest <- fiber.join
           remaining <- responses.get
         yield assertTrue(
@@ -3760,9 +3531,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches(request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls")) &&
-                (request.body match
-                  case StringBody(body, _, _) => body.contains(""""title":"New PR"""")
-                  case _ => false)
+                hasJsonFields(request, """{"title":"New PR"}""")
             )
             .thenRespond(ResponseStub.adjust("""{"message":"create forbidden"}""", StatusCode.Forbidden))
             .whenRequestMatches(request =>
@@ -3910,13 +3679,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val failure = RuntimeException("connection reset")
 
         def clientWithTwoResponses =
-          Ref.make(
-            List[Task[Response[String]]](
-              ZIO.fail(failure),
-              ZIO.succeed(stringResponse("", StatusCode.Ok))
-            )
+          scriptedResults(
+            ZIO.fail(failure),
+            ZIO.succeed(ResponseStub.adjust("", StatusCode.Ok))
           ).map { responses =>
-            (GiteaClient.fromBackend(config.withMaxRetries(2), ScriptedBackend(responses)), responses)
+            (GiteaClient.fromBackend(config.withMaxRetries(2), scriptedBackend(responses)), responses)
           }
 
         for

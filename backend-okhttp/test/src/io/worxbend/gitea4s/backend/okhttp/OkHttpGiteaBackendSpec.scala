@@ -21,17 +21,17 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private val baseUrl = uri"https://gitea.example"
   private val config = GiteaConfig.default(baseUrl, Auth.Anonymous)
   private val expectedUser = User(id = Some(42L), login = Some("octo"))
-  private val UserRequestLine = ("GET", "/api/v1/user")
+  private val basicCredential =
+    s"Basic ${Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))}"
 
   def spec =
     suite("OkHttpGiteaBackend")(
       test("serves a request through the scoped live client layer") {
         withLocalServer { server =>
-          for
-            user <- currentUser(OkHttpGiteaBackend.configured(GiteaConfig.default(server.url, Auth.Anonymous)))
-            authorization <- server.authorization
-            requestLine <- server.methodAndPath
-          yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), authorization.isEmpty)
+          val layer = OkHttpGiteaBackend.configured(GiteaConfig.default(server.url, Auth.Anonymous))
+          servedCurrentUser(server, layer).map { served =>
+            assertTrue(served.user == expectedUser, served.reachedCurrentUser, served.authorization.isEmpty)
+          }
         }
       },
       test("serves a request through a caller-owned OkHttpClient and leaves it running") {
@@ -40,63 +40,32 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
 
           ZIO.acquireReleaseWith(ZIO.succeed(OkHttpClient()))(shutDown) { okHttpClient =>
             for
-              user <- currentUser(OkHttpGiteaBackend.usingClient(localConfig, okHttpClient))
-              requestLine <- server.methodAndPath
+              served <- servedCurrentUser(server, OkHttpGiteaBackend.usingClient(localConfig, okHttpClient))
               // Sampled before the release: assertTrue reads its operands lazily.
               stillRunning <- ZIO.succeed(!okHttpClient.dispatcher().executorService().isShutdown)
-            yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), stillRunning)
+            yield assertTrue(served.user == expectedUser, served.reachedCurrentUser, stillRunning)
           }
         }
       },
-      test("sends the token credential from the token convenience layer") {
-        withLocalServer { server =>
-          for
-            user <- currentUser(OkHttpGiteaBackend.withToken(server.url, "secret"))
-            authorization <- server.authorization
-            requestLine <- server.methodAndPath
-          yield assertTrue(
-            user == expectedUser,
-            requestLine.contains(UserRequestLine),
-            authorization.contains("token secret")
-          )
-        }
-      },
-      test("sends the basic credential from the basic convenience layer") {
-        withLocalServer { server =>
-          val encoded = Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))
-          for
-            user <- currentUser(OkHttpGiteaBackend.withBasic(server.url, "alice", "pw"))
-            authorization <- server.authorization
-            requestLine <- server.methodAndPath
-          yield assertTrue(
-            user == expectedUser,
-            requestLine.contains(UserRequestLine),
-            authorization.contains(s"Basic $encoded")
-          )
-        }
-      },
-      test("sends no credential from the anonymous convenience layer") {
-        withLocalServer { server =>
-          for
-            user <- currentUser(OkHttpGiteaBackend.anonymous(server.url))
-            authorization <- server.authorization
-            requestLine <- server.methodAndPath
-          yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), authorization.isEmpty)
-        }
-      },
+      credentialTest("sends the token credential from the token convenience layer", Some("token secret"))(
+        OkHttpGiteaBackend.withToken(_, "secret")
+      ),
+      credentialTest("sends the basic credential from the basic convenience layer", Some(basicCredential))(
+        OkHttpGiteaBackend.withBasic(_, "alice", "pw")
+      ),
+      credentialTest("sends no credential from the anonymous convenience layer", None)(OkHttpGiteaBackend.anonymous),
       test("drops the Authorization header when following a redirect to another origin") {
         withLocalServer { target =>
           withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
             for
               user <- currentUser(OkHttpGiteaBackend.withToken(redirector.url, "secret"))
-              redirectorAuthorization <- redirector.authorization
-              targetRequestLine <- target.methodAndPath
-              targetAuthorization <- target.authorization
+              redirectorRequest <- redirector.lastRequest
+              targetRequest <- target.lastRequest
             yield assertTrue(
               user == expectedUser,
-              redirectorAuthorization.contains("token secret"),
-              targetRequestLine.contains(UserRequestLine),
-              targetAuthorization.isEmpty
+              redirectorRequest.flatMap(_.authorization).contains("token secret"),
+              targetRequest.exists(_.isCurrentUserRequest),
+              targetRequest.flatMap(_.authorization).isEmpty
             )
           }
         }
@@ -252,12 +221,40 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private def currentUser(layer: ZLayer[Any, Throwable, GiteaClient]): IO[GiteaError | Throwable, User] =
     ZIO.serviceWithZIO[GiteaClient](_.users.me).provideLayer(layer)
 
-  private final case class RecordedRequest(method: String, path: String, authorization: Option[String])
+  /** Fetches the current user through `layer` and pairs it with the request `server` saw. */
+  private def servedCurrentUser(
+      server: LocalServer,
+      layer: ZLayer[Any, Throwable, GiteaClient]
+  ): IO[GiteaError | Throwable, ServedUser] =
+    currentUser(layer).zipWith(server.lastRequest)(ServedUser(_, _))
+
+  /** Checks that the convenience `layer` reaches the server sending `expectedAuthorization`. */
+  private def credentialTest(name: String, expectedAuthorization: Option[String])(
+      layer: Uri => ZLayer[Any, Throwable, GiteaClient]
+  ) =
+    test(name) {
+      withLocalServer { server =>
+        servedCurrentUser(server, layer(server.url)).map { served =>
+          assertTrue(
+            served.user == expectedUser,
+            served.reachedCurrentUser,
+            served.authorization == expectedAuthorization
+          )
+        }
+      }
+    }
+
+  private final case class RecordedRequest(method: String, path: String, authorization: Option[String]):
+    def isCurrentUserRequest: Boolean = method == "GET" && path == "/api/v1/user"
+
+  /** The user a layer returned and the last request the server recorded for it. */
+  private final case class ServedUser(user: User, request: Option[RecordedRequest]):
+    def reachedCurrentUser: Boolean = request.exists(_.isCurrentUserRequest)
+    def authorization: Option[String] = request.flatMap(_.authorization)
 
   /** A loopback server that remembers the last request it saw. */
-  private final class LocalServer(val url: Uri, lastRequest: AtomicReference[Option[RecordedRequest]]):
-    def authorization: UIO[Option[String]] = ZIO.succeed(lastRequest.get.flatMap(_.authorization))
-    def methodAndPath: UIO[Option[(String, String)]] = ZIO.succeed(lastRequest.get.map(r => (r.method, r.path)))
+  private final class LocalServer(val url: Uri, recorded: AtomicReference[Option[RecordedRequest]]):
+    def lastRequest: UIO[Option[RecordedRequest]] = ZIO.succeed(recorded.get)
 
   /** Serves the user on any path from a loopback port picked by the OS. */
   private def withLocalServer[E, A](use: LocalServer => IO[E, A]): IO[E | Throwable, A] =

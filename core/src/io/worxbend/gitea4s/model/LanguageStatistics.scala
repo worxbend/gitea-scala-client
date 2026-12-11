@@ -37,23 +37,28 @@ object LanguageStatistics:
 
   private def byteCount(language: String, value: Json): Either[String, Long] =
     value match
-      case Json.Num(number) if fitsInLong(number) =>
-        Right(number.longValue)
-      case Json.Num(_) =>
-        Left(s"language byte count for '$language' must fit in a 64-bit integer")
+      case Json.Num(number) if number.signum == 0 =>
+        Right(0L)
+      case Json.Num(number) if !hasAtMostLongDigits(number) =>
+        Left(notInLongRange(language))
+      case Json.Num(number) =>
+        val canonical = number.stripTrailingZeros
+        if canonical.scale > 0 then Left(notAnInteger(language))
+        else if canonical.toBigInteger.bitLength >= LongBits then Left(notInLongRange(language))
+        else Right(canonical.longValue)
       case _ =>
-        Left(s"language byte count for '$language' must be a JSON integer")
+        Left(notAnInteger(language))
 
   // The digit-count guard runs first, in Long arithmetic, so huge exponents such as 1e2147483647 neither overflow
   // the count nor expand into a BigInteger. Zero is exempt: 0e100 counts many digits but is still zero.
-  private def fitsInLong(number: BigDecimal): Boolean =
-    number.signum == 0 || (hasAtMostLongDigits(number) && isIntegralLong(number.stripTrailingZeros))
-
   private def hasAtMostLongDigits(number: BigDecimal): Boolean =
     number.precision.toLong - number.scale <= MaxLongDigits
 
-  private def isIntegralLong(canonical: BigDecimal): Boolean =
-    canonical.scale <= 0 && canonical.toBigInteger.bitLength < LongBits
+  private def notAnInteger(language: String): String =
+    s"language byte count for '$language' must be a JSON integer"
+
+  private def notInLongRange(language: String): String =
+    s"language byte count for '$language' must fit in a 64-bit integer"
 
   given JsonCodec[LanguageStatistics] =
     JsonCodec(encoder, decoder)

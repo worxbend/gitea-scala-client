@@ -5,11 +5,12 @@ import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{GiteaEndpoints, GiteaRequests}
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
+import io.worxbend.gitea4s.model.User
 import sttp.client4.*
 import sttp.client4.testing.ResponseStub
 import sttp.model.StatusCode
 import zio.metrics.{Metric, MetricLabel}
-import zio.{Chunk, Duration, LogLevel, Ref, Task, ZIO, durationInt}
+import zio.{Chunk, Duration, LogLevel, Ref, Task, UIO, ZIO, durationInt}
 import zio.test.*
 
 object GiteaObserverSpec extends ZIOSpecDefault:
@@ -17,6 +18,16 @@ object GiteaObserverSpec extends ZIOSpecDefault:
 
   private def stub(body: String, status: StatusCode): Backend[Task] =
     taskStub.whenAnyRequest.thenRespond(ResponseStub.adjust(body, status))
+
+  /** Sends `currentUser` once without retries, returning the result and every event the observer was told. */
+  private def sendCurrentUser(backend: Backend[Task]): UIO[(Either[GiteaError, User], Chunk[RequestEvent])] =
+    for
+      ref <- Ref.make(Chunk.empty[RequestEvent])
+      result <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref))
+        .send(GiteaRequests.currentUser(config))
+        .either
+      events <- ref.get
+    yield (result, events)
 
   private def labelling(name: String, events: Ref[Chunk[String]]): GiteaObserver =
     GiteaObserver.fromFunction(_ => events.update(_ :+ name))
@@ -44,28 +55,22 @@ object GiteaObserverSpec extends ZIOSpecDefault:
       },
       test("notifies a success event with the called endpoint when a request succeeds") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)
-        for
-          ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref)).send(GiteaRequests.currentUser(config))
-          events <- ref.get
-        yield assertTrue(
-          events.map(_.endpoint) == Chunk(GiteaEndpoints.userGetCurrent),
-          events.forall(_.succeeded)
-        )
+        sendCurrentUser(backend).map { case (_, events) =>
+          assertTrue(
+            events.map(_.endpoint) == Chunk(GiteaEndpoints.userGetCurrent),
+            events.forall(_.succeeded)
+          )
+        }
       },
       test("notifies a failure event carrying the GiteaError when a request fails") {
         val body = """{"message":"missing"}"""
         val backend = stub(body, StatusCode.NotFound)
-        for
-          ref <- Ref.make(Chunk.empty[RequestEvent])
-          result <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref))
-            .send(GiteaRequests.currentUser(config))
-            .either
-          events <- ref.get
-        yield assertTrue(
-          result == Left(GiteaError.NotFound("missing", body)),
-          events.map(_.outcome) == Chunk(RequestOutcome.Failure(GiteaError.NotFound("missing", body)))
-        )
+        sendCurrentUser(backend).map { case (result, events) =>
+          assertTrue(
+            result == Left(GiteaError.NotFound("missing", body)),
+            events.map(_.outcome) == Chunk(RequestOutcome.Failure(GiteaError.NotFound("missing", body)))
+          )
+        }
       },
       test("an observer set through config.withObserver sees calls made through GiteaClient.fromBackend") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)

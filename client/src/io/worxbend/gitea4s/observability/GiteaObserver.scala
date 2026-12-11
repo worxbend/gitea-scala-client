@@ -63,6 +63,8 @@ object RequestEvent:
   def apply(endpoint: GiteaEndpoint, duration: Duration, outcome: RequestOutcome): RequestEvent =
     new RequestEvent(endpoint, duration, outcome, None, 1)
 
+  // Keeps the compiler-synthesised companion toString (and its api-snapshot
+  // entry), which this explicit companion would otherwise change.
   override def toString: String = "RequestEvent"
 
 /** A hook invoked after every Gitea request completes.
@@ -119,8 +121,9 @@ object GiteaObserver:
     */
   val logging: GiteaObserver = new GiteaObserver:
     def onComplete(event: RequestEvent): UIO[Unit] =
-      // The label is built inside each lazy log message, so it costs nothing
-      // when the level is disabled.
+      // The label and error description are built inside each lazy log
+      // message, so a disabled level skips them; only the short retries and
+      // status suffixes are built eagerly.
       val endpoint = event.endpoint
       val elapsedMillis = event.duration.toMillis
       val retries = if event.retried then s" after ${event.attempts} attempts" else ""
@@ -172,7 +175,8 @@ object GiteaObserver:
 
   private val requestAttemptsTotal: Metric.Counter[Long] = Metric.counter("gitea4s_request_attempts_total")
 
-  private val requestDurationMs: Metric.Histogram[Double] = Metric.histogram("gitea4s_request_duration_ms", durationBoundaries)
+  private val requestDurationMs: Metric.Histogram[Double] =
+    Metric.histogram("gitea4s_request_duration_ms", durationBoundaries)
 
   /** Records a `gitea4s_requests_total` counter and a
     * `gitea4s_request_duration_ms` histogram, each tagged with the HTTP method,
