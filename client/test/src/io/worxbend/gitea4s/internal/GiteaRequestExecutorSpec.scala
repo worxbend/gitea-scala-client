@@ -1,15 +1,16 @@
 package io.worxbend.gitea4s.internal
 
+import io.worxbend.gitea4s.ClientSpecFixtures.*
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{GiteaEndpoints, GiteaRequest, GiteaRequests}
 import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent, RequestOutcome}
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
+import sttp.client4.testing.{ResponseStub, StubBody}
 import sttp.model.{Header, StatusCode}
 import zio.test.*
-import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
+import zio.{Chunk, Duration, Ref, Task, ZIO}
 
 import java.time.Instant
 
@@ -30,7 +31,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
     // BackendStub answers every request from one rule, so walking a sequence of
     // distinct answers needs a counter the rule closes over.
     val issued = new java.util.concurrent.atomic.AtomicInteger(0)
-    BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest.thenRespondF { _ =>
+    taskStub.whenAnyRequest.thenRespondF { _ =>
       ZIO.succeed(responses(math.min(issued.getAndIncrement(), responses.size - 1)))
     }
 
@@ -40,24 +41,48 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
   private def ok(body: String): Response[StubBody] =
     ResponseStub.adjust(body, StatusCode.Ok)
 
-  private def recording(ref: Ref[Chunk[RequestEvent]]): GiteaObserver =
-    GiteaObserver.fromFunction(event => ref.update(_ :+ event))
-
-  private def awaitRetrySleep: UIO[Unit] =
-    Clock.instant.flatMap { now =>
-      // Retry delays are capped at 60 seconds; the five-minute attempt timeout
-      // must not be mistaken for the retry sleep we need to advance.
-      TestClock.sleeps.repeatUntil(_.exists { deadline =>
-        deadline.isAfter(now) && deadline.isBefore(now.plusSeconds(61))
-      }).unit
+  private def serviceUnavailableForever(sent: Ref[Int]): Backend[Task] =
+    taskStub.whenAnyRequest.thenRespondF { _ =>
+      sent.update(_ + 1).as(ResponseStub.adjust("", StatusCode.ServiceUnavailable))
     }
 
-  private def awaitAttemptTimeout: UIO[Unit] =
-    TestClock.sleeps.repeatUntil(_.nonEmpty).unit
+  /** The executor's own timeout: a `TimeoutException` naming the exhausted budget. */
+  private def isBudgetExhausted(error: GiteaError, budget: Duration): Boolean =
+    error match
+      case GiteaError.TransportError(cause: java.util.concurrent.TimeoutException) =>
+        cause.getMessage == s"Gitea request attempt exceeded its time budget of $budget"
+      case _ => false
 
-  /** Lets `retries` jittered backoff sleeps elapse; each is at most a few hundred milliseconds. */
-  private def elapseRetrySleeps(retries: Int): UIO[Unit] =
-    (awaitRetrySleep *> TestClock.adjust(Duration.fromSeconds(1))).repeatN(retries - 1)
+  /** A backend that answers `status` once and then succeeds, counting every send. */
+  private def failingOnceWith(status: StatusCode, sent: Ref[Int]): Backend[Task] =
+    taskStub.whenAnyRequest.thenRespondF { _ =>
+      sent.getAndUpdate(_ + 1).map(previous => if previous == 0 then ResponseStub.adjust("down", status) else ok(user))
+    }
+
+  /** Counts sends against a backend that fails every one with `failure`. */
+  private def countingFailures(sent: Ref[Int], failure: Throwable): Backend[Task] =
+    taskStub.whenAnyRequest
+      .thenRespondF(_ => sent.update(_ + 1) *> ZIO.fail(failure))
+
+  private def attemptsUntilFailure(failure: Throwable): ZIO[Any, Nothing, (Either[GiteaError, ?], Int)] =
+    for
+      sent <- Ref.make(0)
+      result <- GiteaRequestExecutor(countingFailures(sent, failure), maxRetries = 3)
+        .send(GiteaRequests.currentUser(config))
+        .either
+      attempts <- sent.get
+    yield (result, attempts)
+
+  /** A backend that throws from `send` itself instead of returning a failed effect. */
+  private final class ThrowingBackend(failure: Throwable) extends Backend[Task]:
+    private val taskMonad = new RIOMonadAsyncError[Any]
+
+    override def send[T](request: GenericRequest[T, sttp.capabilities.Effect[Task]]): Task[Response[T]] =
+      throw failure
+
+    override def close(): Task[Unit] = ZIO.unit
+
+    override def monad: sttp.monad.MonadError[Task] = taskMonad
 
   def spec: Spec[Any, Any] = suite("GiteaRequestExecutor")(
     suite("retry delays")(
@@ -107,11 +132,17 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // The attempt count, not `result.isLeft`, shows the budget was spent.
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          result <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
+          result <- GiteaRequestExecutor(backend, maxRetries = 2, recordingObserver(ref))
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get
-        yield assertTrue(result.isLeft, events.headOption.map(_.attempts) == Some(3))
+        yield assertTrue(
+          // `Retry-After` is anchored to the live clock, so only the shape of the reset instant is pinned.
+          result match
+            case Left(GiteaError.RateLimited(Some(_), "")) => true
+            case _ => false,
+          events.headOption.map(_.attempts) == Some(3)
+        )
       } @@ TestAspect.withLiveClock,
       test("backs off further after each failed attempt") {
         // Wait for each retry sleep to be registered before advancing time.
@@ -126,10 +157,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // because it still needs at least 320ms.
         for
           sent <- Ref.make(0)
-          backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest.thenRespondF { _ =>
-            sent.update(_ + 1).as(ResponseStub.adjust("", StatusCode.ServiceUnavailable))
-          }
-          fiber <- GiteaRequestExecutor(backend, maxRetries = 3)
+          fiber <- GiteaRequestExecutor(serviceUnavailableForever(sent), maxRetries = 3)
             .send(GiteaRequests.currentUser(config))
             .either
             .fork
@@ -153,7 +181,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 3, recording(ref))
+          _ <- GiteaRequestExecutor(backend, maxRetries = 3, recordingObserver(ref))
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get
@@ -168,9 +196,76 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 3, recording(ref)).send(request).either
+          _ <- GiteaRequestExecutor(backend, maxRetries = 3, recordingObserver(ref)).send(request).either
           events <- ref.get
         yield assertTrue(!request.retryable, events.headOption.map(_.attempts) == Some(1))
+      },
+      test("does not retry a redirect loop") {
+        val redirectLoop =
+          new SttpClientException.TooManyRedirectsException(basicRequest.get(uri"https://gitea.example"), 32)
+
+        attemptsUntilFailure(redirectLoop).map { case (result, attempts) =>
+          assertTrue(result == Left(GiteaError.TransportError(redirectLoop)), attempts == 1)
+        }
+      },
+      test("does not retry a body over the length limit, even when wrapped") {
+        val overLimit = new RuntimeException("read failed", sttp.capabilities.StreamMaxLengthExceededException(1024L))
+
+        // The stub backend wraps the failure in its own `ReadException`, so the
+        // limit sits two causes deep: the predicate has to walk the chain.
+        attemptsUntilFailure(overLimit).map { case (result, attempts) =>
+          assertTrue(result.isLeft, attempts == 1)
+        }
+      },
+      test("retries the transient server statuses 500, 502, 503 and 504") {
+        check(Gen.fromIterable(List(500, 502, 503, 504))) { code =>
+          for
+            sent <- Ref.make(0)
+            fiber <- GiteaRequestExecutor(failingOnceWith(StatusCode(code), sent), maxRetries = 1)
+              .send(GiteaRequests.currentUser(config))
+              .fork
+            _ <- awaitRetrySleep
+            _ <- TestClock.adjust(Duration.fromSeconds(1))
+            result <- fiber.join
+            attempts <- sent.get
+          yield assertTrue(result.login.contains("alice"), attempts == 2)
+        }
+      },
+      test("does not retry the server statuses 501 and 505, which will not change on a second attempt") {
+        check(Gen.fromIterable(List(501, 505))) { code =>
+          for
+            sent <- Ref.make(0)
+            result <- GiteaRequestExecutor(failingOnceWith(StatusCode(code), sent), maxRetries = 1)
+              .send(GiteaRequests.currentUser(config))
+              .either
+            attempts <- sent.get
+          yield assertTrue(result == Left(GiteaError.ServerError(code, "down")), attempts == 1)
+        }
+      }
+    ),
+    suite("interruption")(
+      test("an interrupted retry loop stops sending and reports nothing to the observer") {
+        for
+          sent <- Ref.make(0)
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          fiber <- GiteaRequestExecutor(serviceUnavailableForever(sent), maxRetries = 3, recordingObserver(ref))
+            .send(GiteaRequests.currentUser(config))
+            .fork
+          _ <- awaitRetrySleep
+          exit <- fiber.interrupt
+          attempts <- sent.get
+          events <- ref.get
+        yield assertTrue(exit.isInterrupted, attempts == 1, events.isEmpty)
+      }
+    ),
+    suite("transport failures")(
+      test("a backend whose send throws fails with a TransportError, not a defect") {
+        val failure = new IllegalStateException("backend closed")
+
+        GiteaRequestExecutor(ThrowingBackend(failure), maxRetries = 0)
+          .send(GiteaRequests.currentUser(config))
+          .either
+          .map(result => assertTrue(result == Left(GiteaError.TransportError(failure))))
       }
     ),
     suite("attempt time budget")(
@@ -178,7 +273,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // `GiteaConfig.timeout` reaches the JDK as HttpRequest.timeout, which
         // stops applying once response headers arrive, so it cannot bound a
         // body that never ends. This budget can.
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest.thenRespondF(_ => ZIO.never)
+        val backend = taskStub.whenAnyRequest.thenRespondF(_ => ZIO.never)
 
         for
           fiber <- GiteaRequestExecutor(backend, maxRetries = 0, attemptTimeout = Duration.fromMillis(200))
@@ -188,10 +283,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- awaitAttemptTimeout
           _ <- TestClock.adjust(Duration.fromMillis(200))
           result <- fiber.join
-        yield result match
-          case Left(GiteaError.TransportError(cause)) =>
-            assertTrue(cause.isInstanceOf[java.util.concurrent.TimeoutException])
-          case _ => assertTrue(false)
+        yield assertTrue(result.left.toOption.exists(isBudgetExhausted(_, Duration.fromMillis(200))))
       },
       test("an exhausted budget is surfaced, not retried") {
         // A stalled body is unlikely to recover, so an exhausted budget fails the call at once.
@@ -201,7 +293,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           // Count backend calls independently of the observer to verify that
           // timeout exhaustion actually prevents another send.
           sent <- Ref.make(0)
-          backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest
+          backend = taskStub.whenAnyRequest
             .thenRespondF(_ => sent.update(_ + 1) *> ZIO.never)
           fiber <- GiteaRequestExecutor(
             backend,
@@ -216,7 +308,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           // A retryable GET with three retries available: without the guard
           // this reaches the backend four times and costs four budgets.
           request.retryable,
-          result.isLeft,
+          result.left.toOption.exists(isBudgetExhausted(_, Duration.fromMillis(200))),
           attempts == 1
         )
       }
@@ -227,7 +319,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 0, recording(ref)).send(GiteaRequests.currentUser(config))
+          _ <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref)).send(GiteaRequests.currentUser(config))
           events <- ref.get
         yield assertTrue(events.headOption.flatMap(_.status) == Some(200), events.size == 1, !events.exists(_.retried))
       },
@@ -236,21 +328,21 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref)).send(GiteaRequests.currentUser(config))
+          _ <- GiteaRequestExecutor(backend, maxRetries = 2, recordingObserver(ref)).send(GiteaRequests.currentUser(config))
           events <- ref.get
         yield assertTrue(events.size == 1, events.headOption.map(_.attempts) == Some(2), events.exists(_.retried))
       } @@ TestAspect.withLiveClock,
       test("counts transport failures before a successful response") {
         for
           sent <- Ref.make(0)
-          backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest.thenRespondF { _ =>
+          backend = taskStub.whenAnyRequest.thenRespondF { _ =>
             sent.getAndUpdate(_ + 1).flatMap { previous =>
               if previous < 2 then ZIO.fail(new RuntimeException("connection refused"))
               else ZIO.succeed(ok(user))
             }
           }
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          fiber <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 2, recordingObserver(ref))
             .send(GiteaRequests.currentUser(config))
             .fork
           _ <- elapseRetrySleeps(2)
@@ -267,12 +359,12 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         )
       },
       test("counts every failed transport attempt when no response arrives") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any]).whenAnyRequest
+        val backend = taskStub.whenAnyRequest
           .thenRespondF(_ => ZIO.fail(new RuntimeException("connection refused")))
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          fiber <- GiteaRequestExecutor(backend, maxRetries = 2, recording(ref))
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 2, recordingObserver(ref))
             .send(GiteaRequests.currentUser(config))
             .either
             .fork
@@ -316,10 +408,10 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          exit <- GiteaRequestExecutor(backend, maxRetries = 0, recording(ref)).send(exploding).exit
+          exit <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref)).send(exploding).exit
           events <- ref.get
         yield assertTrue(
-          exit.isFailure,
+          exit.causeOption.flatMap(_.dieOption).map(_.getMessage) == Some("decode blew up"),
           events.size == 1,
           events.headOption.exists(_.outcome match
             case RequestOutcome.Failure(GiteaError.TransportError(_)) => true
@@ -327,13 +419,13 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         )
       },
       test("reports no status when no response ever arrived") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenAnyRequest
           .thenRespondF(_ => ZIO.fail(new RuntimeException("connection refused")))
 
         for
           ref <- Ref.make(Chunk.empty[RequestEvent])
-          _ <- GiteaRequestExecutor(backend, maxRetries = 0, recording(ref))
+          _ <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref))
             .send(GiteaRequests.currentUser(config))
             .either
           events <- ref.get

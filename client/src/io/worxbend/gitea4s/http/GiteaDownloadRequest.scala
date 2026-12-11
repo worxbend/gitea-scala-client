@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.CredentialHeaders
+import io.worxbend.gitea4s.{CredentialHeaders, GiteaConfigParsing}
 import sttp.model.Uri
 
 import java.util.Locale
@@ -20,18 +20,20 @@ final case class GiteaDownloadRequest(
     headers: Map[String, String],
     timeout: FiniteDuration
 ):
-  /** Redacts the credential-bearing headers.
+  /** Redacts the credential-bearing headers and any userinfo in `uri`.
     *
     * By the time a request reaches this type the token has already been
     * flattened into `headers`, so redacting [[io.worxbend.gitea4s.model.Auth]]
-    * alone would not cover it. Read `headers` directly for the real values.
+    * alone would not cover it. Read `headers` and `uri` directly for the real
+    * values.
     */
   override def toString: String =
     val safeHeaders = headers.map { (name, value) =>
       if GiteaDownloadRequest.redactedHeaders.contains(name.toLowerCase(Locale.ROOT)) then s"$name -> ***"
       else s"$name -> $value"
     }
-    s"GiteaDownloadRequest($endpoint, $uri, Map(${safeHeaders.mkString(", ")}), $timeout)"
+    val safeUri = GiteaConfigParsing.stripUserInfo(uri)
+    s"GiteaDownloadRequest($endpoint, $safeUri, Map(${safeHeaders.mkString(", ")}), $timeout)"
 
 object GiteaDownloadRequest:
   private val redactedHeaders: Set[String] = CredentialHeaders.all.map(_.toLowerCase(Locale.ROOT))

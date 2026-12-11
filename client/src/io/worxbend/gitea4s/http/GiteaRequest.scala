@@ -1,9 +1,10 @@
 package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
 import sttp.client4.{Request, Response}
 import sttp.model.Method
+
+import java.util.Locale
 
 sealed trait GiteaRequest[A]:
   type Body
@@ -35,8 +36,9 @@ object GiteaRequest:
   ): GiteaRequest[A] { type Body = B } =
     new Impl(endpoint, request, decode, retryable)
 
+  /** Whether the endpoint's verb is GET or HEAD; a verb that is not a valid HTTP method is not read-only. */
   def isReadOnly(endpoint: GiteaEndpoint): Boolean =
-    readOnlyMethods.contains(endpoint.httpMethod)
+    Method.safeApply(endpoint.method.trim.toUpperCase(Locale.ROOT)).toOption.exists(readOnlyMethods.contains)
 
   private final class Impl[A, B](
       val endpoint: GiteaEndpoint,

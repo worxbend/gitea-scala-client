@@ -6,5 +6,5 @@ import zio.ZIO
 object ShowApiReference extends ExampleApp:
   def run: ZIO[Any, ExampleFailure, Unit] =
     ExampleSupport.runExample("Reading the current user") { client =>
-      client.users.me.map(user => Seq(s"Authenticated as ${ExampleSupport.userName(user)}"))
+      client.users.me.map(user => Seq(s"Authenticated as ${ExampleFormat.userName(user)}"))
     }

@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedAdminRequests:
@@ -10,16 +11,14 @@ object GeneratedAdminRequests:
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Cron]] =
+  ): GiteaRequest[Chunk[contract.Cron]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminCronList,
       List("admin", "cron"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Cron]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Cron]](response, StatusCode(200))
     )
 
   def adminCronRun(config: GiteaConfig, task: String): GiteaRequest[Unit] =
@@ -29,25 +28,21 @@ object GeneratedAdminRequests:
       List("admin", "cron", task),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminGetAllEmails(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Email]] =
+  ): GiteaRequest[Chunk[contract.Email]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminGetAllEmails,
       List("admin", "emails"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Email]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode(200))
     )
 
   def adminSearchEmails(
@@ -55,7 +50,7 @@ object GeneratedAdminRequests:
       q: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Email]] =
+  ): GiteaRequest[Chunk[contract.Email]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminSearchEmails,
@@ -66,9 +61,7 @@ object GeneratedAdminRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Email]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode(200))
     )
 
   def adminListHooks(
@@ -76,7 +69,7 @@ object GeneratedAdminRequests:
       page: Option[Int] = None,
       limit: Option[Int] = None,
       `type`: Option[contract.AdminHookType] = None
-  ): GiteaRequest[zio.Chunk[contract.Hook]] =
+  ): GiteaRequest[Chunk[contract.Hook]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminListHooks,
@@ -87,9 +80,7 @@ object GeneratedAdminRequests:
         `type`.map(value => ("type", value.value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Hook]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def adminCreateHook(config: GiteaConfig, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
@@ -99,9 +90,7 @@ object GeneratedAdminRequests:
       List("admin", "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
     )
 
   def adminGetHook(config: GiteaConfig, id: Long): GiteaRequest[contract.Hook] =
@@ -111,9 +100,7 @@ object GeneratedAdminRequests:
       List("admin", "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def adminDeleteHook(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -123,9 +110,7 @@ object GeneratedAdminRequests:
       List("admin", "hooks", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminEditHook(config: GiteaConfig, id: Long, body: contract.EditHookOption): GiteaRequest[contract.Hook] =
@@ -135,25 +120,21 @@ object GeneratedAdminRequests:
       List("admin", "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def adminGetAllOrgs(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Organization]] =
+  ): GiteaRequest[Chunk[contract.Organization]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminGetAllOrgs,
       List("admin", "orgs"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Organization]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode(200))
     )
 
   def adminUnadoptedList(
@@ -161,7 +142,7 @@ object GeneratedAdminRequests:
       page: Option[Int] = None,
       limit: Option[Int] = None,
       pattern: Option[String] = None
-  ): GiteaRequest[zio.Chunk[String]] =
+  ): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminUnadoptedList,
@@ -172,9 +153,7 @@ object GeneratedAdminRequests:
         pattern.map(value => ("pattern", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[String]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode(200))
     )
 
   def adminAdoptRepository(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -184,9 +163,7 @@ object GeneratedAdminRequests:
       List("admin", "unadopted", owner, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminDeleteUnadoptedRepository(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -196,9 +173,7 @@ object GeneratedAdminRequests:
       List("admin", "unadopted", owner, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminSearchUsers(
@@ -216,7 +191,7 @@ object GeneratedAdminRequests:
       isRestricted: Option[Boolean] = None,
       is2faEnabled: Option[Boolean] = None,
       isProhibitLogin: Option[Boolean] = None
-  ): GiteaRequest[zio.Chunk[contract.User]] =
+  ): GiteaRequest[Chunk[contract.User]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminSearchUsers,
@@ -237,9 +212,7 @@ object GeneratedAdminRequests:
         isProhibitLogin.map(value => ("is_prohibit_login", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.User]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode(200))
     )
 
   def adminCreateUser(config: GiteaConfig, body: contract.CreateUserOption): GiteaRequest[contract.User] =
@@ -249,9 +222,7 @@ object GeneratedAdminRequests:
       List("admin", "users"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode(201))
     )
 
   def adminDeleteUser(config: GiteaConfig, username: String, purge: Option[Boolean] = None): GiteaRequest[Unit] =
@@ -261,9 +232,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username),
       List(purge.map(value => ("purge", value.toString))).flatten,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminEditUser(config: GiteaConfig, username: String, body: contract.EditUserOption): GiteaRequest[contract.User] =
@@ -273,21 +242,17 @@ object GeneratedAdminRequests:
       List("admin", "users", username),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode(200))
     )
 
-  def adminListUserBadges(config: GiteaConfig, username: String): GiteaRequest[zio.Chunk[contract.Badge]] =
+  def adminListUserBadges(config: GiteaConfig, username: String): GiteaRequest[Chunk[contract.Badge]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.adminListUserBadges,
       List("admin", "users", username, "badges"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Badge]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Badge]](response, StatusCode(200))
     )
 
   def adminAddUserBadges(config: GiteaConfig, username: String, body: contract.UserBadgeOption): GiteaRequest[Unit] =
@@ -297,9 +262,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "badges"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminDeleteUserBadges(config: GiteaConfig, username: String, body: contract.UserBadgeOption): GiteaRequest[Unit] =
@@ -309,9 +272,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "badges"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminCreatePublicKey(
@@ -325,9 +286,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "keys"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode(201))
     )
 
   def adminDeleteUserPublicKey(config: GiteaConfig, username: String, id: Long): GiteaRequest[Unit] =
@@ -337,9 +296,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "keys", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminCreateOrg(
@@ -353,9 +310,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "orgs"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode(201))
     )
 
   def adminRenameUser(config: GiteaConfig, username: String, body: contract.RenameUserOption): GiteaRequest[Unit] =
@@ -365,9 +320,7 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "rename"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def adminCreateRepo(
@@ -381,7 +334,5 @@ object GeneratedAdminRequests:
       List("admin", "users", username, "repos"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(201))
     )

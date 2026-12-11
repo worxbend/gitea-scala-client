@@ -1,12 +1,11 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
-import zio.Task
 import zio.test.*
 
 object CurrentTokenSpec extends ZIOSpecDefault:
@@ -49,7 +48,7 @@ object CurrentTokenSpec extends ZIOSpecDefault:
         )
       },
       test("exposes token operations through the versioned facade") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.method == Method.GET)
           .thenRespond(ResponseStub.adjust("""{"id":42,"name":"automation"}"""))
           .whenRequestMatches(_.method == Method.DELETE)

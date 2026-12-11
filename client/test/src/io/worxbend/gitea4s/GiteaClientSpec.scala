@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s
 
+import io.worxbend.gitea4s.ClientSpecFixtures.*
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{
   ArchiveParams,
@@ -59,7 +60,7 @@ import io.worxbend.gitea4s.model.{
 import sttp.capabilities.Effect
 import sttp.client4.*
 import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Header, Method, RequestMetadata, StatusCode}
 import sttp.monad.MonadError
 import zio.{Chunk, Ref, Task, UIO, ZIO}
@@ -74,9 +75,6 @@ object GiteaClientSpec extends ZIOSpecDefault:
   // cases that do cover retrying set `maxRetries` explicitly.
   private val config =
     GiteaConfig.default(uri"https://gitea.example", Auth.Token("secret")).copy(pageSize = 1, maxRetries = 0)
-
-  private def taskStub =
-    BackendStub[Task](new RIOMonadAsyncError[Any])
 
   private def stringResponse(
       body: String,
@@ -253,6 +251,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.commit("alice", "api", "abc123").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           commit <- fiber.join
         yield assertTrue(
@@ -317,6 +316,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.commitDiffOrPatch("alice", "api", "abc123", CommitDiffType.diff).fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           diff <- fiber.join
           remaining <- responses.get
@@ -389,6 +389,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.commitNote("alice", "api", "abc123").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           note <- fiber.join
           remaining <- responses.get
@@ -515,6 +516,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.gitTree("alice", "api", "abc123", GitTreeParams.default).fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           tree <- fiber.join
           remaining <- responses.get
@@ -608,6 +610,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.gitBlob("alice", "api", "blob123").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           blob <- fiber.join
           remaining <- responses.get
@@ -715,6 +718,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.annotatedTag("alice", "api", "tag123").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           tag <- fiber.join
           remaining <- responses.get
@@ -828,6 +832,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.gitRefs("alice", "api", "heads/main").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           refs <- fiber.join
           remaining <- responses.get
@@ -972,6 +977,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.repos.contents("alice", "api", "docs/readme.md", ContentsParams.default).fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           content <- fiber.join
           remaining <- responses.get
@@ -1082,9 +1088,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           rawFiber <- rawClient.repos.rawFile("alice", "api", "docs/readme.md").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           raw <- rawFiber.join
           mediaFiber <- mediaClient.repos.mediaFile("alice", "api", "docs/readme.md").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           media <- mediaFiber.join
         yield assertTrue(
@@ -1169,6 +1177,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.archive("alice", "api", "main.zip").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           result <- fiber.join
         yield assertTrue(result == Chunk.fromArray(bytes))
@@ -1834,6 +1843,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.users.me.fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           user <- fiber.join
           remaining <- responses.get
@@ -1857,6 +1867,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.users.me.fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           user <- fiber.join
           remaining <- responses.get
@@ -1885,8 +1896,10 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.users.me.fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           early <- fiber.poll
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           user <- fiber.join
           remaining <- responses.get
@@ -2037,6 +2050,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.languages("alice", "api").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           languages <- fiber.join
         yield assertTrue(
@@ -2115,6 +2129,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.gpgSigningKey("alice", "api").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           signingKey <- fiber.join
         yield assertTrue(
@@ -2189,6 +2204,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.assignees("alice", "api").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           assignees <- fiber.join
         yield assertTrue(
@@ -2344,6 +2360,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
         for
           reviewerFiber <- reviewerClient.repos.reviewers("alice", "api").fork
           watcherFiber <- watcherClient.repos.watchers("alice", "api").runCollect.fork
+          _ <- awaitRetrySleeps(2)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           reviewers <- reviewerFiber.join
           watchers <- watcherFiber.join
@@ -2418,6 +2435,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.tag("alice", "api", "v1.0.0").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           tag <- fiber.join
         yield assertTrue(
@@ -2515,9 +2533,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           listFiber <- listClient.repos.tagProtections("alice", "api").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protections <- listFiber.join
           detailFiber <- detailClient.repos.tagProtection("alice", "api", 7).fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protection <- detailFiber.join
         yield assertTrue(
@@ -2629,9 +2649,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           listFiber <- listClient.repos.branchProtections("alice", "api").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protections <- listFiber.join
           detailFiber <- detailClient.repos.branchProtection("alice", "api", "release/2026").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           protection <- detailFiber.join
         yield assertTrue(
@@ -2890,6 +2912,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.releases.list("alice", "api").runCollect.fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           releases <- fiber.join
         yield assertTrue(
@@ -2936,6 +2959,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.releases.latest("alice", "api").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           release <- fiber.join
         yield assertTrue(
@@ -3006,6 +3030,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.releases.byTag("alice", "api", "v1.0.0").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           release <- fiber.join
         yield assertTrue(
@@ -3081,6 +3106,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.releases.asset("alice", "api", releaseId = 2, assetId = 901).fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           asset <- fiber.join
         yield assertTrue(
@@ -3215,6 +3241,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.collaboratorPermission("alice", "api", "octo").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           permission <- fiber.join
         yield assertTrue(
@@ -3328,6 +3355,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
 
         for
           fiber <- client.repos.team("alice", "api", "maintainers").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           team <- fiber.join
         yield assertTrue(
@@ -3691,6 +3719,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
           client = GiteaClient.fromBackend(config.copy(maxRetries = 1), ScriptedBackend(responses))
           fiber <- client.pulls.forCommit("alice", "api", "abc123").fork
+          _ <- awaitRetrySleep
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           pullRequest <- fiber.join
           remaining <- responses.get

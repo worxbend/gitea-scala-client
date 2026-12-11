@@ -1,14 +1,13 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import io.worxbend.gitea4s.model.{BranchProtectionSettings, CreateBranchProtectionOption, EditBranchProtectionOption, UpdateBranchProtectionPriorities}
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
-import zio.Task
 import zio.test.*
 
 object BranchProtectionSpec extends ZIOSpecDefault:
@@ -55,7 +54,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
           stringBody(request) == """{"enable_bypass_allowlist":true,"required_approvals":2}""",
           edited.map(_.requiredApprovals) == Right(Some(2L)),
           wrongStatus.isLeft,
-          archived.left.exists(_.isInstanceOf[GiteaError.Locked]),
+          archived == Left(GiteaError.Locked("archived", """{"message":"archived"}""")),
           !built.retryable
         )
       },
@@ -79,7 +78,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
           deleteRequest.method == Method.DELETE,
           deleteRequest.body == NoBody,
           removed == Right(()),
-          missing.left.exists(_.isInstanceOf[GiteaError.NotFound]),
+          missing == Left(GiteaError.NotFound("Not Found", "")),
           !deleted.retryable
         )
       },
@@ -99,7 +98,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
         )
       },
       test("ordinary client exposes branch protection writes") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.method == Method.POST)
           .thenRespond(ResponseStub.adjust("""{"rule_name":"release","enable_bypass_allowlist":true}""", StatusCode.Created))
           .whenRequestMatches(_.method == Method.PATCH)
@@ -111,7 +110,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
         yield assertTrue(created.enableBypassAllowlist.contains(true), edited.ruleName.contains("release"))
       },
       test("ordinary client reads preserve bypass allowlists") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.uri.path.endsWith(List("branch_protections", "release")))
           .thenRespond(ResponseStub.adjust("""{"rule_name":"release","bypass_allowlist_usernames":["alice"]}"""))
           .whenRequestMatches(_.uri.path.endsWith(List("branch_protections")))

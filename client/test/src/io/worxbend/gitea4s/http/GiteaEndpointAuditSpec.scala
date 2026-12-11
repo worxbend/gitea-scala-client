@@ -1707,13 +1707,14 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       val content = Files.readString(path, StandardCharsets.UTF_8)
       SwaggerAudit(content.linesIterator.toVector)
 
+    private val document = "gitea-v1.27.3.yaml"
+
     private def swaggerPath(): Path =
-      val candidates = Iterator
+      Iterator
         .iterate(Paths.get("").toAbsolutePath)(_.getParent)
         .takeWhile(_ != null)
-        .map(_.resolve("gitea-v1.27.3.yaml"))
-        .toList
-
-      candidates.find(Files.isRegularFile(_)).getOrElse(Paths.get("gitea-v1.27.3.yaml").toAbsolutePath)
+        .map(_.resolve(document))
+        .find(Files.isRegularFile(_))
+        .getOrElse(throw IllegalStateException(s"Cannot find $document"))
 
   private final case class SwaggerParameter(name: String, in: String, required: Boolean, enumValues: List[String])

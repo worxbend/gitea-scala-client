@@ -100,11 +100,11 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         yield assertTrue(head.contains(1.toByte), releaseCount == 1, !drained)
       },
       test("fails a download that stops producing instead of hanging") {
-        // This path sends straight at the backend, so it never had the
-        // executor's attempt budget, and `readTimeout` reaches the JDK as
-        // `HttpRequest.timeout` — which stops applying once headers arrive.
-        // A server that answered 200 and then went quiet held the consumer
-        // open forever, on precisely the path meant for the largest bodies.
+        // This path sends straight at the backend, outside the executor's
+        // attempt budget, and `readTimeout` reaches the JDK as
+        // `HttpRequest.timeout`, which stops applying once headers arrive.
+        // Only the stall timeout stops a server that answers 200 and then goes
+        // quiet from holding the consumer open forever.
         val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk[Byte](1, 2, 3)) ++ ZStream.fromZIO(ZIO.never)
 
         // A real clock and a short budget, rather than forking and nudging a

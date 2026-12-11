@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedIssuesRequests:
@@ -25,7 +26,7 @@ object GeneratedIssuesRequests:
       team: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Issue]] =
+  ): GiteaRequest[Chunk[contract.Issue]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.issueSearchIssues,
@@ -50,9 +51,7 @@ object GeneratedIssuesRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Issue]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Issue]](response, StatusCode(200))
     )
 
   def issueListIssueCommentAttachments(
@@ -60,16 +59,14 @@ object GeneratedIssuesRequests:
       owner: String,
       repo: String,
       id: Long
-  ): GiteaRequest[zio.Chunk[contract.Attachment]] =
+  ): GiteaRequest[Chunk[contract.Attachment]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.issueListIssueCommentAttachments,
       List("repos", owner, repo, "issues", "comments", id.toString, "assets"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Attachment]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Attachment]](response, StatusCode(200))
     )
 
   def issueGetIssueCommentAttachment(
@@ -85,9 +82,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", "comments", id.toString, "assets", attachmentId.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(200))
     )
 
   def issueDeleteIssueCommentAttachment(
@@ -103,9 +98,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", "comments", id.toString, "assets", attachmentId.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueEditIssueCommentAttachment(
@@ -122,9 +115,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", "comments", id.toString, "assets", attachmentId.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(201))
     )
 
   def issueListIssueAttachments(
@@ -132,16 +123,14 @@ object GeneratedIssuesRequests:
       owner: String,
       repo: String,
       index: Long
-  ): GiteaRequest[zio.Chunk[contract.Attachment]] =
+  ): GiteaRequest[Chunk[contract.Attachment]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.issueListIssueAttachments,
       List("repos", owner, repo, "issues", index.toString, "assets"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Attachment]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Attachment]](response, StatusCode(200))
     )
 
   def issueGetIssueAttachment(
@@ -157,9 +146,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "assets", attachmentId.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(200))
     )
 
   def issueDeleteIssueAttachment(
@@ -175,9 +162,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "assets", attachmentId.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueEditIssueAttachment(
@@ -194,9 +179,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "assets", attachmentId.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(201))
     )
 
   def issueDeleteCommentDeprecated(
@@ -212,9 +195,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "comments", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueEditCommentDeprecated(
@@ -231,9 +212,7 @@ object GeneratedIssuesRequests:
       List("repos", owner, repo, "issues", index.toString, "comments", id.toString),
       Nil,
       Some(body.toJson),
-      response => if response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.Comment](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => if response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.Comment](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
     )
 
   def issueGetCommentsAndTimeline(
@@ -245,7 +224,7 @@ object GeneratedIssuesRequests:
       page: Option[Int] = None,
       limit: Option[Int] = None,
       before: Option[java.time.Instant] = None
-  ): GiteaRequest[zio.Chunk[contract.TimelineComment]] =
+  ): GiteaRequest[Chunk[contract.TimelineComment]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.issueGetCommentsAndTimeline,
@@ -257,7 +236,5 @@ object GeneratedIssuesRequests:
         before.map(value => ("before", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.TimelineComment]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TimelineComment]](response, StatusCode(200))
     )

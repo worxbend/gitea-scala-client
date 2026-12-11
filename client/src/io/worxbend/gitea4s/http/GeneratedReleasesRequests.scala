@@ -1,8 +1,8 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
 import zio.json.*
 
 object GeneratedReleasesRequests:
@@ -18,9 +18,7 @@ object GeneratedReleasesRequests:
       List("repos", owner, repo, "releases"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Release](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Release](response, StatusCode(201))
     )
 
   def repoDeleteReleaseByTag(config: GiteaConfig, owner: String, repo: String, tag: String): GiteaRequest[Unit] =
@@ -30,9 +28,7 @@ object GeneratedReleasesRequests:
       List("repos", owner, repo, "releases", "tags", tag),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoDeleteRelease(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -42,9 +38,7 @@ object GeneratedReleasesRequests:
       List("repos", owner, repo, "releases", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoEditRelease(
@@ -60,9 +54,7 @@ object GeneratedReleasesRequests:
       List("repos", owner, repo, "releases", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Release](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Release](response, StatusCode(200))
     )
 
   def repoDeleteReleaseAttachment(
@@ -78,9 +70,7 @@ object GeneratedReleasesRequests:
       List("repos", owner, repo, "releases", id.toString, "assets", attachmentId.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoEditReleaseAttachment(
@@ -97,7 +87,5 @@ object GeneratedReleasesRequests:
       List("repos", owner, repo, "releases", id.toString, "assets", attachmentId.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode(201))
     )

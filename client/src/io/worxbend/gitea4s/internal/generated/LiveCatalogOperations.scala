@@ -6,25 +6,25 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GeneratedCatalogRequests
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.contract
-import zio.IO
+import zio.{Chunk, IO}
 
 trait LiveCatalogOperations extends CatalogOperations:
   protected def config: GiteaConfig
   protected def executor: GiteaRequestExecutor
 
-  override def listGitignoresTemplates(): IO[GiteaError, zio.Chunk[String]] =
+  override def listGitignoresTemplates(): IO[GiteaError, Chunk[String]] =
     executor.send(GeneratedCatalogRequests.listGitignoresTemplates(config))
 
   override def getGitignoreTemplateInfo(name: String): IO[GiteaError, contract.GitignoreTemplateInfo] =
     executor.send(GeneratedCatalogRequests.getGitignoreTemplateInfo(config, name))
 
-  override def listLabelTemplates(): IO[GiteaError, zio.Chunk[String]] =
+  override def listLabelTemplates(): IO[GiteaError, Chunk[String]] =
     executor.send(GeneratedCatalogRequests.listLabelTemplates(config))
 
-  override def getLabelTemplateInfo(name: String): IO[GiteaError, zio.Chunk[contract.LabelTemplate]] =
+  override def getLabelTemplateInfo(name: String): IO[GiteaError, Chunk[contract.LabelTemplate]] =
     executor.send(GeneratedCatalogRequests.getLabelTemplateInfo(config, name))
 
-  override def listLicenseTemplates(): IO[GiteaError, zio.Chunk[contract.LicensesTemplateListEntry]] =
+  override def listLicenseTemplates(): IO[GiteaError, Chunk[contract.LicensesTemplateListEntry]] =
     executor.send(GeneratedCatalogRequests.listLicenseTemplates(config))
 
   override def getLicenseTemplateInfo(name: String): IO[GiteaError, contract.LicenseTemplateInfo] =
@@ -48,7 +48,11 @@ trait LiveCatalogOperations extends CatalogOperations:
   override def getSigningKeySSH(): IO[GiteaError, String] =
     executor.send(GeneratedCatalogRequests.getSigningKeySSH(config))
 
-  override def topicSearch(q: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.TopicListResponse] =
+  override def topicSearch(
+      q: String,
+      page: Option[Int],
+      limit: Option[Int]
+  ): IO[GiteaError, contract.TopicListResponse] =
     executor.send(GeneratedCatalogRequests.topicSearch(config, q, page, limit))
 
   override def getVersion(): IO[GiteaError, contract.ServerVersion] =

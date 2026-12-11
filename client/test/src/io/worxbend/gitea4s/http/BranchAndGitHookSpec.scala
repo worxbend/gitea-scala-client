@@ -1,14 +1,13 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import io.worxbend.gitea4s.model.{EditGitHookOption, RenameBranchRepoOption, UpdateBranchRepoOption}
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
-import zio.Task
 import zio.test.*
 
 object BranchAndGitHookSpec extends ZIOSpecDefault:
@@ -26,7 +25,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable,
           found.map(_.name) == Right(Some("release/next")),
-          missing.left.exists(_.isInstanceOf[GiteaError.NotFound])
+          missing == Left(GiteaError.NotFound("Not Found", ""))
         )
       },
       test("updates a branch with a typed commit precondition and requires 204") {
@@ -46,7 +45,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           !built.retryable,
           updated == Right(()),
           login.isLeft,
-          conflict.left.exists(_.isInstanceOf[GiteaError.Conflict])
+          conflict == Left(GiteaError.Conflict("conflict", """{"message":"conflict"}"""))
         )
       },
       test("renames a branch with a JSON body and requires 204") {
@@ -61,7 +60,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           stringBody(request) == """{"name":"feature/new"}""",
           !built.retryable,
           renamed == Right(()),
-          missing.left.exists(_.isInstanceOf[GiteaError.NotFound])
+          missing == Left(GiteaError.NotFound("Not Found", ""))
         )
       },
       test("lists and gets Git hooks with typed responses") {
@@ -79,7 +78,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           hookRequest.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/hooks/git/pre%2Freceive",
           listed.map(_.headOption.flatMap(_.isActive)) == Right(Some(false)),
           found.map(_.content) == Right(Some("script")),
-          missing.left.exists(_.isInstanceOf[GiteaError.NotFound])
+          missing == Left(GiteaError.NotFound("Not Found", ""))
         )
       },
       test("edits and deletes Git hooks with the documented statuses") {
@@ -106,7 +105,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
         )
       },
       test("versioned facade reaches the branch and hook methods") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.uri.path.endsWith(List("branches", "main")))
           .thenRespond(ResponseStub.adjust("""{"name":"main"}"""))
           .whenRequestMatches(_.uri.path.endsWith(List("hooks", "git")))

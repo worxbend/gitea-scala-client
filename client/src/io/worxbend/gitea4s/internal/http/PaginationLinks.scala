@@ -10,14 +10,18 @@ private[gitea4s] object PaginationLinks:
     headers.iterator.flatMap(splitOutsideValues(_, ',')).exists(hasNextRelation)
 
   private def hasNextRelation(link: String): Boolean =
-    val parts = splitOutsideValues(link, ';')
-    parts.headOption.exists(target => target.startsWith("<") && target.endsWith(">")) &&
-      parts.drop(1).iterator
-        .map(_.split("=", 2))
-        .collectFirst { case Array(name, value) if name.trim.equalsIgnoreCase("rel") => value.trim }
-        .exists { value =>
-          relationTypes(value).exists(_.equalsIgnoreCase("next"))
-        }
+    splitOutsideValues(link, ';') match
+      case target :: parameters if isUriReference(target) =>
+        relParameter(parameters).exists(relationTypes(_).exists(_.equalsIgnoreCase("next")))
+      case _ => false
+
+  private def isUriReference(segment: String): Boolean =
+    segment.startsWith("<") && segment.endsWith(">")
+
+  private def relParameter(parameters: List[String]): Option[String] =
+    parameters.iterator
+      .map(_.split("=", 2))
+      .collectFirst { case Array(name, value) if name.trim.equalsIgnoreCase("rel") => value.trim }
 
   private def relationTypes(value: String): List[String] =
     if value.startsWith("\"") && value.endsWith("\"") && value.length >= 2 then

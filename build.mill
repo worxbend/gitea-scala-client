@@ -136,10 +136,7 @@ object it extends Gitea4sModule:
 
 object compatibility extends Module:
 
-  // Mill does set `PWD` to the workspace root, so the previous `sys.env("PWD")`
-  // lookup worked — but its `user.dir` fallback resolved to the throwaway
-  // `out/mill-daemon/sandbox` directory, which would have silently written the
-  // baseline somewhere nobody would ever read it. Ask Mill directly instead.
+  // Task code runs in a sandbox directory, so only Mill knows the real workspace root.
   private def workspaceRoot: os.Path = mill.api.BuildCtx.workspaceRoot
 
   // Every module that is actually published needs a baseline. Deriving the list
@@ -152,8 +149,13 @@ object compatibility extends Module:
     "backend-okhttp" -> `backend-okhttp`
   )
 
+  // Batching keeps the check to a few javap JVMs per jar instead of one per class.
+  private val JavapBatchSize = 200
+
+  private val (publishedModuleNames, publishedModuleTasks) = publishedModules.unzip
+
   private def publishedJars = Task.Anon {
-    Task.traverse(publishedModules.map(_._2))(_.jar)().map(_.path).zip(publishedModules.map(_._1)).map(_.swap)
+    publishedModuleNames.zip(Task.traverse(publishedModuleTasks)(_.jar)().map(_.path))
   }
 
   private def publicClassNames(jar: os.Path): Seq[String] =
@@ -170,19 +172,33 @@ object compatibility extends Module:
       .toSeq
       .sorted
 
-  private def publicClassSignature(jar: os.Path, className: String): String =
-    os.proc("javap", "-classpath", jar.toString, "-public", className)
-      .call()
-      .out
-      .text()
-      .linesIterator
-      .filterNot(_.startsWith("Compiled from "))
-      .mkString("\n")
-      .trim
+  private def publicClassSignatures(jar: os.Path, classNames: Seq[String]): Seq[String] =
+    classNames.grouped(JavapBatchSize).toSeq.flatMap { batch =>
+      val output = os.proc("javap", "-classpath", jar.toString, "-public", batch)
+        .call()
+        .out
+        .text()
+      val signatures = splitJavapOutput(output)
+      if signatures.size != batch.size then
+        throw new Exception(s"javap printed ${signatures.size} class signatures for ${batch.size} classes in $jar")
+      signatures
+    }
+
+  // javap starts every class with one "Compiled from" line; it is the only
+  // reliable boundary between classes printed by a single invocation.
+  private def splitJavapOutput(output: String): Seq[String] =
+    output.linesIterator
+      .foldLeft(Vector.empty[Vector[String]]) { (classes, line) =>
+        if line.startsWith("Compiled from ") then classes :+ Vector.empty
+        else if classes.isEmpty then classes
+        else classes.init :+ (classes.last :+ line)
+      }
+      .map(_.mkString("\n").trim)
 
   private def snapshotText(moduleName: String, jar: os.Path): String =
-    val sections = publicClassNames(jar).map { className =>
-      s"## $className\n${publicClassSignature(jar, className)}"
+    val classNames = publicClassNames(jar)
+    val sections = classNames.zip(publicClassSignatures(jar, classNames)).map { (className, signature) =>
+      s"## $className\n$signature"
     }
 
     s"""# Public API snapshot for $moduleName
@@ -209,35 +225,35 @@ object compatibility extends Module:
       os.write.over(baselineDir / generatedFile.last, os.read.bytes(generatedFile), createFolders = true)
   }
 
-  private def workingSnapshotFailures(baselineDir: os.Path, generatedFiles: Seq[os.Path]): Seq[String] =
-    // The comparison below only walks the *generated* files. On its own that
-    // means a baseline whose module has been dropped from `publishedModules` is
-    // never compared and never reported: the check would pass while a still
-    // published artifact went unverified. Require the two sets to match.
+  private def snapshotFailures(baselineDir: os.Path, generatedFiles: Seq[os.Path]): Seq[String] =
+    orphanedSnapshots(baselineDir, generatedFiles) ++ generatedFiles.flatMap(snapshotMismatch(baselineDir, _))
+
+  // Walking only the generated files would never report a baseline whose module
+  // left `publishedModules`, so a still published artifact could go unverified.
+  private def orphanedSnapshots(baselineDir: os.Path, generatedFiles: Seq[os.Path]): Seq[String] =
     val generatedNames = generatedFiles.map(_.last).toSet
     val baselineNames = if os.exists(baselineDir) then os.list(baselineDir).map(_.last).toSet else Set.empty[String]
-    val orphaned = (baselineNames -- generatedNames).toSeq.sorted.map { name =>
+    (baselineNames -- generatedNames).toSeq.sorted.map { name =>
       s"Orphaned API snapshot: api-snapshot/$name has no corresponding published module."
     }
 
-    orphaned ++ generatedFiles.flatMap { generatedFile =>
-      val expectedFile = baselineDir / generatedFile.last
+  private def snapshotMismatch(baselineDir: os.Path, generatedFile: os.Path): Option[String] =
+    val expectedFile = baselineDir / generatedFile.last
 
-      if !os.exists(expectedFile) then
-        Some(s"Missing API snapshot: ${expectedFile.relativeTo(workspaceRoot)}")
-      else if os.read(expectedFile) == os.read(generatedFile) then
-        None
-      else
-        val diff = os.proc("diff", "-u", expectedFile, generatedFile)
-          .call(check = false)
-          .out
-          .text()
-        Some(s"API snapshot changed for ${generatedFile.last}:\n$diff")
-    }
+    if !os.exists(expectedFile) then
+      Some(s"Missing API snapshot: ${expectedFile.relativeTo(workspaceRoot)}")
+    else if os.read(expectedFile) == os.read(generatedFile) then
+      None
+    else
+      val diff = os.proc("diff", "-u", expectedFile, generatedFile)
+        .call(check = false)
+        .out
+        .text()
+      Some(s"API snapshot changed for ${generatedFile.last}:\n$diff")
 
   def check() = Task.Command {
     val generatedFiles = os.list(generated().path)
-    val failures = workingSnapshotFailures(workspaceRoot / "api-snapshot", generatedFiles)
+    val failures = snapshotFailures(workspaceRoot / "api-snapshot", generatedFiles)
 
     if failures.nonEmpty then
       throw new Exception(

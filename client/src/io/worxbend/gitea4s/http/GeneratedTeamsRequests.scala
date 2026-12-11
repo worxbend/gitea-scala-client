@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedTeamsRequests:
@@ -13,9 +14,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode(200))
     )
 
   def orgDeleteTeam(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -25,9 +24,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgEditTeam(config: GiteaConfig, id: Int, body: contract.EditTeamOption): GiteaRequest[contract.Team] =
@@ -37,9 +34,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode(200))
     )
 
   def orgListTeamActivityFeeds(
@@ -48,7 +43,7 @@ object GeneratedTeamsRequests:
       date: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Activity]] =
+  ): GiteaRequest[Chunk[contract.Activity]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListTeamActivityFeeds,
@@ -59,9 +54,7 @@ object GeneratedTeamsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Activity]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode(200))
     )
 
   def orgListTeamMembers(
@@ -69,16 +62,14 @@ object GeneratedTeamsRequests:
       id: Long,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.User]] =
+  ): GiteaRequest[Chunk[contract.User]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListTeamMembers,
       List("teams", id.toString, "members"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.User]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode(200))
     )
 
   def orgListTeamMember(config: GiteaConfig, id: Long, username: String): GiteaRequest[contract.User] =
@@ -88,9 +79,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString, "members", username),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode(200))
     )
 
   def orgAddTeamMember(config: GiteaConfig, id: Long, username: String): GiteaRequest[Unit] =
@@ -100,9 +89,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString, "members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgRemoveTeamMember(config: GiteaConfig, id: Long, username: String): GiteaRequest[Unit] =
@@ -112,9 +99,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString, "members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgListTeamRepos(
@@ -122,16 +107,14 @@ object GeneratedTeamsRequests:
       id: Long,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListTeamRepos,
       List("teams", id.toString, "repos"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def orgListTeamRepo(config: GiteaConfig, id: Long, org: String, repo: String): GiteaRequest[contract.Repository] =
@@ -141,9 +124,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString, "repos", org, repo),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(200))
     )
 
   def orgAddTeamRepository(config: GiteaConfig, id: Long, org: String, repo: String): GiteaRequest[Unit] =
@@ -153,9 +134,7 @@ object GeneratedTeamsRequests:
       List("teams", id.toString, "repos", org, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgRemoveTeamRepository(config: GiteaConfig, id: Long, org: String, repo: String): GiteaRequest[Unit] =
@@ -165,7 +144,5 @@ object GeneratedTeamsRequests:
       List("teams", id.toString, "repos", org, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )

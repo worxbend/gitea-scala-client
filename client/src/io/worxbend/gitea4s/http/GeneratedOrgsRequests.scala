@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedOrgsRequests:
@@ -10,16 +11,14 @@ object GeneratedOrgsRequests:
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Organization]] =
+  ): GiteaRequest[Chunk[contract.Organization]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgGetAll,
       List("orgs"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Organization]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode(200))
     )
 
   def orgCreate(config: GiteaConfig, body: contract.CreateOrgOption): GiteaRequest[contract.Organization] =
@@ -29,9 +28,7 @@ object GeneratedOrgsRequests:
       List("orgs"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode(201))
     )
 
   def orgDelete(config: GiteaConfig, org: String): GiteaRequest[Unit] =
@@ -41,9 +38,7 @@ object GeneratedOrgsRequests:
       List("orgs", org),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgEdit(config: GiteaConfig, org: String, body: contract.EditOrgOption): GiteaRequest[contract.Organization] =
@@ -53,9 +48,7 @@ object GeneratedOrgsRequests:
       List("orgs", org),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode(200))
     )
 
   def orgListActivityFeeds(
@@ -64,7 +57,7 @@ object GeneratedOrgsRequests:
       date: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Activity]] =
+  ): GiteaRequest[Chunk[contract.Activity]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListActivityFeeds,
@@ -75,9 +68,7 @@ object GeneratedOrgsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Activity]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode(200))
     )
 
   def orgUpdateAvatar(config: GiteaConfig, org: String, body: contract.UpdateUserAvatarOption): GiteaRequest[Unit] =
@@ -87,9 +78,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "avatar"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgDeleteAvatar(config: GiteaConfig, org: String): GiteaRequest[Unit] =
@@ -99,9 +88,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "avatar"),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def organizationListBlocks(
@@ -109,16 +96,14 @@ object GeneratedOrgsRequests:
       org: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.User]] =
+  ): GiteaRequest[Chunk[contract.User]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.organizationListBlocks,
       List("orgs", org, "blocks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.User]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode(200))
     )
 
   def organizationCheckUserBlock(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -128,9 +113,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "blocks", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def organizationBlockUser(
@@ -145,9 +128,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "blocks", username),
       List(note.map(value => ("note", value))).flatten,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def organizationUnblockUser(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -157,9 +138,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "blocks", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgListHooks(
@@ -167,16 +146,14 @@ object GeneratedOrgsRequests:
       org: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Hook]] =
+  ): GiteaRequest[Chunk[contract.Hook]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListHooks,
       List("orgs", org, "hooks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Hook]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def orgCreateHook(config: GiteaConfig, org: String, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
@@ -186,9 +163,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
     )
 
   def orgGetHook(config: GiteaConfig, org: String, id: Long): GiteaRequest[contract.Hook] =
@@ -198,9 +173,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def orgDeleteHook(config: GiteaConfig, org: String, id: Long): GiteaRequest[Unit] =
@@ -210,9 +183,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgEditHook(
@@ -227,9 +198,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def orgListLabels(
@@ -237,16 +206,14 @@ object GeneratedOrgsRequests:
       org: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Label]] =
+  ): GiteaRequest[Chunk[contract.Label]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListLabels,
       List("orgs", org, "labels"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Label]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Label]](response, StatusCode(200))
     )
 
   def orgCreateLabel(config: GiteaConfig, org: String, body: contract.CreateLabelOption): GiteaRequest[contract.Label] =
@@ -256,9 +223,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "labels"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(201))
     )
 
   def orgGetLabel(config: GiteaConfig, org: String, id: Long): GiteaRequest[contract.Label] =
@@ -268,9 +233,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "labels", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200))
     )
 
   def orgDeleteLabel(config: GiteaConfig, org: String, id: Long): GiteaRequest[Unit] =
@@ -280,9 +243,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "labels", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgEditLabel(
@@ -297,9 +258,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "labels", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200))
     )
 
   def orgIsMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -309,9 +268,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgDeleteMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -321,9 +278,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgIsPublicMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -333,9 +288,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "public_members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgPublicizeMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -345,9 +298,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "public_members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgConcealMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
@@ -357,9 +308,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "public_members", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def renameOrg(config: GiteaConfig, org: String, body: contract.RenameOrgOption): GiteaRequest[Unit] =
@@ -369,9 +318,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "rename"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgListTeams(
@@ -379,16 +326,14 @@ object GeneratedOrgsRequests:
       org: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Team]] =
+  ): GiteaRequest[Chunk[contract.Team]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListTeams,
       List("orgs", org, "teams"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Team]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Team]](response, StatusCode(200))
     )
 
   def orgCreateTeam(config: GiteaConfig, org: String, body: contract.CreateTeamOption): GiteaRequest[contract.Team] =
@@ -398,9 +343,7 @@ object GeneratedOrgsRequests:
       List("orgs", org, "teams"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode(201))
     )
 
   def teamSearch(
@@ -422,7 +365,5 @@ object GeneratedOrgsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.TeamSearchResult](response, StatusCode.Ok),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.TeamSearchResult](response, StatusCode.Ok)
     )

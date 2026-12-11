@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.examples
 
-import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, sampleSize}
+import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, listing, sampleSize}
 import zio.ZIO
 
 object OrgMembers extends ExampleApp:
@@ -15,10 +15,7 @@ object OrgMembers extends ExampleApp:
             .members(org)
             .take(sampleSize)
             .runCollect
-            .map { members =>
-              s"Members of $org: ${members.size}" +:
-                members.map(member => s"- ${ExampleSupport.userName(member)}")
-            }
+            .map(members => listing(s"Members of $org", members)(ExampleFormat.userName))
     }
 
   private def orgHint: String =

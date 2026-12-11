@@ -1,15 +1,11 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.GiteaConfig
-import io.worxbend.gitea4s.model.Auth
-import sttp.client4.*
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.StatusCode
 import zio.test.*
 
 object CreatedStopwatchSuccessSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
   private val calls: List[(String, GiteaRequest[Unit])] = List(
     "startIssueStopwatch" -> GiteaRequests.startIssueStopwatch(config, "owner", "repo", 7),
     "stopIssueStopwatch" -> GiteaRequests.stopIssueStopwatch(config, "owner", "repo", 7)

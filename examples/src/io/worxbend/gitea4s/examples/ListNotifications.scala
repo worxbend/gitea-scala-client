@@ -19,5 +19,5 @@ object ListNotifications extends ExampleApp:
         count <- client.notifications.unreadCount
         threads <- client.notifications.list(params).take(notificationSampleSize).runCollect
       yield s"Unread notifications: ${count.unread.getOrElse(0L)}" +:
-        threads.map(thread => s"- ${ExampleSupport.notificationSummary(thread)}")
+        threads.map(thread => s"- ${ExampleFormat.notificationSummary(thread)}")
     }

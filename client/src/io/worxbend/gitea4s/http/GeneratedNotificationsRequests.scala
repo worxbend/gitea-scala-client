@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedNotificationsRequests:
@@ -12,7 +13,7 @@ object GeneratedNotificationsRequests:
       all: Option[String] = None,
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None
-  ): GiteaRequest[zio.Chunk[contract.NotificationThread]] =
+  ): GiteaRequest[Chunk[contract.NotificationThread]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.notifyReadList,
@@ -23,9 +24,7 @@ object GeneratedNotificationsRequests:
         List(toStatus.map(value => ("to-status", value))).flatten
       ),
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.NotificationThread]](response, StatusCode(205)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode(205))
     )
 
   def notifyReadThread(
@@ -39,9 +38,7 @@ object GeneratedNotificationsRequests:
       List("notifications", "threads", id),
       List(toStatus.map(value => ("to-status", value))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.NotificationThread](response, StatusCode(205)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.NotificationThread](response, StatusCode(205))
     )
 
   def notifyGetRepoList(
@@ -55,7 +52,7 @@ object GeneratedNotificationsRequests:
       before: Option[java.time.Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.NotificationThread]] =
+  ): GiteaRequest[Chunk[contract.NotificationThread]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.notifyGetRepoList,
@@ -72,9 +69,7 @@ object GeneratedNotificationsRequests:
         ).flatten
       ),
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.NotificationThread]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode(200))
     )
 
   def notifyReadRepoList(
@@ -85,7 +80,7 @@ object GeneratedNotificationsRequests:
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None,
       lastReadAt: Option[java.time.Instant] = None
-  ): GiteaRequest[zio.Chunk[contract.NotificationThread]] =
+  ): GiteaRequest[Chunk[contract.NotificationThread]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.notifyReadRepoList,
@@ -99,7 +94,5 @@ object GeneratedNotificationsRequests:
         ).flatten
       ),
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.NotificationThread]](response, StatusCode(205)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode(205))
     )

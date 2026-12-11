@@ -14,6 +14,9 @@ release; version 2.0.0 communicates this breaking change. The
 - Internal `CredentialHeaders`, `GiteaConfigParsing`, `GiteaConfigEnvReader`, and `GiteaConfigTypesafeReader` split the config readers out of `GiteaConfig`; `Accept` and `GiteaConfigError` move to their own files unchanged. All new objects are `private[gitea4s]`.
 - Contract models `AccessToken`, `CreateOrUpdateSecretOption`, `CreateHookOption`, `EditHookOption`, `Hook`, and `CreateHookOptionConfig` render as `Name(<redacted>)` in `toString`, so tokens, secret values, and hook authorization headers stay out of logs. JSON, `copy`, and equality are unchanged; the API snapshot only reorders their `toString` member.
 - Generated `*Operations` trait methods carry one-line Scaladoc from the Gitea spec summary.
+- Internal `GiteaResponseMapper.decodeJsonUnlessNoContent` (`private[gitea4s]`): `issueComment` and `editIssueComment` report Gitea's 204 for a non-plain comment as a named `DecodeError` instead of an empty-body decode failure.
+- `GiteaConfig.toString` and `GiteaDownloadRequest.toString` omit userinfo (`user:password@`) from the base URL and request URI; the values sent on the wire are unchanged. The HOCON near-miss key guard lowercases with `Locale.ROOT`. Internal `GiteaConfigParsing.IntRequirement` and `GiteaConfigParsing.stripUserInfo` (object is `private[gitea4s]`) back both config readers.
+- `GiteaError` messages fall back to `HTTP <code>` when the body, `message` header, and status text are all blank; `Retry-After` also accepts the rfc850 and asctime HTTP-date forms; attachment file names percent-encode control characters; `GiteaRequest.isReadOnly` returns `false` instead of throwing for a malformed verb.
 
 ## 2.0.0 — 2026-10-15
 

@@ -1,18 +1,15 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
+import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Method, StatusCode}
-import zio.Task
 import zio.test.*
 
 object ActionsSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
   def spec =
     suite("v1.27.3 workflow runs and attempts")(
       test("encodes all workflow-run filters and decodes nested pull request metadata") {
@@ -76,7 +73,7 @@ object ActionsSpec extends ZIOSpecDefault:
         )
       },
       test("exposes the workflow attempt through the versioned facade and propagates 404") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NotFound))
         val client = GiteaClient.fromBackend(config, backend)
 

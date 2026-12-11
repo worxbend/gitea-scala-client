@@ -6,25 +6,47 @@ object PaginationLinksSpec extends ZIOSpecDefault:
   private def hasNext(link: String): Boolean =
     PaginationLinks.hasNext(List(link))
 
+  private def announcesNext(name: String, link: String): Spec[Any, Nothing] =
+    test(s"announces a next page for $name")(assertTrue(hasNext(link)))
+
+  private def announcesNoNext(name: String, link: String): Spec[Any, Nothing] =
+    test(s"announces no next page for $name")(assertTrue(!hasNext(link)))
+
   def spec =
     suite("PaginationLinks")(
-      test("keeps a next relation when commas and semicolons sit inside a target or a quote") {
-        val links = List(
-          """<https://gitea.example/x?page=2>; rel=next""",
-          """<https://gitea.example/x?q=a,b;c>; title="comma,semicolon;"; rel=next""",
-          """<https://gitea.example/x>; title="an escaped \" quote, and ; delimiter"; rel=next""",
+      suite("a next relation")(
+        announcesNext("a plain rel=next", """<https://gitea.example/x?page=2>; rel=next"""),
+        announcesNext(
+          "commas and semicolons inside the target and a quoted parameter",
+          """<https://gitea.example/x?q=a,b;c>; title="comma,semicolon;"; rel=next"""
+        ),
+        announcesNext(
+          "an escaped quote inside a quoted parameter",
+          """<https://gitea.example/x>; title="an escaped \" quote, and ; delimiter"; rel=next"""
+        ),
+        announcesNext(
+          "a next link after a prev link in one field",
           """<https://gitea.example/x?page=1>; rel=prev, <https://gitea.example/x?page=3>; rel=next"""
-        )
-
-        assertTrue(links.forall(hasNext))
-      },
-      test("rejects a field while a quote, a target, or an escape is still open") {
-        val links = List(
-          """<https://gitea.example/x>; rel=next; title="open""",
-          """<https://gitea.example/x>; rel=next; <https://gitea.example/y""",
-          """<https://gitea.example/x>; rel=next; title="\"""
-        )
-
-        assertTrue(links.forall(link => !hasNext(link)))
-      }
+        ),
+        announcesNext("a quoted list of relation types", """<https://gitea.example/x?page=3>; rel="prev next""""),
+        announcesNext("a relation written in another case", """<https://gitea.example/x?page=3>; REL=Next"""),
+        test("announces a next page when it sits in a later header value") {
+          assertTrue(
+            PaginationLinks.hasNext(
+              List("""<https://gitea.example/x?page=1>; rel=prev""", """<https://gitea.example/x?page=3>; rel=next""")
+            )
+          )
+        }
+      ),
+      suite("no next relation")(
+        announcesNoNext("only a prev relation", """<https://gitea.example/x?page=1>; rel=prev"""),
+        announcesNoNext("a relation that merely starts with next", """<https://gitea.example/x?page=3>; rel=nextpage"""),
+        announcesNoNext("a bare target without parameters", """<https://gitea.example/x?page=3>"""),
+        announcesNoNext("an unterminated quote", """<https://gitea.example/x>; rel=next; title="open"""),
+        announcesNoNext("an unterminated target", """<https://gitea.example/x>; rel=next; <https://gitea.example/y"""),
+        announcesNoNext("an unterminated escape", """<https://gitea.example/x>; rel=next; title="\""""),
+        test("announces no next page when there is no Link header") {
+          assertTrue(!PaginationLinks.hasNext(Nil))
+        }
+      )
     )

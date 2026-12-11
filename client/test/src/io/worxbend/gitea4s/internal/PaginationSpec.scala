@@ -12,10 +12,27 @@ object PaginationSpec extends ZIOSpecDefault:
   def spec =
     suite("Pagination")(
       test("follows hasNext across non-empty pages") {
-        val stream = Pagination.paginated { p =>
-          ZIO.succeed(page(Chunk(p), p, hasNext = p < 3))
-        }
-        stream.runCollect.map(items => assertTrue(items == Chunk(1, 2, 3)))
+        for
+          calls <- Ref.make(Chunk.empty[Int])
+          items <- Pagination.paginated { p =>
+            calls.update(_ :+ p) *> ZIO.succeed(page(Chunk(p), p, hasNext = p < 3))
+          }.runCollect
+          fetched <- calls.get
+        yield assertTrue(items == Chunk(1, 2, 3), fetched == Chunk(1, 2, 3))
+      },
+      test("emits the items already fetched and then fails when a later page fails") {
+        val failure = GiteaError.ServerError(503, "x")
+
+        for
+          calls <- Ref.make(Chunk.empty[Int])
+          emitted <- Ref.make(Chunk.empty[Int])
+          result <- Pagination.paginated { p =>
+            calls.update(_ :+ p) *>
+              (if p == 1 then ZIO.succeed(page(Chunk(1), 1, hasNext = true)) else ZIO.fail(failure))
+          }.foreach(item => emitted.update(_ :+ item)).either
+          items <- emitted.get
+          fetched <- calls.get
+        yield assertTrue(items == Chunk(1), result == Left(failure), fetched == Chunk(1, 2))
       },
       test("stops after an empty page even when the page still claims hasNext") {
         for
@@ -43,7 +60,7 @@ object PaginationSpec extends ZIOSpecDefault:
           }
           items <- stream.runCollect
           fetched <- calls.get
-        yield assertTrue(items == Chunk(7, 8, 9), fetched.headOption.contains(7))
+        yield assertTrue(items == Chunk(7, 8, 9), fetched == Chunk(7, 8, 9))
       },
       test("treats a start page below one as the first page") {
         for

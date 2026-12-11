@@ -3,17 +3,6 @@ package io.worxbend.gitea4s.model
 import zio.Chunk
 import zio.json.*
 
-enum RepoTrustModel(val jsonValue: String):
-  case Default extends RepoTrustModel("default")
-  case Collaborator extends RepoTrustModel("collaborator")
-  case Committer extends RepoTrustModel("committer")
-  case CollaboratorCommitter extends RepoTrustModel("collaboratorcommitter")
-
-object RepoTrustModel:
-  private val json = JsonValueLookup(RepoTrustModel.values, "repository trust model", _.jsonValue)
-  def fromString(value: String): Either[String, RepoTrustModel] = json.fromString(value)
-  given JsonCodec[RepoTrustModel] = json.codec
-
 final case class CreateRepoOption(
     name: String,
     @jsonField("auto_init") autoInit: Option[Boolean] = None,
@@ -54,6 +43,12 @@ final case class TransferRepoOption(
 object TransferRepoOption:
   given JsonCodec[TransferRepoOption] = DeriveJsonCodec.gen[TransferRepoOption]
 
+/** External tracker settings for `EditRepoOption`.
+  *
+  * Same wire fields as [[contract.ExternalTracker]], with shorter Scala names:
+  * `format`, `regexpPattern`, `style` and `url` map to `externalTrackerFormat`,
+  * `externalTrackerRegexpPattern`, `externalTrackerStyle` and `externalTrackerUrl`.
+  */
 final case class ExternalTracker(
     @jsonField("external_tracker_format") format: Option[String] = None,
     @jsonField("external_tracker_regexp_pattern") regexpPattern: Option[String] = None,
@@ -64,6 +59,7 @@ final case class ExternalTracker(
 object ExternalTracker:
   given JsonCodec[ExternalTracker] = DeriveJsonCodec.gen[ExternalTracker]
 
+/** External wiki settings for `EditRepoOption`; `url` is [[contract.ExternalWiki]]'s `externalWikiUrl`. */
 final case class ExternalWiki(@jsonField("external_wiki_url") url: Option[String] = None)
 
 object ExternalWiki:

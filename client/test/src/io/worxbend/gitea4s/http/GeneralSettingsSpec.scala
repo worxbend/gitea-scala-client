@@ -1,21 +1,15 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
+import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
-import zio.Task
 import zio.test.*
 
 object GeneralSettingsSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
-  private def respond(body: String, code: StatusCode = StatusCode.Ok) =
-    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, code))
-
   def spec =
     suite("public settings reads")(
       test("all routes are authenticated retryable GETs without bodies or queries") {
@@ -49,12 +43,12 @@ object GeneralSettingsSpec extends ZIOSpecDefault:
           attachmentValue.map(_.enabled) == Right(Some(false)),
           repoValue.map(_.lfsDisabled) == Right(Some(true)),
           uiValue.map(_.customEmojis) == Right(Some(Nil)),
-          missing.left.exists(_.isInstanceOf[GiteaError.NotFound]),
+          missing == Left(GiteaError.NotFound("Not Found", "")),
           malformed.isLeft
         )
       },
       test("the ordinary client exposes the settings namespace") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.uri.path.endsWith(List("settings", "api")))
           .thenRespond(ResponseStub.adjust("""{"max_response_items":100}"""))
           .whenRequestMatches(_.uri.path.endsWith(List("settings", "attachment")))

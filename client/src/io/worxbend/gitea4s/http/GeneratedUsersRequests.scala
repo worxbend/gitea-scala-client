@@ -2,7 +2,8 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedUsersRequests:
@@ -10,16 +11,14 @@ object GeneratedUsersRequests:
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.OAuth2Application]] =
+  ): GiteaRequest[Chunk[contract.OAuth2Application]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userGetOauth2Application,
       List("user", "applications", "oauth2"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.OAuth2Application]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.OAuth2Application]](response, StatusCode(200))
     )
 
   def userCreateOAuth2Application(
@@ -32,9 +31,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(201))
     )
 
   def userGetOAuth2Application(config: GiteaConfig, id: Long): GiteaRequest[contract.OAuth2Application] =
@@ -44,9 +41,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(200))
     )
 
   def userDeleteOAuth2Application(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -56,9 +51,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userUpdateOAuth2Application(
@@ -72,9 +65,7 @@ object GeneratedUsersRequests:
       List("user", "applications", "oauth2", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.OAuth2Application](response, StatusCode(200))
     )
 
   def userUpdateAvatar(config: GiteaConfig, body: contract.UpdateUserAvatarOption): GiteaRequest[Unit] =
@@ -84,9 +75,7 @@ object GeneratedUsersRequests:
       List("user", "avatar"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userDeleteAvatar(config: GiteaConfig): GiteaRequest[Unit] =
@@ -96,25 +85,21 @@ object GeneratedUsersRequests:
       List("user", "avatar"),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userListBlocks(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.User]] =
+  ): GiteaRequest[Chunk[contract.User]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListBlocks,
       List("user", "blocks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.User]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode(200))
     )
 
   def userCheckUserBlock(config: GiteaConfig, username: String): GiteaRequest[Unit] =
@@ -124,9 +109,7 @@ object GeneratedUsersRequests:
       List("user", "blocks", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userBlockUser(config: GiteaConfig, username: String, note: Option[String] = None): GiteaRequest[Unit] =
@@ -136,9 +119,7 @@ object GeneratedUsersRequests:
       List("user", "blocks", username),
       List(note.map(value => ("note", value))).flatten,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userUnblockUser(config: GiteaConfig, username: String): GiteaRequest[Unit] =
@@ -148,33 +129,27 @@ object GeneratedUsersRequests:
       List("user", "blocks", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
-  def userListEmails(config: GiteaConfig): GiteaRequest[zio.Chunk[contract.Email]] =
+  def userListEmails(config: GiteaConfig): GiteaRequest[Chunk[contract.Email]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListEmails,
       List("user", "emails"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Email]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode(200))
     )
 
-  def userAddEmail(config: GiteaConfig, body: contract.CreateEmailOption): GiteaRequest[zio.Chunk[contract.Email]] =
+  def userAddEmail(config: GiteaConfig, body: contract.CreateEmailOption): GiteaRequest[Chunk[contract.Email]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userAddEmail,
       List("user", "emails"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Email]](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode(201))
     )
 
   def userDeleteEmail(config: GiteaConfig, body: contract.DeleteEmailOption): GiteaRequest[Unit] =
@@ -184,41 +159,35 @@ object GeneratedUsersRequests:
       List("user", "emails"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userCurrentListFollowers(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.User]] =
+  ): GiteaRequest[Chunk[contract.User]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListFollowers,
       List("user", "followers"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.User]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode(200))
     )
 
   def userCurrentListFollowing(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.User]] =
+  ): GiteaRequest[Chunk[contract.User]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListFollowing,
       List("user", "following"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.User]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode(200))
     )
 
   def userCurrentCheckFollowing(config: GiteaConfig, username: String): GiteaRequest[Unit] =
@@ -228,9 +197,7 @@ object GeneratedUsersRequests:
       List("user", "following", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userCurrentPutFollow(config: GiteaConfig, username: String): GiteaRequest[Unit] =
@@ -240,9 +207,7 @@ object GeneratedUsersRequests:
       List("user", "following", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userCurrentDeleteFollow(config: GiteaConfig, username: String): GiteaRequest[Unit] =
@@ -252,9 +217,7 @@ object GeneratedUsersRequests:
       List("user", "following", username),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def getVerificationToken(config: GiteaConfig): GiteaRequest[String] =
@@ -265,8 +228,7 @@ object GeneratedUsersRequests:
       Nil,
       None,
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.TextPlain
+      accept = Accept.TextPlain
     )
 
   def userVerifyGPGKey(config: GiteaConfig): GiteaRequest[contract.GPGKey] =
@@ -276,25 +238,21 @@ object GeneratedUsersRequests:
       List("user", "gpg_key_verify"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode(201))
     )
 
   def userCurrentListGPGKeys(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.GPGKey]] =
+  ): GiteaRequest[Chunk[contract.GPGKey]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListGPGKeys,
       List("user", "gpg_keys"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.GPGKey]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.GPGKey]](response, StatusCode(200))
     )
 
   def userCurrentPostGPGKey(config: GiteaConfig, body: contract.CreateGPGKeyOption): GiteaRequest[contract.GPGKey] =
@@ -304,9 +262,7 @@ object GeneratedUsersRequests:
       List("user", "gpg_keys"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode(201))
     )
 
   def userCurrentGetGPGKey(config: GiteaConfig, id: Long): GiteaRequest[contract.GPGKey] =
@@ -316,9 +272,7 @@ object GeneratedUsersRequests:
       List("user", "gpg_keys", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode(200))
     )
 
   def userCurrentDeleteGPGKey(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -328,25 +282,21 @@ object GeneratedUsersRequests:
       List("user", "gpg_keys", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userListHooks(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Hook]] =
+  ): GiteaRequest[Chunk[contract.Hook]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListHooks,
       List("user", "hooks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Hook]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def userCreateHook(config: GiteaConfig, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
@@ -356,9 +306,7 @@ object GeneratedUsersRequests:
       List("user", "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
     )
 
   def userGetHook(config: GiteaConfig, id: Long): GiteaRequest[contract.Hook] =
@@ -368,9 +316,7 @@ object GeneratedUsersRequests:
       List("user", "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def userDeleteHook(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -380,9 +326,7 @@ object GeneratedUsersRequests:
       List("user", "hooks", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userEditHook(config: GiteaConfig, id: Long, body: contract.EditHookOption): GiteaRequest[contract.Hook] =
@@ -392,9 +336,7 @@ object GeneratedUsersRequests:
       List("user", "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def userCurrentListKeys(
@@ -402,7 +344,7 @@ object GeneratedUsersRequests:
       fingerprint: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.PublicKey]] =
+  ): GiteaRequest[Chunk[contract.PublicKey]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListKeys,
@@ -413,9 +355,7 @@ object GeneratedUsersRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.PublicKey]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PublicKey]](response, StatusCode(200))
     )
 
   def userCurrentPostKey(config: GiteaConfig, body: contract.CreateKeyOption): GiteaRequest[contract.PublicKey] =
@@ -425,9 +365,7 @@ object GeneratedUsersRequests:
       List("user", "keys"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode(201))
     )
 
   def userCurrentGetKey(config: GiteaConfig, id: Long): GiteaRequest[contract.PublicKey] =
@@ -437,9 +375,7 @@ object GeneratedUsersRequests:
       List("user", "keys", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode(200))
     )
 
   def userCurrentDeleteKey(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
@@ -449,41 +385,35 @@ object GeneratedUsersRequests:
       List("user", "keys", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def orgListCurrentUserOrgs(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Organization]] =
+  ): GiteaRequest[Chunk[contract.Organization]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListCurrentUserOrgs,
       List("user", "orgs"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Organization]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode(200))
     )
 
   def userCurrentListRepos(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListRepos,
       List("user", "repos"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def getUserSettings(config: GiteaConfig): GiteaRequest[contract.UserSettings] =
@@ -493,9 +423,7 @@ object GeneratedUsersRequests:
       List("user", "settings"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.UserSettings](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.UserSettings](response, StatusCode(200))
     )
 
   def updateUserSettings(config: GiteaConfig, body: contract.UserSettingsOptions): GiteaRequest[contract.UserSettings] =
@@ -505,25 +433,21 @@ object GeneratedUsersRequests:
       List("user", "settings"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.UserSettings](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.UserSettings](response, StatusCode(200))
     )
 
   def userCurrentListStarred(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListStarred,
       List("user", "starred"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def userCurrentCheckStarring(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -533,9 +457,7 @@ object GeneratedUsersRequests:
       List("user", "starred", owner, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userCurrentPutStar(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -545,9 +467,7 @@ object GeneratedUsersRequests:
       List("user", "starred", owner, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userCurrentDeleteStar(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -557,41 +477,35 @@ object GeneratedUsersRequests:
       List("user", "starred", owner, repo),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userCurrentListSubscriptions(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentListSubscriptions,
       List("user", "subscriptions"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def userListTeams(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Team]] =
+  ): GiteaRequest[Chunk[contract.Team]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListTeams,
       List("user", "teams"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Team]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Team]](response, StatusCode(200))
     )
 
   def userCurrentTrackedTimes(
@@ -600,7 +514,7 @@ object GeneratedUsersRequests:
       limit: Option[Int] = None,
       since: Option[java.time.Instant] = None,
       before: Option[java.time.Instant] = None
-  ): GiteaRequest[zio.Chunk[contract.TrackedTime]] =
+  ): GiteaRequest[Chunk[contract.TrackedTime]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userCurrentTrackedTimes,
@@ -612,9 +526,7 @@ object GeneratedUsersRequests:
         before.map(value => ("before", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.TrackedTime]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TrackedTime]](response, StatusCode(200))
     )
 
   def userListActivityFeeds(
@@ -624,7 +536,7 @@ object GeneratedUsersRequests:
       date: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Activity]] =
+  ): GiteaRequest[Chunk[contract.Activity]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListActivityFeeds,
@@ -636,9 +548,7 @@ object GeneratedUsersRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Activity]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode(200))
     )
 
   def userCheckFollowing(config: GiteaConfig, username: String, target: String): GiteaRequest[Unit] =
@@ -648,9 +558,7 @@ object GeneratedUsersRequests:
       List("users", username, "following", target),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def userListGPGKeys(
@@ -658,28 +566,24 @@ object GeneratedUsersRequests:
       username: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.GPGKey]] =
+  ): GiteaRequest[Chunk[contract.GPGKey]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListGPGKeys,
       List("users", username, "gpg_keys"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.GPGKey]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.GPGKey]](response, StatusCode(200))
     )
 
-  def userGetHeatmapData(config: GiteaConfig, username: String): GiteaRequest[zio.Chunk[contract.UserHeatmapData]] =
+  def userGetHeatmapData(config: GiteaConfig, username: String): GiteaRequest[Chunk[contract.UserHeatmapData]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userGetHeatmapData,
       List("users", username, "heatmap"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.UserHeatmapData]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.UserHeatmapData]](response, StatusCode(200))
     )
 
   def userListKeys(
@@ -688,7 +592,7 @@ object GeneratedUsersRequests:
       fingerprint: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.PublicKey]] =
+  ): GiteaRequest[Chunk[contract.PublicKey]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListKeys,
@@ -699,9 +603,7 @@ object GeneratedUsersRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.PublicKey]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PublicKey]](response, StatusCode(200))
     )
 
   def orgListUserOrgs(
@@ -709,16 +611,14 @@ object GeneratedUsersRequests:
       username: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Organization]] =
+  ): GiteaRequest[Chunk[contract.Organization]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListUserOrgs,
       List("users", username, "orgs"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Organization]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode(200))
     )
 
   def orgGetUserPermissions(
@@ -732,9 +632,7 @@ object GeneratedUsersRequests:
       List("users", username, "orgs", org, "permissions"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.OrganizationPermissions](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.OrganizationPermissions](response, StatusCode(200))
     )
 
   def userListStarred(
@@ -742,16 +640,14 @@ object GeneratedUsersRequests:
       username: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListStarred,
       List("users", username, "starred"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def userListSubscriptions(
@@ -759,16 +655,14 @@ object GeneratedUsersRequests:
       username: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userListSubscriptions,
       List("users", username, "subscriptions"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def userGetTokens(
@@ -776,16 +670,14 @@ object GeneratedUsersRequests:
       username: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.AccessToken]] =
+  ): GiteaRequest[Chunk[contract.AccessToken]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userGetTokens,
       List("users", username, "tokens"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.AccessToken]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.AccessToken]](response, StatusCode(200))
     )
 
   def userCreateToken(
@@ -799,9 +691,7 @@ object GeneratedUsersRequests:
       List("users", username, "tokens"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.AccessToken](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.AccessToken](response, StatusCode(201))
     )
 
   def userDeleteAccessToken(config: GiteaConfig, username: String, token: String): GiteaRequest[Unit] =
@@ -811,7 +701,5 @@ object GeneratedUsersRequests:
       List("users", username, "tokens", token),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )

@@ -3,19 +3,18 @@ package io.worxbend.gitea4s.http
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.model.contract
 import sttp.model.{MediaType, StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedCatalogRequests:
-  def listGitignoresTemplates(config: GiteaConfig): GiteaRequest[zio.Chunk[String]] =
+  def listGitignoresTemplates(config: GiteaConfig): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listGitignoresTemplates,
       List("gitignore", "templates"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[String]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode(200))
     )
 
   def getGitignoreTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[contract.GitignoreTemplateInfo] =
@@ -25,45 +24,37 @@ object GeneratedCatalogRequests:
       List("gitignore", "templates", name),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.GitignoreTemplateInfo](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.GitignoreTemplateInfo](response, StatusCode(200))
     )
 
-  def listLabelTemplates(config: GiteaConfig): GiteaRequest[zio.Chunk[String]] =
+  def listLabelTemplates(config: GiteaConfig): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listLabelTemplates,
       List("label", "templates"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[String]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode(200))
     )
 
-  def getLabelTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[zio.Chunk[contract.LabelTemplate]] =
+  def getLabelTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[Chunk[contract.LabelTemplate]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.getLabelTemplateInfo,
       List("label", "templates", name),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.LabelTemplate]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.LabelTemplate]](response, StatusCode(200))
     )
 
-  def listLicenseTemplates(config: GiteaConfig): GiteaRequest[zio.Chunk[contract.LicensesTemplateListEntry]] =
+  def listLicenseTemplates(config: GiteaConfig): GiteaRequest[Chunk[contract.LicensesTemplateListEntry]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listLicenseTemplates,
       List("licenses"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.LicensesTemplateListEntry]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.LicensesTemplateListEntry]](response, StatusCode(200))
     )
 
   def getLicenseTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[contract.LicenseTemplateInfo] =
@@ -73,9 +64,7 @@ object GeneratedCatalogRequests:
       List("licenses", name),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.LicenseTemplateInfo](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.LicenseTemplateInfo](response, StatusCode(200))
     )
 
   def renderMarkdown(config: GiteaConfig, body: contract.MarkdownOption): GiteaRequest[String] =
@@ -86,8 +75,7 @@ object GeneratedCatalogRequests:
       Nil,
       Some(body.toJson),
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Html
+      accept = Accept.Html
     )
 
   def renderMarkdownRaw(config: GiteaConfig, body: String): GiteaRequest[String] =
@@ -98,8 +86,8 @@ object GeneratedCatalogRequests:
       Nil,
       Some(body),
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.TextPlain,
-      Accept.Html
+      contentType = MediaType.TextPlain,
+      accept = Accept.Html
     )
 
   def renderMarkup(config: GiteaConfig, body: contract.MarkupOption): GiteaRequest[String] =
@@ -110,8 +98,7 @@ object GeneratedCatalogRequests:
       Nil,
       Some(body.toJson),
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Html
+      accept = Accept.Html
     )
 
   def repoGetByID(config: GiteaConfig, id: Long): GiteaRequest[contract.Repository] =
@@ -121,9 +108,7 @@ object GeneratedCatalogRequests:
       List("repositories", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(200))
     )
 
   def getSigningKey(config: GiteaConfig): GiteaRequest[String] =
@@ -134,8 +119,7 @@ object GeneratedCatalogRequests:
       Nil,
       None,
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.TextPlain
+      accept = Accept.TextPlain
     )
 
   def getSigningKeySSH(config: GiteaConfig): GiteaRequest[String] =
@@ -146,8 +130,7 @@ object GeneratedCatalogRequests:
       Nil,
       None,
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.TextPlain
+      accept = Accept.TextPlain
     )
 
   def topicSearch(
@@ -166,9 +149,7 @@ object GeneratedCatalogRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.TopicListResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.TopicListResponse](response, StatusCode(200))
     )
 
   def getVersion(config: GiteaConfig): GiteaRequest[contract.ServerVersion] =
@@ -178,7 +159,5 @@ object GeneratedCatalogRequests:
       List("version"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ServerVersion](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ServerVersion](response, StatusCode(200))
     )

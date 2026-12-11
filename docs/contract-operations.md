@@ -160,7 +160,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListActionsSecrets`
 
-**GET `/orgs/{org}/actions/secrets`** — ``client.actions.orgListActionsSecrets(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Secret]]``
+**GET `/orgs/{org}/actions/secrets`** — ``client.actions.orgListActionsSecrets(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Secret]]``
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -192,7 +192,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `getOrgVariablesList`
 
-**GET `/orgs/{org}/actions/variables`** — ``client.actions.getOrgVariablesList(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.ActionVariable]]``
+**GET `/orgs/{org}/actions/variables`** — ``client.actions.getOrgVariablesList(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.ActionVariable]]``
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -309,7 +309,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `downloadActionsRunJobLogs`
 
-**GET `/repos/{owner}/{repo}/actions/jobs/{job_id}/logs`** — ``client.actions.downloadActionsRunJobLogs(owner: String, repo: String, jobId: Int): IO[GiteaError, zio.Chunk[Byte]]``
+**GET `/repos/{owner}/{repo}/actions/jobs/{job_id}/logs`** — ``client.actions.downloadActionsRunJobLogs(owner: String, repo: String, jobId: Int): IO[GiteaError, Chunk[Byte]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -486,7 +486,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoListActionsSecrets`
 
-**GET `/repos/{owner}/{repo}/actions/secrets`** — ``client.actions.repoListActionsSecrets(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Secret]]``
+**GET `/repos/{owner}/{repo}/actions/secrets`** — ``client.actions.repoListActionsSecrets(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Secret]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -536,7 +536,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `getRepoVariablesList`
 
-**GET `/repos/{owner}/{repo}/actions/variables`** — ``client.actions.getRepoVariablesList(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.ActionVariable]]``
+**GET `/repos/{owner}/{repo}/actions/variables`** — ``client.actions.getRepoVariablesList(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.ActionVariable]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -762,7 +762,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `getUserVariablesList`
 
-**GET `/user/actions/variables`** — ``client.actions.getUserVariablesList(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.ActionVariable]]``
+**GET `/user/actions/variables`** — ``client.actions.getUserVariablesList(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.ActionVariable]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -825,7 +825,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminCronList`
 
-**GET `/admin/cron`** — ``client.admin.adminCronList(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Cron]]``
+**GET `/admin/cron`** — ``client.admin.adminCronList(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Cron]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -842,7 +842,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminGetAllEmails`
 
-**GET `/admin/emails`** — ``client.admin.adminGetAllEmails(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Email]]``
+**GET `/admin/emails`** — ``client.admin.adminGetAllEmails(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Email]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -851,7 +851,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminSearchEmails`
 
-**GET `/admin/emails/search`** — ``client.admin.adminSearchEmails(q: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Email]]``
+**GET `/admin/emails/search`** — ``client.admin.adminSearchEmails(q: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Email]]``
 
 - `q` (query, optional, string): keyword
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -861,7 +861,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminListHooks`
 
-**GET `/admin/hooks`** — ``client.admin.adminListHooks(page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.AdminHookType] = None): IO[GiteaError, zio.Chunk[contract.Hook]]``
+**GET `/admin/hooks`** — ``client.admin.adminListHooks(page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.AdminHookType] = None): IO[GiteaError, Chunk[contract.Hook]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -899,7 +899,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminGetAllOrgs`
 
-**GET `/admin/orgs`** — ``client.admin.adminGetAllOrgs(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Organization]]``
+**GET `/admin/orgs`** — ``client.admin.adminGetAllOrgs(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -908,7 +908,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminUnadoptedList`
 
-**GET `/admin/unadopted`** — ``client.admin.adminUnadoptedList(page: Option[Int] = None, limit: Option[Int] = None, pattern: Option[String] = None): IO[GiteaError, zio.Chunk[String]]``
+**GET `/admin/unadopted`** — ``client.admin.adminUnadoptedList(page: Option[Int] = None, limit: Option[Int] = None, pattern: Option[String] = None): IO[GiteaError, Chunk[String]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -937,7 +937,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminSearchUsers`
 
-**GET `/admin/users`** — ``client.admin.adminSearchUsers(sourceId: Option[Long] = None, loginName: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None, q: Option[String] = None, visibility: Option[String] = None, isActive: Option[Boolean] = None, isAdmin: Option[Boolean] = None, isRestricted: Option[Boolean] = None, is2faEnabled: Option[Boolean] = None, isProhibitLogin: Option[Boolean] = None): IO[GiteaError, zio.Chunk[contract.User]]``
+**GET `/admin/users`** — ``client.admin.adminSearchUsers(sourceId: Option[Long] = None, loginName: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None, q: Option[String] = None, visibility: Option[String] = None, isActive: Option[Boolean] = None, isAdmin: Option[Boolean] = None, isRestricted: Option[Boolean] = None, is2faEnabled: Option[Boolean] = None, isProhibitLogin: Option[Boolean] = None): IO[GiteaError, Chunk[contract.User]]``
 
 - `source_id` (query, optional, integer): ID of the user's login source to search for
 - `login_name` (query, optional, string): identifier of the user, provided by the external authenticator
@@ -990,7 +990,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `adminListUserBadges`
 
-**GET `/admin/users/{username}/badges`** — ``client.admin.adminListUserBadges(username: String): IO[GiteaError, zio.Chunk[contract.Badge]]``
+**GET `/admin/users/{username}/badges`** — ``client.admin.adminListUserBadges(username: String): IO[GiteaError, Chunk[contract.Badge]]``
 
 - `username` (path, required, string): username of the user whose badges are to be listed
 - HTTP 200: `#/responses/BadgeList`
@@ -1072,7 +1072,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listGitignoresTemplates`
 
-**GET `/gitignore/templates`** — ``client.catalog.listGitignoresTemplates(): IO[GiteaError, zio.Chunk[String]]``
+**GET `/gitignore/templates`** — ``client.catalog.listGitignoresTemplates(): IO[GiteaError, Chunk[String]]``
 
 - HTTP 200: `#/responses/GitignoreTemplateList`
 
@@ -1086,13 +1086,13 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listLabelTemplates`
 
-**GET `/label/templates`** — ``client.catalog.listLabelTemplates(): IO[GiteaError, zio.Chunk[String]]``
+**GET `/label/templates`** — ``client.catalog.listLabelTemplates(): IO[GiteaError, Chunk[String]]``
 
 - HTTP 200: `#/responses/LabelTemplateList`
 
 ### `getLabelTemplateInfo`
 
-**GET `/label/templates/{name}`** — ``client.catalog.getLabelTemplateInfo(name: String): IO[GiteaError, zio.Chunk[contract.LabelTemplate]]``
+**GET `/label/templates/{name}`** — ``client.catalog.getLabelTemplateInfo(name: String): IO[GiteaError, Chunk[contract.LabelTemplate]]``
 
 - `name` (path, required, string): name of the template
 - HTTP 200: `#/responses/LabelTemplateInfo`
@@ -1100,7 +1100,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listLicenseTemplates`
 
-**GET `/licenses`** — ``client.catalog.listLicenseTemplates(): IO[GiteaError, zio.Chunk[contract.LicensesTemplateListEntry]]``
+**GET `/licenses`** — ``client.catalog.listLicenseTemplates(): IO[GiteaError, Chunk[contract.LicensesTemplateListEntry]]``
 
 - HTTP 200: `#/responses/LicenseTemplateList`
 
@@ -1177,7 +1177,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `notifyReadList`
 
-**PUT `/notifications`** — ``client.notifications.notifyReadList(lastReadAt: Option[java.time.Instant] = None, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None): IO[GiteaError, zio.Chunk[contract.NotificationThread]]``
+**PUT `/notifications`** — ``client.notifications.notifyReadList(lastReadAt: Option[java.time.Instant] = None, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
 - `last_read_at` (query, optional, timestamp): Describes the last point that notifications were checked. Anything updated since this time will not be updated.
 - `all` (query, optional, string): If true, mark all notifications on this repo. Default value is false
@@ -1197,7 +1197,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `notifyGetRepoList`
 
-**GET `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyGetRepoList(owner: String, repo: String, all: Option[Boolean] = None, statusTypes: Option[List[String]] = None, subjectType: Option[List[contract.NotificationSubjectType]] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.NotificationThread]]``
+**GET `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyGetRepoList(owner: String, repo: String, all: Option[Boolean] = None, statusTypes: Option[List[String]] = None, subjectType: Option[List[contract.NotificationSubjectType]] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1212,7 +1212,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `notifyReadRepoList`
 
-**PUT `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyReadRepoList(owner: String, repo: String, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None, lastReadAt: Option[java.time.Instant] = None): IO[GiteaError, zio.Chunk[contract.NotificationThread]]``
+**PUT `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyReadRepoList(owner: String, repo: String, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None, lastReadAt: Option[java.time.Instant] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1226,7 +1226,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgGetAll`
 
-**GET `/orgs`** — ``client.orgs.orgGetAll(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Organization]]``
+**GET `/orgs`** — ``client.orgs.orgGetAll(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -1260,7 +1260,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListActivityFeeds`
 
-**GET `/orgs/{org}/activities/feeds`** — ``client.orgs.orgListActivityFeeds(org: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Activity]]``
+**GET `/orgs/{org}/activities/feeds`** — ``client.orgs.orgListActivityFeeds(org: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
 
 - `org` (path, required, string): name of the org
 - `date` (query, optional, string): the date of the activities to be found
@@ -1288,7 +1288,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `organizationListBlocks`
 
-**GET `/orgs/{org}/blocks`** — ``client.orgs.organizationListBlocks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.User]]``
+**GET `/orgs/{org}/blocks`** — ``client.orgs.organizationListBlocks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1327,7 +1327,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListHooks`
 
-**GET `/orgs/{org}/hooks`** — ``client.orgs.orgListHooks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Hook]]``
+**GET `/orgs/{org}/hooks`** — ``client.orgs.orgListHooks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Hook]]``
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1374,7 +1374,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListLabels`
 
-**GET `/orgs/{org}/labels`** — ``client.orgs.orgListLabels(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Label]]``
+**GET `/orgs/{org}/labels`** — ``client.orgs.orgListLabels(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Label]]``
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1481,7 +1481,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListTeams`
 
-**GET `/orgs/{org}/teams`** — ``client.orgs.orgListTeams(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Team]]``
+**GET `/orgs/{org}/teams`** — ``client.orgs.orgListTeams(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Team]]``
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1515,7 +1515,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listPackages`
 
-**GET `/packages/{owner}`** — ``client.packages.listPackages(owner: String, page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.PackageType] = None, q: Option[String] = None): IO[GiteaError, zio.Chunk[contract.Package]]``
+**GET `/packages/{owner}`** — ``client.packages.listPackages(owner: String, page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.PackageType] = None, q: Option[String] = None): IO[GiteaError, Chunk[contract.Package]]``
 
 - `owner` (path, required, string): owner of the packages
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1527,7 +1527,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listPackageVersions`
 
-**GET `/packages/{owner}/{type}/{name}`** — ``client.packages.listPackageVersions(owner: String, `type`: String, name: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Package]]``
+**GET `/packages/{owner}/{type}/{name}`** — ``client.packages.listPackageVersions(owner: String, `type`: String, name: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Package]]``
 
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
@@ -1602,7 +1602,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listPackageFiles`
 
-**GET `/packages/{owner}/{type}/{name}/{version}/files`** — ``client.packages.listPackageFiles(owner: String, `type`: String, name: String, version: String): IO[GiteaError, zio.Chunk[contract.PackageFile]]``
+**GET `/packages/{owner}/{type}/{name}/{version}/files`** — ``client.packages.listPackageFiles(owner: String, `type`: String, name: String, version: String): IO[GiteaError, Chunk[contract.PackageFile]]``
 
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
@@ -1615,7 +1615,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueSearchIssues`
 
-**GET `/repos/issues/search`** — ``client.issues.issueSearchIssues(state: Option[contract.IssueSearchState] = None, labels: Option[String] = None, milestones: Option[String] = None, q: Option[String] = None, `type`: Option[contract.IssueSearchType] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, assigned: Option[Boolean] = None, created: Option[Boolean] = None, mentioned: Option[Boolean] = None, reviewRequested: Option[Boolean] = None, reviewed: Option[Boolean] = None, owner: Option[String] = None, createdBy: Option[String] = None, team: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Issue]]``
+**GET `/repos/issues/search`** — ``client.issues.issueSearchIssues(state: Option[contract.IssueSearchState] = None, labels: Option[String] = None, milestones: Option[String] = None, q: Option[String] = None, `type`: Option[contract.IssueSearchType] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, assigned: Option[Boolean] = None, created: Option[Boolean] = None, mentioned: Option[Boolean] = None, reviewRequested: Option[Boolean] = None, reviewed: Option[Boolean] = None, owner: Option[String] = None, createdBy: Option[String] = None, team: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Issue]]``
 
 - `state` (query, optional, string): State of the issue
 - `labels` (query, optional, string): Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent labels are discarded.
@@ -1640,7 +1640,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueListIssueCommentAttachments`
 
-**GET `/repos/{owner}/{repo}/issues/comments/{id}/assets`** — ``client.issues.issueListIssueCommentAttachments(owner: String, repo: String, id: Long): IO[GiteaError, zio.Chunk[contract.Attachment]]``
+**GET `/repos/{owner}/{repo}/issues/comments/{id}/assets`** — ``client.issues.issueListIssueCommentAttachments(owner: String, repo: String, id: Long): IO[GiteaError, Chunk[contract.Attachment]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1687,7 +1687,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueListIssueAttachments`
 
-**GET `/repos/{owner}/{repo}/issues/{index}/assets`** — ``client.issues.issueListIssueAttachments(owner: String, repo: String, index: Long): IO[GiteaError, zio.Chunk[contract.Attachment]]``
+**GET `/repos/{owner}/{repo}/issues/{index}/assets`** — ``client.issues.issueListIssueAttachments(owner: String, repo: String, index: Long): IO[GiteaError, Chunk[contract.Attachment]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1760,7 +1760,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueGetCommentsAndTimeline`
 
-**GET `/repos/{owner}/{repo}/issues/{index}/timeline`** — ``client.issues.issueGetCommentsAndTimeline(owner: String, repo: String, index: Long, since: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None, before: Option[java.time.Instant] = None): IO[GiteaError, zio.Chunk[contract.TimelineComment]]``
+**GET `/repos/{owner}/{repo}/issues/{index}/timeline`** — ``client.issues.issueGetCommentsAndTimeline(owner: String, repo: String, index: Long, since: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None, before: Option[java.time.Instant] = None): IO[GiteaError, Chunk[contract.TimelineComment]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1843,7 +1843,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoListActivityFeeds`
 
-**GET `/repos/{owner}/{repo}/activities/feeds`** — ``client.repos.repoListActivityFeeds(owner: String, repo: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Activity]]``
+**GET `/repos/{owner}/{repo}/activities/feeds`** — ``client.repos.repoListActivityFeeds(owner: String, repo: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1898,7 +1898,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetAllCommits`
 
-**GET `/repos/{owner}/{repo}/commits`** — ``client.repos.repoGetAllCommits(owner: String, repo: String, sha: Option[String] = None, path: Option[String] = None, since: Option[java.time.Instant] = None, until: Option[java.time.Instant] = None, stat: Option[Boolean] = None, verification: Option[Boolean] = None, files: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None, not: Option[String] = None): IO[GiteaError, zio.Chunk[contract.Commit]]``
+**GET `/repos/{owner}/{repo}/commits`** — ``client.repos.repoGetAllCommits(owner: String, repo: String, sha: Option[String] = None, path: Option[String] = None, since: Option[java.time.Instant] = None, until: Option[java.time.Instant] = None, stat: Option[Boolean] = None, verification: Option[Boolean] = None, files: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None, not: Option[String] = None): IO[GiteaError, Chunk[contract.Commit]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2021,7 +2021,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetFileContents`
 
-**GET `/repos/{owner}/{repo}/file-contents`** — ``client.repos.repoGetFileContents(owner: String, repo: String, ref: Option[String] = None, body: String): IO[GiteaError, zio.Chunk[contract.ContentsResponse]]``
+**GET `/repos/{owner}/{repo}/file-contents`** — ``client.repos.repoGetFileContents(owner: String, repo: String, ref: Option[String] = None, body: String): IO[GiteaError, Chunk[contract.ContentsResponse]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2032,7 +2032,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetFileContentsPost`
 
-**POST `/repos/{owner}/{repo}/file-contents`** — ``client.repos.repoGetFileContentsPost(owner: String, repo: String, body: contract.GetFilesOptions, ref: Option[String] = None): IO[GiteaError, zio.Chunk[contract.ContentsResponse]]``
+**POST `/repos/{owner}/{repo}/file-contents`** — ``client.repos.repoGetFileContentsPost(owner: String, repo: String, body: contract.GetFilesOptions, ref: Option[String] = None): IO[GiteaError, Chunk[contract.ContentsResponse]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2043,7 +2043,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `listForks`
 
-**GET `/repos/{owner}/{repo}/forks`** — ``client.repos.listForks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/repos/{owner}/{repo}/forks`** — ``client.repos.listForks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2054,7 +2054,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoListHooks`
 
-**GET `/repos/{owner}/{repo}/hooks`** — ``client.repos.repoListHooks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Hook]]``
+**GET `/repos/{owner}/{repo}/hooks`** — ``client.repos.repoListHooks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Hook]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2135,7 +2135,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetIssueTemplates`
 
-**GET `/repos/{owner}/{repo}/issue_templates`** — ``client.repos.repoGetIssueTemplates(owner: String, repo: String): IO[GiteaError, zio.Chunk[contract.IssueTemplate]]``
+**GET `/repos/{owner}/{repo}/issue_templates`** — ``client.repos.repoGetIssueTemplates(owner: String, repo: String): IO[GiteaError, Chunk[contract.IssueTemplate]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2144,7 +2144,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoListKeys`
 
-**GET `/repos/{owner}/{repo}/keys`** — ``client.repos.repoListKeys(owner: String, repo: String, keyId: Option[Int] = None, fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.DeployKey]]``
+**GET `/repos/{owner}/{repo}/keys`** — ``client.repos.repoListKeys(owner: String, repo: String, keyId: Option[Int] = None, fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.DeployKey]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2189,7 +2189,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueListLabels`
 
-**GET `/repos/{owner}/{repo}/labels`** — ``client.repos.issueListLabels(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Label]]``
+**GET `/repos/{owner}/{repo}/labels`** — ``client.repos.issueListLabels(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Label]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2243,7 +2243,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetLicenses`
 
-**GET `/repos/{owner}/{repo}/licenses`** — ``client.repos.repoGetLicenses(owner: String, repo: String): IO[GiteaError, zio.Chunk[String]]``
+**GET `/repos/{owner}/{repo}/licenses`** — ``client.repos.repoGetLicenses(owner: String, repo: String): IO[GiteaError, Chunk[String]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2263,7 +2263,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `issueGetMilestonesList`
 
-**GET `/repos/{owner}/{repo}/milestones`** — ``client.repos.issueGetMilestonesList(owner: String, repo: String, state: Option[String] = None, name: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Milestone]]``
+**GET `/repos/{owner}/{repo}/milestones`** — ``client.repos.issueGetMilestonesList(owner: String, repo: String, state: Option[String] = None, name: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Milestone]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2327,7 +2327,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoListPushMirrors`
 
-**GET `/repos/{owner}/{repo}/push_mirrors`** — ``client.repos.repoListPushMirrors(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.PushMirror]]``
+**GET `/repos/{owner}/{repo}/push_mirrors`** — ``client.repos.repoListPushMirrors(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.PushMirror]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2477,7 +2477,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoTrackedTimes`
 
-**GET `/repos/{owner}/{repo}/times`** — ``client.repos.repoTrackedTimes(owner: String, repo: String, user: Option[String] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.TrackedTime]]``
+**GET `/repos/{owner}/{repo}/times`** — ``client.repos.repoTrackedTimes(owner: String, repo: String, user: Option[String] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2493,7 +2493,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userTrackedTimes`
 
-**GET `/repos/{owner}/{repo}/times/{user}`** — ``client.repos.userTrackedTimes(owner: String, repo: String, user: String): IO[GiteaError, zio.Chunk[contract.TrackedTime]]``
+**GET `/repos/{owner}/{repo}/times/{user}`** — ``client.repos.userTrackedTimes(owner: String, repo: String, user: String): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2587,7 +2587,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `repoGetWikiPages`
 
-**GET `/repos/{owner}/{repo}/wiki/pages`** — ``client.repos.repoGetWikiPages(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.WikiPageMetaData]]``
+**GET `/repos/{owner}/{repo}/wiki/pages`** — ``client.repos.repoGetWikiPages(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.WikiPageMetaData]]``
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2734,7 +2734,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListTeamActivityFeeds`
 
-**GET `/teams/{id}/activities/feeds`** — ``client.teams.orgListTeamActivityFeeds(id: Long, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Activity]]``
+**GET `/teams/{id}/activities/feeds`** — ``client.teams.orgListTeamActivityFeeds(id: Long, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
 
 - `id` (path, required, integer): id of the team
 - `date` (query, optional, string): the date of the activities to be found
@@ -2745,7 +2745,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListTeamMembers`
 
-**GET `/teams/{id}/members`** — ``client.teams.orgListTeamMembers(id: Long, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.User]]``
+**GET `/teams/{id}/members`** — ``client.teams.orgListTeamMembers(id: Long, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
 - `id` (path, required, integer): id of the team
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -2783,7 +2783,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListTeamRepos`
 
-**GET `/teams/{id}/repos`** — ``client.teams.orgListTeamRepos(id: Long, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/teams/{id}/repos`** — ``client.teams.orgListTeamRepos(id: Long, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `id` (path, required, integer): id of the team
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -2827,7 +2827,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userGetOauth2Application`
 
-**GET `/user/applications/oauth2`** — ``client.users.userGetOauth2Application(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.OAuth2Application]]``
+**GET `/user/applications/oauth2`** — ``client.users.userGetOauth2Application(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.OAuth2Application]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2882,7 +2882,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListBlocks`
 
-**GET `/user/blocks`** — ``client.users.userListBlocks(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.User]]``
+**GET `/user/blocks`** — ``client.users.userListBlocks(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2917,13 +2917,13 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListEmails`
 
-**GET `/user/emails`** — ``client.users.userListEmails(): IO[GiteaError, zio.Chunk[contract.Email]]``
+**GET `/user/emails`** — ``client.users.userListEmails(): IO[GiteaError, Chunk[contract.Email]]``
 
 - HTTP 200: `#/responses/EmailList`
 
 ### `userAddEmail`
 
-**POST `/user/emails`** — ``client.users.userAddEmail(body: contract.CreateEmailOption): IO[GiteaError, zio.Chunk[contract.Email]]``
+**POST `/user/emails`** — ``client.users.userAddEmail(body: contract.CreateEmailOption): IO[GiteaError, Chunk[contract.Email]]``
 
 - `body` (body, optional, `contract.CreateEmailOption`)
 - HTTP 201: `#/responses/EmailList`
@@ -2939,7 +2939,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListFollowers`
 
-**GET `/user/followers`** — ``client.users.userCurrentListFollowers(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.User]]``
+**GET `/user/followers`** — ``client.users.userCurrentListFollowers(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2947,7 +2947,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListFollowing`
 
-**GET `/user/following`** — ``client.users.userCurrentListFollowing(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.User]]``
+**GET `/user/following`** — ``client.users.userCurrentListFollowing(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2995,7 +2995,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListGPGKeys`
 
-**GET `/user/gpg_keys`** — ``client.users.userCurrentListGPGKeys(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.GPGKey]]``
+**GET `/user/gpg_keys`** — ``client.users.userCurrentListGPGKeys(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.GPGKey]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3029,7 +3029,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListHooks`
 
-**GET `/user/hooks`** — ``client.users.userListHooks(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Hook]]``
+**GET `/user/hooks`** — ``client.users.userListHooks(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Hook]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3066,7 +3066,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListKeys`
 
-**GET `/user/keys`** — ``client.users.userCurrentListKeys(fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.PublicKey]]``
+**GET `/user/keys`** — ``client.users.userCurrentListKeys(fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.PublicKey]]``
 
 - `fingerprint` (query, optional, string): fingerprint of the key
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3100,7 +3100,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListCurrentUserOrgs`
 
-**GET `/user/orgs`** — ``client.users.orgListCurrentUserOrgs(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Organization]]``
+**GET `/user/orgs`** — ``client.users.orgListCurrentUserOrgs(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3109,7 +3109,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListRepos`
 
-**GET `/user/repos`** — ``client.users.userCurrentListRepos(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/user/repos`** — ``client.users.userCurrentListRepos(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3130,7 +3130,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListStarred`
 
-**GET `/user/starred`** — ``client.users.userCurrentListStarred(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/user/starred`** — ``client.users.userCurrentListStarred(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3169,7 +3169,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentListSubscriptions`
 
-**GET `/user/subscriptions`** — ``client.users.userCurrentListSubscriptions(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/user/subscriptions`** — ``client.users.userCurrentListSubscriptions(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3177,7 +3177,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListTeams`
 
-**GET `/user/teams`** — ``client.users.userListTeams(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Team]]``
+**GET `/user/teams`** — ``client.users.userListTeams(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Team]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3185,7 +3185,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userCurrentTrackedTimes`
 
-**GET `/user/times`** — ``client.users.userCurrentTrackedTimes(page: Option[Int] = None, limit: Option[Int] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None): IO[GiteaError, zio.Chunk[contract.TrackedTime]]``
+**GET `/user/times`** — ``client.users.userCurrentTrackedTimes(page: Option[Int] = None, limit: Option[Int] = None, since: Option[java.time.Instant] = None, before: Option[java.time.Instant] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3195,7 +3195,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListActivityFeeds`
 
-**GET `/users/{username}/activities/feeds`** — ``client.users.userListActivityFeeds(username: String, onlyPerformedBy: Option[Boolean] = None, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Activity]]``
+**GET `/users/{username}/activities/feeds`** — ``client.users.userListActivityFeeds(username: String, onlyPerformedBy: Option[Boolean] = None, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
 
 - `username` (path, required, string): username of the user whose activity feeds are to be listed
 - `only-performed-by` (query, optional, boolean): if true, only show actions performed by the requested user
@@ -3216,7 +3216,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListGPGKeys`
 
-**GET `/users/{username}/gpg_keys`** — ``client.users.userListGPGKeys(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.GPGKey]]``
+**GET `/users/{username}/gpg_keys`** — ``client.users.userListGPGKeys(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.GPGKey]]``
 
 - `username` (path, required, string): username of the user whose GPG key list is to be obtained
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3226,7 +3226,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userGetHeatmapData`
 
-**GET `/users/{username}/heatmap`** — ``client.users.userGetHeatmapData(username: String): IO[GiteaError, zio.Chunk[contract.UserHeatmapData]]``
+**GET `/users/{username}/heatmap`** — ``client.users.userGetHeatmapData(username: String): IO[GiteaError, Chunk[contract.UserHeatmapData]]``
 
 - `username` (path, required, string): username of the user whose heatmap is to be obtained
 - HTTP 200: `#/responses/UserHeatmapData`
@@ -3234,7 +3234,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListKeys`
 
-**GET `/users/{username}/keys`** — ``client.users.userListKeys(username: String, fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.PublicKey]]``
+**GET `/users/{username}/keys`** — ``client.users.userListKeys(username: String, fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.PublicKey]]``
 
 - `username` (path, required, string): username of the user whose public keys are to be listed
 - `fingerprint` (query, optional, string): fingerprint of the key
@@ -3245,7 +3245,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `orgListUserOrgs`
 
-**GET `/users/{username}/orgs`** — ``client.users.orgListUserOrgs(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Organization]]``
+**GET `/users/{username}/orgs`** — ``client.users.orgListUserOrgs(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
 - `username` (path, required, string): username of the user whose organizations are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3265,7 +3265,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListStarred`
 
-**GET `/users/{username}/starred`** — ``client.users.userListStarred(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/users/{username}/starred`** — ``client.users.userListStarred(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `username` (path, required, string): username of the user whose starred repos are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3276,7 +3276,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userListSubscriptions`
 
-**GET `/users/{username}/subscriptions`** — ``client.users.userListSubscriptions(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Repository]]``
+**GET `/users/{username}/subscriptions`** — ``client.users.userListSubscriptions(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
 - `username` (path, required, string): username of the user whose watched repos are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3286,7 +3286,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 ### `userGetTokens`
 
-**GET `/users/{username}/tokens`** — ``client.users.userGetTokens(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.AccessToken]]``
+**GET `/users/{username}/tokens`** — ``client.users.userGetTokens(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.AccessToken]]``
 
 - `username` (path, required, string): username of to user whose access tokens are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)

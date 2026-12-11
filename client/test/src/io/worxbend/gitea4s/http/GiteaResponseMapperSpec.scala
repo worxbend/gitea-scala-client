@@ -1,12 +1,12 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.StatusCode
-import zio.{Chunk, Task}
+import zio.Chunk
 import zio.test.*
 
 import java.nio.charset.StandardCharsets
@@ -35,7 +35,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         test("sends byte response requests through the shared request executor") {
           val bytes = Array[Byte](0, 1, 2, -1, 65, 10)
           val backend =
-            BackendStub[Task](new RIOMonadAsyncError[Any])
+            taskStub
               .whenAnyRequest
               .thenRespond(ResponseStub.adjust(bytes))
           val request =
@@ -232,6 +232,15 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
 
           assertTrue(error == GiteaError.RateLimited(Some(expected), ""))
         },
+        test("honours Retry-After given in the obsolete rfc850 and asctime date forms") {
+          val expected = java.time.Instant.parse("2030-01-01T00:02:00Z")
+          val headers = Seq("Tuesday, 01-Jan-30 00:02:00 GMT", "Tue Jan  1 00:02:00 2030")
+          val errors = headers.map { header =>
+            GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> header), fixedNow)
+          }
+
+          assertTrue(errors.forall(_ == GiteaError.RateLimited(Some(expected), "")))
+        },
         test("prefers Retry-After over x-ratelimit-reset") {
           val reset = fixedNow.plusSeconds(3600).getEpochSecond
           val error =
@@ -347,6 +356,16 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
 
           assertTrue(error == GiteaError.ServerError(500, "x" * 8192))
         },
+        test("falls back to the status code when no message and no status text exist") {
+          val response = raw("<html>missing</html>", StatusCode.NotFound).copy(statusText = "")
+
+          assertTrue(GiteaResponseMapper.toError(response) == GiteaError.NotFound("HTTP 404", "<html>missing</html>"))
+        },
+        test("skips a blank JSON message in favour of the status text") {
+          val response = raw("""{"message":"  "}""", StatusCode.NotFound).copy(statusText = "Not Found")
+
+          assertTrue(GiteaResponseMapper.toError(response) == GiteaError.NotFound("Not Found", """{"message":"  "}"""))
+        },
         test("leaves a normal error body intact") {
           val body = """{"message":"nope"}"""
 
@@ -373,6 +392,18 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           )
 
           assertTrue(error == GiteaError.BadRequest("z" * 8192, "not json"))
+        },
+        test("does not split a surrogate pair at the character limit") {
+          val body = "x" * 8191 + "\uD83D\uDE00tail"
+          val error = GiteaResponseMapper.toError(raw(body, StatusCode.InternalServerError))
+
+          assertTrue(error == GiteaError.ServerError(500, "x" * 8191))
+        },
+        test("does not split a UTF-8 sequence at the byte limit") {
+          val body = ("x" * 8190 + "\uD83D\uDE00tail").getBytes(StandardCharsets.UTF_8)
+          val result = GiteaResponseMapper.decodeBytes(rawBytes(body, StatusCode.InternalServerError))
+
+          assertTrue(result == Left(GiteaError.ServerError(500, "x" * 8190)))
         },
         test("truncates the body kept on a decode failure") {
           val body = "[" + ("\"not-an-int\"," * 5000).dropRight(1) + "]"

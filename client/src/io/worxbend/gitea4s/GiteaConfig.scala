@@ -77,16 +77,18 @@ final case class GiteaConfig(
       otp.map(CredentialHeaders.Otp -> _)
     ).flatten.toMap
 
-  /** Redacts the one-time password.
+  /** Redacts the one-time password and any userinfo in the base URL.
     *
     * `auth` redacts itself. `otp` is a bare `Option[String]` on this case
     * class, so without an override the compiler-generated `toString` prints
     * it — and `s"starting with $config"` is the most natural diagnostic line
-    * anyone writes.
+    * anyone writes. The readers strip userinfo, but a programmatic `baseUrl`
+    * may still carry `user:password@`.
     */
   override def toString: String =
     val redactedOtp = otp.map(_ => "***")
-    s"GiteaConfig($baseUrl, $auth, $timeout, $pageSize, $userAgent, $redactedOtp, $maxRetries, $observer)"
+    val safeBaseUrl = GiteaConfigParsing.stripUserInfo(baseUrl)
+    s"GiteaConfig($safeBaseUrl, $auth, $timeout, $pageSize, $userAgent, $redactedOtp, $maxRetries, $observer)"
 
 object GiteaConfig:
   object Env:

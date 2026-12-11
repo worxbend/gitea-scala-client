@@ -5,7 +5,11 @@ import sttp.model.Method
 
 import java.util.Locale
 
-/** Reads an endpoint's verb as an sttp `Method`, normalised once. */
+/** Reads an endpoint's verb as an sttp `Method`, upper-casing it on every call.
+  *
+  * Throws for a verb that is not a valid HTTP method token; the built-in
+  * endpoints all carry valid verbs.
+  */
 private[gitea4s] object EndpointMethods:
   extension (endpoint: GiteaEndpoint)
     def httpMethod: Method =

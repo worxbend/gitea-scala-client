@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.examples
 
-import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, sampleSize}
+import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, listing, sampleSize}
 import io.worxbend.gitea4s.http.RepoListParams
 import zio.ZIO
 
@@ -15,9 +15,6 @@ object ListMyRepos extends ExampleApp:
               .list(login, RepoListParams(limit = Some(sampleSize)))
               .take(sampleSize)
               .runCollect
-              .map { repositories =>
-                s"Repositories for $login: ${repositories.size}" +:
-                  repositories.map(repository => s"- ${ExampleSupport.repositoryName(repository)}")
-              }
+              .map(repositories => listing(s"Repositories for $login", repositories)(ExampleFormat.repositoryName))
       }
     }

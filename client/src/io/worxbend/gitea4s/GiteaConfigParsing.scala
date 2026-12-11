@@ -36,6 +36,11 @@ private[gitea4s] object GiteaConfigParsing:
 
   val durationRequirement: String = "must be a positive finite duration such as 30s"
 
+  /** The lower bound an integer setting must meet, and how a reader explains a breach. */
+  enum IntRequirement(val isValid: Int => Boolean, val message: String):
+    case Positive extends IntRequirement(_ > 0, "must be a positive integer")
+    case NonNegative extends IntRequirement(_ >= 0, "must be zero or a positive integer")
+
   def credentials(
       token: Option[String],
       username: Option[String],
@@ -103,7 +108,7 @@ private[gitea4s] object GiteaConfigParsing:
   // API does not honour it, but sttp renders the authority into every exception
   // message, so a connect failure would surface the password inside a
   // TransportError. Stripping rather than rejecting keeps such a URL working.
-  private def stripUserInfo(uri: Uri): Uri =
+  def stripUserInfo(uri: Uri): Uri =
     uri.authority.flatMap(_.userInfo) match
       case None => uri
       case Some(_) => uri.copy(authority = uri.authority.map(_.userInfo(None)))

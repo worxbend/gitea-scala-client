@@ -16,8 +16,8 @@ object EnumDriftSpec extends ZIOSpecDefault:
   def spec =
     suite("unknown enum values")(
       test("a page survives an item carrying an unknown value") {
-        // The valid first thread is the point: it used to be discarded along
-        // with the one the client could not fully understand.
+        // The valid first thread is the point: one item the client cannot fully
+        // understand must not take its well-formed neighbours down with it.
         val page =
           """[{"id":1,"unread":true,"subject":{"title":"a","state":"open"}},
              {"id":2,"unread":false,"subject":{"title":"b","state":"quantum-superposition"}}]"""

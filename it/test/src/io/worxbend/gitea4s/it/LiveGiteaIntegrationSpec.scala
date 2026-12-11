@@ -29,156 +29,115 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       test("loads a slash-containing Git ref through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             ref <- liveEnv(Env.ref)
-            refs <- client.repos.gitRefs(owner, repo, ref)
+            refs <- client.repos.gitRefs(repository.owner, repository.name, ref)
           yield assertTrue(refs.exists(_.ref.exists(_.endsWith(ref))))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.ref)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.ref),
       test("loads an annotated Git tag through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             sha <- liveEnv(Env.annotatedTagSha)
-            tag <- client.repos.annotatedTag(owner, repo, sha)
+            tag <- client.repos.annotatedTag(repository.owner, repository.name, sha)
           yield assertTrue(tag.sha.contains(sha))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.annotatedTagSha)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.annotatedTagSha),
       test("loads repository contents for a configured filepath through the live backend") {
         withLiveClient { client =>
-          val params = nonBlank(sys.env.toMap, Env.contentsRef) match
-            case Some(ref) => ContentsParams(ref = Some(ref))
-            case None      => ContentsParams.default
-
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             filepath <- liveEnv(Env.contentsFilepath)
-            contents <- client.repos.contents(owner, repo, filepath, params)
+            params = contentsParams(Env.contentsRef)
+            contents <- client.repos.contents(repository.owner, repository.name, filepath, params)
           yield assertTrue(contents.path.contains(filepath.stripPrefix("/")))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.contentsFilepath)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.contentsFilepath),
       test("downloads a configured raw repository file through the live backend") {
         withLiveClient { client =>
-          val params = nonBlank(sys.env.toMap, Env.rawRef) match
-            case Some(ref) => ContentsParams(ref = Some(ref))
-            case None      => ContentsParams.default
-
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             filepath <- liveEnv(Env.rawFilepath)
-            bytes <- client.repos.rawFile(owner, repo, filepath, params)
+            bytes <- client.repos.rawFile(repository.owner, repository.name, filepath, contentsParams(Env.rawRef))
           yield assertTrue(bytes.nonEmpty)
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.rawFilepath)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.rawFilepath),
       test("downloads a configured repository archive through the live backend") {
         withLiveClient { client =>
           val params = archiveParams(sys.env.toMap)
 
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             archive <- liveEnv(Env.archive)
-            bytes <- client.repos.archive(owner, repo, archive, params)
+            bytes <- client.repos.archive(repository.owner, repository.name, archive, params)
           yield assertTrue(bytes.nonEmpty)
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.archive)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.archive),
       test("loads configured release metadata through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             releaseId <- liveEnvLong(Env.releaseId)
-            release <- client.releases.get(owner, repo, releaseId)
+            release <- client.releases.get(repository.owner, repository.name, releaseId)
           yield assertTrue(release.id.contains(releaseId))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.releaseId)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseId),
       test("loads configured release metadata by tag through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             tag <- liveEnv(Env.releaseTag)
-            release <- client.releases.byTag(owner, repo, tag)
+            release <- client.releases.byTag(repository.owner, repository.name, tag)
           yield assertTrue(release.tagName.contains(tag))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.releaseTag)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseTag),
       test("loads the configured latest release through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             expectedTag <- liveEnv(Env.latestReleaseTag)
-            release <- client.releases.latest(owner, repo)
+            release <- client.releases.latest(repository.owner, repository.name)
           yield assertTrue(release.tagName.contains(expectedTag))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.latestReleaseTag)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.latestReleaseTag),
       test("loads configured release asset metadata list through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             releaseId <- liveEnvLong(Env.releaseId)
             expectedAssetId <- optionalLiveEnvLong(Env.releaseAssetId)
-            assets <- client.releases.assets(owner, repo, releaseId)
+            assets <- client.releases.assets(repository.owner, repository.name, releaseId)
           yield expectedAssetId match
             case Some(assetId) => assertTrue(assets.exists(_.id.contains(assetId)))
             case None          => assertTrue(assets.forall(_.id.forall(_ > 0L)))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.releaseId)(nonEmptyValue),
+      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseId),
       test("loads configured release asset metadata through the live backend") {
         withLiveClient { client =>
           for
-            owner <- liveEnv(Env.owner)
-            repo <- liveEnv(Env.repo)
+            repository <- liveRepository
             releaseId <- liveEnvLong(Env.releaseId)
             assetId <- liveEnvLong(Env.releaseAssetId)
-            asset <- client.releases.asset(owner, repo, releaseId, assetId)
+            asset <- client.releases.asset(repository.owner, repository.name, releaseId, assetId)
           yield assertTrue(asset.id.contains(assetId))
         }
-      } @@ TestAspect.ifEnv(Env.owner)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.repo)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.releaseId)(nonEmptyValue) @@
-        TestAspect.ifEnv(Env.releaseAssetId)(nonEmptyValue)
-    ) @@ TestAspect.ifEnv(Env.optIn)(nonEmptyValue) @@
-      TestAspect.ifEnv(GiteaConfig.Env.url)(nonEmptyValue) @@
+      } @@ requiresEnv(Env.owner, Env.repo, Env.releaseId, Env.releaseAssetId)
+    ) @@ requiresEnv(Env.optIn, GiteaConfig.Env.url) @@
       // Not `ifEnv(GITEA_TOKEN)`: that aspect reads one variable, and basic
       // auth is an equal credential path here and in `GiteaConfig.fromEnv`.
-      // Gating on the token alone meant a username/password configuration
-      // reported twelve ignored tests and a green SUCCESS having made no
-      // network calls at all — the configuration was never actually exercised.
+      // Gating on the token alone would ignore every test under a
+      // username/password configuration and still report a green SUCCESS.
       ifLiveCredentials
 
   private def withLiveClient(
       run: GiteaClient => ZIO[Any, LiveFailure, TestResult]
   ): ZIO[Any, LiveFailure, TestResult] =
     liveConfig match
-      // Unreachable today: the suite carries `ifEnv` aspects on GITEA_URL and
-      // GITEA_TOKEN, so an unconfigured run reports every test as *ignored*
-      // rather than reaching this. Failing rather than succeeding keeps it that
-      // way — were those aspects ever dropped, a green "passed" that ran no
-      // live call is the one outcome this suite must never produce.
+      // Unreachable while the suite-level gating aspects stay in place: an
+      // unconfigured run reports every test as *ignored* instead. Failing here
+      // guards against those aspects being dropped, because a green "passed"
+      // that ran no live call is the one outcome this suite must never produce.
       case Right(None) =>
         ZIO.fail(
           s"${Env.optIn}, ${GiteaConfig.Env.url} and credentials must be set to run a live test"
@@ -234,18 +193,32 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     if paths.isEmpty then ArchiveParams.default
     else ArchiveParams(path = Chunk.fromIterable(paths))
 
+  private final case class LiveRepository(owner: String, name: String)
+
+  private def liveRepository: ZIO[Any, String, LiveRepository] =
+    liveEnv(Env.owner).zipWith(liveEnv(Env.repo))(LiveRepository.apply)
+
+  private def contentsParams(refEnv: String): ContentsParams =
+    nonBlank(sys.env.toMap, refEnv) match
+      case Some(ref) => ContentsParams(ref = Some(ref))
+      case None      => ContentsParams.default
+
+  /** Ignores a test unless every named variable holds a non-blank value. */
+  private def requiresEnv(names: String*): TestAspectPoly =
+    names.foldLeft[TestAspectPoly](TestAspect.identity)((aspect, name) =>
+      aspect >>> TestAspect.ifEnv(name)(nonEmptyValue)
+    )
+
   private def nonEmptyValue(value: String): Boolean =
     value.trim.nonEmpty
 
   private object Env:
     /** Explicit opt-in for the whole suite.
       *
-      * `it.test` is part of the `__.test` aggregate that CONTRIBUTING calls
-      * "hermetic unit tests". Gating only on credentials meant that on any
-      * machine with GITEA_URL and GITEA_TOKEN exported — a maintainer's, in
-      * other words — the documented pre-PR command made authenticated calls
-      * against a real server. Requiring a variable nobody exports by accident
-      * makes the hermetic claim true.
+      * `it.test` is part of the `__.test` aggregate that CONTRIBUTING calls "hermetic unit tests". Credentials
+      * alone are not enough: a maintainer's machine often exports GITEA_URL and GITEA_TOKEN, and the documented
+      * pre-PR command must not make authenticated calls against a real server. A variable nobody exports by
+      * accident keeps it hermetic.
       */
     val optIn = "GITEA_IT"
 

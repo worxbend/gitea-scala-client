@@ -220,7 +220,9 @@ object OkHttpGiteaBackend:
     client.connectionPool().evictAll()
 
   private def scopedBackend(delegate: => Backend[Future]): ZIO[Scope, Nothing, Backend[Task]] =
-    ZIO.acquireRelease(ZIO.succeed(FutureToZioBackend(delegate)))(_.close().ignore)
+    // The backend never owns the OkHttpClient, so close is a no-op today; an
+    // unexpected failure is surfaced as a defect, as in `scopedOwnedClient`.
+    ZIO.acquireRelease(ZIO.succeed(FutureToZioBackend(delegate)))(_.close().orDie)
 
   private final class FutureToZioBackend(delegate: Backend[Future]) extends Backend[Task]:
     private val taskMonad = new RIOMonadAsyncError[Any]()

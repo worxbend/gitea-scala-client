@@ -15,9 +15,9 @@ private[gitea4s] object GiteaConfigEnvReader:
     for
       baseUrl <- requiredBaseUrl(env)
       auth <- authFromEnv(env)
-      pageSize <- positiveInt(env, Env.pageSize, GiteaConfig.defaultPageSize)
+      pageSize <- int(env, Env.pageSize, GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(env, Env.timeout, GiteaConfig.defaultTimeout)
-      maxRetries <- nonNegativeInt(env, Env.maxRetries, GiteaConfig.defaultMaxRetries)
+      maxRetries <- int(env, Env.maxRetries, GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
       userAgent <- header(env, Env.userAgent)
       otp <- header(env, Env.otp)
     yield ParsedSettings(baseUrl, auth, timeout, pageSize, maxRetries, userAgent, otp).toConfig
@@ -40,27 +40,16 @@ private[gitea4s] object GiteaConfigEnvReader:
   private def header(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
     headerSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
 
-  private def positiveInt(env: Map[String, String], name: String, defaultValue: Int): Either[GiteaConfigError, Int] =
-    int(env, name, defaultValue, _ > 0, "must be a positive integer")
-
-  private def nonNegativeInt(
-      env: Map[String, String],
-      name: String,
-      defaultValue: Int
-  ): Either[GiteaConfigError, Int] =
-    int(env, name, defaultValue, _ >= 0, "must be zero or a positive integer")
-
   private def int(
       env: Map[String, String],
       name: String,
       defaultValue: Int,
-      valid: Int => Boolean,
-      requirement: String
+      requirement: IntRequirement
   ): Either[GiteaConfigError, Int] =
     nonBlank(env, name) match
       case None => Right(defaultValue)
       case Some(raw) =>
-        raw.toIntOption.filter(valid).toRight(GiteaConfigError.InvalidEnv(name, requirement))
+        raw.toIntOption.filter(requirement.isValid).toRight(GiteaConfigError.InvalidEnv(name, requirement.message))
 
   private def finiteDuration(
       env: Map[String, String],

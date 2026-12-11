@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedActionsRequests:
@@ -26,9 +27,7 @@ object GeneratedActionsRequests:
         order.map(value => ("order", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200))
     )
 
   def getAdminRunners(
@@ -41,9 +40,7 @@ object GeneratedActionsRequests:
       List("admin", "actions", "runners"),
       List(disabled.map(value => ("disabled", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
 
   def adminCreateRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[Unit] =
@@ -53,9 +50,7 @@ object GeneratedActionsRequests:
       List("admin", "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200)))
     )
 
   def getAdminRunner(config: GiteaConfig, runnerId: String): GiteaRequest[contract.ActionRunner] =
@@ -65,9 +60,7 @@ object GeneratedActionsRequests:
       List("admin", "actions", "runners", runnerId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def deleteAdminRunner(config: GiteaConfig, runnerId: String): GiteaRequest[Unit] =
@@ -77,9 +70,7 @@ object GeneratedActionsRequests:
       List("admin", "actions", "runners", runnerId),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def updateAdminRunner(
@@ -93,9 +84,7 @@ object GeneratedActionsRequests:
       List("admin", "actions", "runners", runnerId),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def listAdminWorkflowRuns(
@@ -122,9 +111,7 @@ object GeneratedActionsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200))
     )
 
   def getOrgWorkflowJobs(
@@ -144,9 +131,7 @@ object GeneratedActionsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200))
     )
 
   def getOrgRunners(
@@ -160,9 +145,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "runners"),
       List(disabled.map(value => ("disabled", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
 
   def orgCreateRunnerRegistrationToken(config: GiteaConfig, org: String): GiteaRequest[Unit] =
@@ -172,9 +155,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200)))
     )
 
   def getOrgRunner(config: GiteaConfig, org: String, runnerId: String): GiteaRequest[contract.ActionRunner] =
@@ -184,9 +165,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "runners", runnerId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def deleteOrgRunner(config: GiteaConfig, org: String, runnerId: String): GiteaRequest[Unit] =
@@ -196,9 +175,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "runners", runnerId),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def updateOrgRunner(
@@ -213,9 +190,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "runners", runnerId),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def getOrgWorkflowRuns(
@@ -243,9 +218,7 @@ object GeneratedActionsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200))
     )
 
   def orgListActionsSecrets(
@@ -253,16 +226,14 @@ object GeneratedActionsRequests:
       org: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Secret]] =
+  ): GiteaRequest[Chunk[contract.Secret]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.orgListActionsSecrets,
       List("orgs", org, "actions", "secrets"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Secret]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Secret]](response, StatusCode(200))
     )
 
   def updateOrgSecret(
@@ -277,9 +248,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "secrets", secretname),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
 
   def deleteOrgSecret(config: GiteaConfig, org: String, secretname: String): GiteaRequest[Unit] =
@@ -289,9 +258,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "secrets", secretname),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def getOrgVariablesList(
@@ -299,16 +266,14 @@ object GeneratedActionsRequests:
       org: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.ActionVariable]] =
+  ): GiteaRequest[Chunk[contract.ActionVariable]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.getOrgVariablesList,
       List("orgs", org, "actions", "variables"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.ActionVariable]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ActionVariable]](response, StatusCode(200))
     )
 
   def getOrgVariable(config: GiteaConfig, org: String, variablename: String): GiteaRequest[contract.ActionVariable] =
@@ -318,9 +283,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "variables", variablename),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode(200))
     )
 
   def updateOrgVariable(
@@ -335,9 +298,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
 
   def createOrgVariable(
@@ -352,9 +313,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201)))
     )
 
   def deleteOrgVariable(
@@ -368,9 +327,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "variables", variablename),
       Nil,
       None,
-      response => if response.code.code == 201 || response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => if response.code.code == 201 || response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
     )
 
   def getArtifacts(
@@ -385,9 +342,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "artifacts"),
       List(name.map(value => ("name", value))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode(200))
     )
 
   def getArtifact(
@@ -402,9 +357,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "artifacts", artifactId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifact](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifact](response, StatusCode(200))
     )
 
   def deleteArtifact(config: GiteaConfig, owner: String, repo: String, artifactId: String): GiteaRequest[Unit] =
@@ -414,9 +367,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "artifacts", artifactId),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def listWorkflowJobs(
@@ -441,9 +392,7 @@ object GeneratedActionsRequests:
         order.map(value => ("order", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200))
     )
 
   def getWorkflowJob(
@@ -458,9 +407,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "jobs", jobId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJob](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJob](response, StatusCode(200))
     )
 
   def downloadActionsRunJobLogs(
@@ -468,7 +415,7 @@ object GeneratedActionsRequests:
       owner: String,
       repo: String,
       jobId: Int
-  ): GiteaRequest[zio.Chunk[Byte]] =
+  ): GiteaRequest[Chunk[Byte]] =
     GiteaRequests.binaryFromContract(
       config,
       GeneratedEndpoints.downloadActionsRunJobLogs,
@@ -488,9 +435,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runners"),
       List(disabled.map(value => ("disabled", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
 
   def repoCreateRunnerRegistrationToken(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -500,9 +445,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200)))
     )
 
   def getRepoRunner(
@@ -517,9 +460,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runners", runnerId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def deleteRepoRunner(config: GiteaConfig, owner: String, repo: String, runnerId: String): GiteaRequest[Unit] =
@@ -529,9 +470,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runners", runnerId),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def updateRepoRunner(
@@ -547,9 +486,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runners", runnerId),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def getWorkflowRuns(
@@ -580,9 +517,7 @@ object GeneratedActionsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200))
     )
 
   def GetWorkflowRun(
@@ -597,9 +532,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRun](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRun](response, StatusCode(200))
     )
 
   def deleteActionRun(config: GiteaConfig, owner: String, repo: String, run: Int): GiteaRequest[Unit] =
@@ -609,9 +542,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def getArtifactsOfRun(
@@ -627,9 +558,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString, "artifacts"),
       List(name.map(value => ("name", value))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode(200))
     )
 
   def listWorkflowRunJobs(
@@ -655,9 +584,7 @@ object GeneratedActionsRequests:
         order.map(value => ("order", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200))
     )
 
   def rerunWorkflowJob(
@@ -673,9 +600,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString, "jobs", jobId.toString, "rerun"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJob](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJob](response, StatusCode(201))
     )
 
   def rerunWorkflowRun(
@@ -690,9 +615,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString, "rerun"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRun](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRun](response, StatusCode(201))
     )
 
   def rerunFailedWorkflowRun(config: GiteaConfig, owner: String, repo: String, run: Int): GiteaRequest[Unit] =
@@ -702,9 +625,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString, "rerun-failed-jobs"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201)))
     )
 
   def repoListActionsSecrets(
@@ -713,16 +634,14 @@ object GeneratedActionsRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Secret]] =
+  ): GiteaRequest[Chunk[contract.Secret]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoListActionsSecrets,
       List("repos", owner, repo, "actions", "secrets"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Secret]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Secret]](response, StatusCode(200))
     )
 
   def updateRepoSecret(
@@ -738,9 +657,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "secrets", secretname),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
 
   def deleteRepoSecret(config: GiteaConfig, owner: String, repo: String, secretname: String): GiteaRequest[Unit] =
@@ -750,9 +667,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "secrets", secretname),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def ListActionTasks(
@@ -768,9 +683,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "tasks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionTaskResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionTaskResponse](response, StatusCode(200))
     )
 
   def getRepoVariablesList(
@@ -779,16 +692,14 @@ object GeneratedActionsRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.ActionVariable]] =
+  ): GiteaRequest[Chunk[contract.ActionVariable]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.getRepoVariablesList,
       List("repos", owner, repo, "actions", "variables"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.ActionVariable]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ActionVariable]](response, StatusCode(200))
     )
 
   def getRepoVariable(
@@ -803,9 +714,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "variables", variablename),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode(200))
     )
 
   def updateRepoVariable(
@@ -821,9 +730,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
 
   def createRepoVariable(
@@ -839,9 +746,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201)))
     )
 
   def deleteRepoVariable(
@@ -856,9 +761,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "variables", variablename),
       Nil,
       None,
-      response => if response.code.code == 201 || response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => if response.code.code == 201 || response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.ActionVariable](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
     )
 
   def ActionsListRepositoryWorkflows(
@@ -872,9 +775,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "workflows"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowResponse](response, StatusCode(200))
     )
 
   def ActionsGetWorkflow(
@@ -889,9 +790,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "workflows", workflowId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflow](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflow](response, StatusCode(200))
     )
 
   def ActionsDisableWorkflow(config: GiteaConfig, owner: String, repo: String, workflowId: String): GiteaRequest[Unit] =
@@ -901,9 +800,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "workflows", workflowId, "disable"),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def ActionsDispatchWorkflow(
@@ -924,9 +821,7 @@ object GeneratedActionsRequests:
         scopedWorkflowSourceRepoId.map(value => ("scoped_workflow_source_repo_id", value.toString))
       ).flatten,
       Some(body.toJson),
-      response => if response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.RunDetails](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => if response.code.code == 204 then Right(None) else if response.code.code == 200 then GiteaResponseMapper.decodeJson[contract.RunDetails](response).map(Some(_)) else Left(GiteaResponseMapper.toError(response))
     )
 
   def ActionsEnableWorkflow(config: GiteaConfig, owner: String, repo: String, workflowId: String): GiteaRequest[Unit] =
@@ -936,9 +831,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "workflows", workflowId, "enable"),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def getUserWorkflowJobs(
@@ -961,9 +854,7 @@ object GeneratedActionsRequests:
         order.map(value => ("order", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode(200))
     )
 
   def getUserRunners(
@@ -976,9 +867,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "runners"),
       List(disabled.map(value => ("disabled", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
 
   def userCreateRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[Unit] =
@@ -988,9 +877,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200)))
     )
 
   def getUserRunner(config: GiteaConfig, runnerId: String): GiteaRequest[contract.ActionRunner] =
@@ -1000,9 +887,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "runners", runnerId),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def deleteUserRunner(config: GiteaConfig, runnerId: String): GiteaRequest[Unit] =
@@ -1012,9 +897,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "runners", runnerId),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def updateUserRunner(
@@ -1028,9 +911,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "runners", runnerId),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode(200))
     )
 
   def getUserWorkflowRuns(
@@ -1057,9 +938,7 @@ object GeneratedActionsRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode(200))
     )
 
   def updateUserSecret(
@@ -1073,9 +952,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "secrets", secretname),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
 
   def deleteUserSecret(config: GiteaConfig, secretname: String): GiteaRequest[Unit] =
@@ -1085,25 +962,21 @@ object GeneratedActionsRequests:
       List("user", "actions", "secrets", secretname),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def getUserVariablesList(
       config: GiteaConfig,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.ActionVariable]] =
+  ): GiteaRequest[Chunk[contract.ActionVariable]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.getUserVariablesList,
       List("user", "actions", "variables"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.ActionVariable]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ActionVariable]](response, StatusCode(200))
     )
 
   def getUserVariable(config: GiteaConfig, variablename: String): GiteaRequest[contract.ActionVariable] =
@@ -1113,9 +986,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "variables", variablename),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode(200))
     )
 
   def updateUserVariable(
@@ -1129,9 +1000,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )
 
   def createUserVariable(
@@ -1145,9 +1014,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201)))
     )
 
   def deleteUserVariable(config: GiteaConfig, variablename: String): GiteaRequest[Unit] =
@@ -1157,7 +1024,5 @@ object GeneratedActionsRequests:
       List("user", "actions", "variables", variablename),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201), StatusCode(204)))
     )

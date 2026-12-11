@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.examples
 
-import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, ownerEnv, repoEnv, sampleSize}
+import io.worxbend.gitea4s.examples.ExampleSupport.{ExampleFailure, listing, sampleSize}
 import io.worxbend.gitea4s.http.{PullRequestListParams, PullRequestListState}
 import zio.ZIO
 
@@ -12,19 +12,13 @@ object ListPullRequests extends ExampleApp:
     )
 
   def run: ZIO[Any, ExampleFailure, Unit] =
-    ExampleSupport.runExample("Listing pull requests", repositoryHint) { client =>
-      ExampleSupport.repositoryFromEnv match
-        case None => ZIO.succeed(Seq(repositoryHint))
-        case Some(repository @ RepositoryRef(owner, repo)) =>
-          client.pulls
-            .list(owner, repo, params)
-            .take(sampleSize)
-            .runCollect
-            .map { pullRequests =>
-              s"Pull requests for ${repository.fullName}: ${pullRequests.size}" +:
-                pullRequests.map(pullRequest => s"- ${ExampleSupport.pullRequestSummary(pullRequest)}")
-            }
+    ExampleSupport.runRepositoryExample("Listing pull requests", "list repository pull requests") {
+      (client, repository) =>
+        client.pulls
+          .list(repository.owner, repository.repo, params)
+          .take(sampleSize)
+          .runCollect
+          .map(pullRequests =>
+            listing(s"Pull requests for ${repository.fullName}", pullRequests)(ExampleFormat.pullRequestSummary)
+          )
     }
-
-  private def repositoryHint: String =
-    s"Set $ownerEnv and $repoEnv to list repository pull requests."

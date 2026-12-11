@@ -1,8 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig}
+import io.worxbend.gitea4s.{GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedPackagesRequests:
@@ -13,7 +14,7 @@ object GeneratedPackagesRequests:
       limit: Option[Int] = None,
       `type`: Option[contract.PackageType] = None,
       q: Option[String] = None
-  ): GiteaRequest[zio.Chunk[contract.Package]] =
+  ): GiteaRequest[Chunk[contract.Package]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listPackages,
@@ -25,9 +26,7 @@ object GeneratedPackagesRequests:
         q.map(value => ("q", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Package]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Package]](response, StatusCode(200))
     )
 
   def listPackageVersions(
@@ -37,16 +36,14 @@ object GeneratedPackagesRequests:
       name: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Package]] =
+  ): GiteaRequest[Chunk[contract.Package]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listPackageVersions,
       List("packages", owner, `type`, name),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Package]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Package]](response, StatusCode(200))
     )
 
   def deletePackage(config: GiteaConfig, owner: String, `type`: String, name: String): GiteaRequest[Unit] =
@@ -56,9 +53,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def getLatestPackageVersion(
@@ -73,9 +68,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, "-", "latest"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Package](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Package](response, StatusCode(200))
     )
 
   def linkPackage(
@@ -91,9 +84,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, "-", "link", repoName),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201)))
     )
 
   def unlinkPackage(config: GiteaConfig, owner: String, `type`: String, name: String): GiteaRequest[Unit] =
@@ -103,9 +94,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, "-", "unlink"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(201)))
     )
 
   def getPackage(
@@ -121,9 +110,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, version),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Package](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Package](response, StatusCode(200))
     )
 
   def deletePackageVersion(
@@ -139,9 +126,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, version),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def listPackageFiles(
@@ -150,14 +135,12 @@ object GeneratedPackagesRequests:
       `type`: String,
       name: String,
       version: String
-  ): GiteaRequest[zio.Chunk[contract.PackageFile]] =
+  ): GiteaRequest[Chunk[contract.PackageFile]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listPackageFiles,
       List("packages", owner, `type`, name, version, "files"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.PackageFile]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PackageFile]](response, StatusCode(200))
     )

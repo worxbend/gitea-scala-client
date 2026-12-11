@@ -115,9 +115,19 @@ object GiteaRequests:
     val query = name.toList.map("name" -> _)
     val request = jsonRequest(config)
       .post(apiUri(config.baseUrl, path, query))
-      .multipartBody(multipart("attachment", upload.content.toArray).fileName(upload.fileName))
+      .multipartBody(multipart("attachment", upload.content.toArray).fileName(dispositionSafeFileName(upload.fileName)))
     jsonCall(config, endpoint, request, response =>
       GiteaResponseMapper.decodeJsonAt[io.worxbend.gitea4s.model.contract.Attachment](response, StatusCode.Created))
+
+  /** Percent-encodes control characters, as OkHttp's MultipartBody does.
+    *
+    * sttp writes the file name into `Content-Disposition` verbatim, so a CR or
+    * LF in it would start a new part header.
+    */
+  private def dispositionSafeFileName(fileName: String): String =
+    fileName.flatMap { character =>
+      if Character.isISOControl(character) then f"%%${character.toInt}%02X" else character.toString
+    }
 
   def issueCreateIssueCommentAttachment(
       config: GiteaConfig, owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None
@@ -1557,7 +1567,7 @@ object GiteaRequests:
       GiteaEndpoints.issueGetComment,
       List("repos", owner, repo, "issues", "comments", id.toString),
       Nil,
-      GiteaResponseMapper.decodeJson[Comment]
+      GiteaResponseMapper.decodeJsonUnlessNoContent[Comment](_, notPlainComment(id))
     )
 
   def editIssueComment(
@@ -1572,8 +1582,12 @@ object GiteaRequests:
       GiteaEndpoints.issueEditComment,
       List("repos", owner, repo, "issues", "comments", id.toString),
       body.toJson,
-      GiteaResponseMapper.decodeJson[Comment]
+      GiteaResponseMapper.decodeJsonUnlessNoContent[Comment](_, notPlainComment(id))
     )
+
+  /** Gitea answers 204 for a comment id that exists but is not a plain comment (for example a label event). */
+  private def notPlainComment(id: Long): GiteaError =
+    GiteaError.DecodeError(s"comment $id is not a plain comment (204 No Content)", "")
 
   def deleteIssueComment(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
     delete(

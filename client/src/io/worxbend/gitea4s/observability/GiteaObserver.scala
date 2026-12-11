@@ -97,18 +97,20 @@ object GiteaObserver:
     */
   val logging: GiteaObserver = new GiteaObserver:
     def onComplete(event: RequestEvent): UIO[Unit] =
-      val e = event.endpoint
-      val ms = event.duration.toMillis
+      // The label is built inside each lazy log message, so it costs nothing
+      // when the level is disabled.
+      val endpoint = event.endpoint
+      val elapsedMillis = event.duration.toMillis
       val retries = if event.retried then s" after ${event.attempts} attempts" else ""
       event.outcome match
         case RequestOutcome.Success =>
-          ZIO.logDebug(s"gitea4s ${e.method} ${e.path} (${e.operationId}) succeeded in ${ms}ms$retries")
+          ZIO.logDebug(s"${requestLabel(endpoint)} succeeded in ${elapsedMillis}ms$retries")
         case RequestOutcome.Failure(error) =>
           val status = event.status.fold("")(code => s" status=$code")
-          ZIO.logWarning(
-            s"gitea4s ${e.method} ${e.path} (${e.operationId}) failed in ${ms}ms$retries$status: " +
-              describe(error)
-          )
+          ZIO.logWarning(s"${requestLabel(endpoint)} failed in ${elapsedMillis}ms$retries$status: ${describe(error)}")
+
+  private def requestLabel(endpoint: GiteaEndpoint): String =
+    s"gitea4s ${endpoint.method} ${endpoint.path} (${endpoint.operationId})"
 
   /** Names a failure precisely enough to act on, and nothing more.
     *
@@ -125,7 +127,10 @@ object GiteaObserver:
     error match
       case GiteaError.TransportError(cause) => s"TransportError(${cause.getClass.getSimpleName})"
       case GiteaError.ServerError(status, _) => s"ServerError($status)"
-      case other => other.getClass.getSimpleName
+      case other: (GiteaError.BadRequest | GiteaError.Unauthorized | GiteaError.Forbidden | GiteaError.NotFound |
+            GiteaError.MethodNotAllowed | GiteaError.Conflict | GiteaError.PreconditionFailed |
+            GiteaError.UnprocessableEntity | GiteaError.Locked | GiteaError.RateLimited | GiteaError.DecodeError) =>
+        other.getClass.getSimpleName
 
   /** Latency buckets, in milliseconds.
     *

@@ -1,16 +1,16 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
-import io.worxbend.gitea4s.model.{Auth, IssueAssigneesOption}
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
+import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.model.IssueAssigneesOption
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Method, StatusCode}
-import zio.{Chunk, Task}
+import zio.Chunk
 import zio.test.*
 
 object IssueAssigneesSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
   private val assignees = IssueAssigneesOption(Chunk("alice", "bob"))
 
   def spec =
@@ -88,7 +88,7 @@ object IssueAssigneesSpec extends ZIOSpecDefault:
         )
       },
       test("the versioned facade reaches the new assignee write") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.method == Method.POST)
           .thenRespond(ResponseStub.adjust("""{"number":12}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)

@@ -6,13 +6,13 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GeneratedOrgsRequests
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.contract
-import zio.IO
+import zio.{Chunk, IO}
 
 trait LiveOrgsOperations extends OrgsOperations:
   protected def config: GiteaConfig
   protected def executor: GiteaRequestExecutor
 
-  override def orgGetAll(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Organization]] =
+  override def orgGetAll(page: Option[Int], limit: Option[Int]): IO[GiteaError, Chunk[contract.Organization]] =
     executor.send(GeneratedOrgsRequests.orgGetAll(config, page, limit))
 
   override def orgCreate(body: contract.CreateOrgOption): IO[GiteaError, contract.Organization] =
@@ -24,7 +24,12 @@ trait LiveOrgsOperations extends OrgsOperations:
   override def orgEdit(org: String, body: contract.EditOrgOption): IO[GiteaError, contract.Organization] =
     executor.send(GeneratedOrgsRequests.orgEdit(config, org, body))
 
-  override def orgListActivityFeeds(org: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Activity]] =
+  override def orgListActivityFeeds(
+      org: String,
+      date: Option[String],
+      page: Option[Int],
+      limit: Option[Int]
+  ): IO[GiteaError, Chunk[contract.Activity]] =
     executor.send(GeneratedOrgsRequests.orgListActivityFeeds(config, org, date, page, limit))
 
   override def orgUpdateAvatar(org: String, body: contract.UpdateUserAvatarOption): IO[GiteaError, Unit] =
@@ -33,19 +38,23 @@ trait LiveOrgsOperations extends OrgsOperations:
   override def orgDeleteAvatar(org: String): IO[GiteaError, Unit] =
     executor.send(GeneratedOrgsRequests.orgDeleteAvatar(config, org))
 
-  override def organizationListBlocks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.User]] =
+  override def organizationListBlocks(
+      org: String,
+      page: Option[Int],
+      limit: Option[Int]
+  ): IO[GiteaError, Chunk[contract.User]] =
     executor.send(GeneratedOrgsRequests.organizationListBlocks(config, org, page, limit))
 
   override def organizationCheckUserBlock(org: String, username: String): IO[GiteaError, Unit] =
     executor.send(GeneratedOrgsRequests.organizationCheckUserBlock(config, org, username))
 
-  override def organizationBlockUser(org: String, username: String, note: Option[String] = None): IO[GiteaError, Unit] =
+  override def organizationBlockUser(org: String, username: String, note: Option[String]): IO[GiteaError, Unit] =
     executor.send(GeneratedOrgsRequests.organizationBlockUser(config, org, username, note))
 
   override def organizationUnblockUser(org: String, username: String): IO[GiteaError, Unit] =
     executor.send(GeneratedOrgsRequests.organizationUnblockUser(config, org, username))
 
-  override def orgListHooks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Hook]] =
+  override def orgListHooks(org: String, page: Option[Int], limit: Option[Int]): IO[GiteaError, Chunk[contract.Hook]] =
     executor.send(GeneratedOrgsRequests.orgListHooks(config, org, page, limit))
 
   override def orgCreateHook(org: String, body: contract.CreateHookOption): IO[GiteaError, contract.Hook] =
@@ -60,7 +69,11 @@ trait LiveOrgsOperations extends OrgsOperations:
   override def orgEditHook(org: String, id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook] =
     executor.send(GeneratedOrgsRequests.orgEditHook(config, org, id, body))
 
-  override def orgListLabels(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Label]] =
+  override def orgListLabels(
+      org: String,
+      page: Option[Int],
+      limit: Option[Int]
+  ): IO[GiteaError, Chunk[contract.Label]] =
     executor.send(GeneratedOrgsRequests.orgListLabels(config, org, page, limit))
 
   override def orgCreateLabel(org: String, body: contract.CreateLabelOption): IO[GiteaError, contract.Label] =
@@ -93,11 +106,17 @@ trait LiveOrgsOperations extends OrgsOperations:
   override def renameOrg(org: String, body: contract.RenameOrgOption): IO[GiteaError, Unit] =
     executor.send(GeneratedOrgsRequests.renameOrg(config, org, body))
 
-  override def orgListTeams(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Team]] =
+  override def orgListTeams(org: String, page: Option[Int], limit: Option[Int]): IO[GiteaError, Chunk[contract.Team]] =
     executor.send(GeneratedOrgsRequests.orgListTeams(config, org, page, limit))
 
   override def orgCreateTeam(org: String, body: contract.CreateTeamOption): IO[GiteaError, contract.Team] =
     executor.send(GeneratedOrgsRequests.orgCreateTeam(config, org, body))
 
-  override def teamSearch(org: String, q: Option[String] = None, includeDesc: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.TeamSearchResult] =
+  override def teamSearch(
+      org: String,
+      q: Option[String],
+      includeDesc: Option[Boolean],
+      page: Option[Int],
+      limit: Option[Int]
+  ): IO[GiteaError, contract.TeamSearchResult] =
     executor.send(GeneratedOrgsRequests.teamSearch(config, org, q, includeDesc, page, limit))

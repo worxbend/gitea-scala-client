@@ -5,6 +5,15 @@ import zio.json.*
 
 import java.util.concurrent.ConcurrentHashMap
 
+/** One page of a paginated Gitea list response.
+  *
+  * @param data the items on this page; the last page may hold fewer than `pageSize`
+  * @param totalCount the total number of items across all pages, from the `X-Total-Count` header when Gitea sends it
+  * @param page the 1-based page number that was requested
+  * @param pageSize the page size that was requested, not the number of items returned
+  * @param hasNext whether another page follows: a `Link` header `next` relation, or a
+  *   non-empty page whose items so far fall short of `totalCount`
+  */
 final case class Page[A](
     data: Chunk[A],
     totalCount: Option[Long],

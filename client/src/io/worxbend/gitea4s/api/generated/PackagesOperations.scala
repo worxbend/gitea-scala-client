@@ -2,24 +2,48 @@ package io.worxbend.gitea4s.api.generated
 
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
-import zio.IO
+import zio.{Chunk, IO}
 
+/** Generated Gitea operations.
+  *
+  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
+  * non-success status, on a transport failure or timeout, and on a body that does not decode.
+  * A GET that fails with a retryable error is retried up to `GiteaConfig.maxRetries` times;
+  * other methods are sent once.
+  */
 trait PackagesOperations:
-  /** Gets all packages of an owner. `GET /packages/{owner}`; fails with GiteaError on a non-success status. */
-  def listPackages(owner: String, page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.PackageType] = None, q: Option[String] = None): IO[GiteaError, zio.Chunk[contract.Package]]
-  /** Gets all versions of a package. `GET /packages/{owner}/{type}/{name}`; fails with GiteaError on a non-success status. */
-  def listPackageVersions(owner: String, `type`: String, name: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, zio.Chunk[contract.Package]]
-  /** Delete a package. `DELETE /packages/{owner}/{type}/{name}`; fails with GiteaError on a non-success status. */
+  /** Gets all packages of an owner. `GET /packages/{owner}`. */
+  def listPackages(
+      owner: String,
+      page: Option[Int] = None,
+      limit: Option[Int] = None,
+      `type`: Option[contract.PackageType] = None,
+      q: Option[String] = None
+  ): IO[GiteaError, Chunk[contract.Package]]
+  /** Gets all versions of a package. `GET /packages/{owner}/{type}/{name}`. */
+  def listPackageVersions(
+      owner: String,
+      `type`: String,
+      name: String,
+      page: Option[Int] = None,
+      limit: Option[Int] = None
+  ): IO[GiteaError, Chunk[contract.Package]]
+  /** Delete a package. `DELETE /packages/{owner}/{type}/{name}`. */
   def deletePackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit]
-  /** Gets the latest version of a package. `GET /packages/{owner}/{type}/{name}/-/latest`; fails with GiteaError on a non-success status. */
+  /** Gets the latest version of a package. `GET /packages/{owner}/{type}/{name}/-/latest`. */
   def getLatestPackageVersion(owner: String, `type`: String, name: String): IO[GiteaError, contract.Package]
-  /** Link a package to a repository. `POST /packages/{owner}/{type}/{name}/-/link/{repo_name}`; fails with GiteaError on a non-success status. */
+  /** Link a package to a repository. `POST /packages/{owner}/{type}/{name}/-/link/{repo_name}`. */
   def linkPackage(owner: String, `type`: String, name: String, repoName: String): IO[GiteaError, Unit]
-  /** Unlink a package from a repository. `POST /packages/{owner}/{type}/{name}/-/unlink`; fails with GiteaError on a non-success status. */
+  /** Unlink a package from a repository. `POST /packages/{owner}/{type}/{name}/-/unlink`. */
   def unlinkPackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit]
-  /** Gets a package. `GET /packages/{owner}/{type}/{name}/{version}`; fails with GiteaError on a non-success status. */
+  /** Gets a package. `GET /packages/{owner}/{type}/{name}/{version}`. */
   def getPackage(owner: String, `type`: String, name: String, version: String): IO[GiteaError, contract.Package]
-  /** Delete a package version. `DELETE /packages/{owner}/{type}/{name}/{version}`; fails with GiteaError on a non-success status. */
+  /** Delete a package version. `DELETE /packages/{owner}/{type}/{name}/{version}`. */
   def deletePackageVersion(owner: String, `type`: String, name: String, version: String): IO[GiteaError, Unit]
-  /** Gets all files of a package. `GET /packages/{owner}/{type}/{name}/{version}/files`; fails with GiteaError on a non-success status. */
-  def listPackageFiles(owner: String, `type`: String, name: String, version: String): IO[GiteaError, zio.Chunk[contract.PackageFile]]
+  /** Gets all files of a package. `GET /packages/{owner}/{type}/{name}/{version}/files`. */
+  def listPackageFiles(
+      owner: String,
+      `type`: String,
+      name: String,
+      version: String
+  ): IO[GiteaError, Chunk[contract.PackageFile]]

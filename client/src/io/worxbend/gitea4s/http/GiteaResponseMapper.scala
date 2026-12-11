@@ -9,8 +9,10 @@ import zio.Chunk
 import zio.json.*
 
 import java.nio.charset.StandardCharsets
-import java.time.format.DateTimeFormatter
-import java.time.{Instant, ZonedDateTime}
+import java.time.format.{DateTimeFormatter, DateTimeFormatterBuilder}
+import java.time.temporal.ChronoField
+import java.time.{Instant, LocalDate, LocalDateTime, ZoneOffset, ZonedDateTime}
+import java.util.Locale
 import scala.util.Try
 
 object GiteaResponseMapper:
@@ -41,6 +43,17 @@ object GiteaResponseMapper:
   /** A write only succeeds with the status its endpoint promises. */
   def decodeJsonAt[A: JsonDecoder](response: Response[String], status: StatusCode): Either[GiteaError, A] =
     if response.code == status then decodeJson[A](response) else Left(toError(response))
+
+  /** `decodeJson`, except that a 204 becomes `noContentError` instead of a decode failure on an empty body.
+    *
+    * For endpoints that document 204 as "this resource exists but has no
+    * representation here", such as a comment that is not a plain comment.
+    */
+  private[gitea4s] def decodeJsonUnlessNoContent[A: JsonDecoder](
+      response: Response[String],
+      noContentError: => GiteaError
+  ): Either[GiteaError, A] =
+    if response.code == StatusCode.NoContent then Left(noContentError) else decodeJson[A](response)
 
   def decodeUnit(response: Response[String]): Either[GiteaError, Unit] =
     if response.isSuccess then Right(()) else Left(toError(response))
@@ -142,7 +155,8 @@ object GiteaResponseMapper:
   /** Maps a failed response, anchoring any relative `Retry-After` delay to `now`. */
   private[gitea4s] def toError(response: Response[String], now: Instant): GiteaError =
     val body = truncate(response.body)
-    val message = errorMessage(response)
+    // Lazy: 429 and the ServerError fallback carry no message, so they skip the JSON parse.
+    lazy val message = errorMessage(response)
 
     response.code.code match
       case 400 => GiteaError.BadRequest(message, body)
@@ -191,8 +205,29 @@ object GiteaResponseMapper:
       .flatMap(_.toLongOption)
       .flatMap(seconds => Try(now.plusSeconds(seconds)).toOption)
 
+  /** RFC 9110 HTTP-date: IMF-fixdate first, then the obsolete rfc850 and asctime forms recipients must accept.
+    *
+    * The fallbacks use `Locale.US` because the JDK root locale abbreviates full day names.
+    */
   private def parseHttpDate(value: String): Option[Instant] =
     Try(ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant).toOption
+      .orElse(parseUtcDateTime(value, rfc850DateFormat))
+      .orElse(parseUtcDateTime(value, asctimeDateFormat))
+
+  private def parseUtcDateTime(value: String, format: DateTimeFormatter): Option[Instant] =
+    Try(LocalDateTime.parse(value, format).toInstant(ZoneOffset.UTC)).toOption
+
+  /** `Sunday, 06-Nov-94 08:49:37 GMT`; two-digit years 70-99 read as 19xx, 00-69 as 20xx. */
+  private val rfc850DateFormat: DateTimeFormatter =
+    DateTimeFormatterBuilder()
+      .appendPattern("EEEE, dd-MMM-")
+      .appendValueReduced(ChronoField.YEAR, 2, 2, LocalDate.of(1970, 1, 1))
+      .appendPattern(" HH:mm:ss 'GMT'")
+      .toFormatter(Locale.US)
+
+  /** `Sun Nov  6 08:49:37 1994`, always UTC. */
+  private val asctimeDateFormat: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE MMM ppd HH:mm:ss uuuu", Locale.US)
 
   /** The server's explanation of a failure, bounded like the body it came from.
     *
@@ -201,20 +236,38 @@ object GiteaResponseMapper:
     */
   private def errorMessage(response: Response[String]): String =
     truncate(
-      response.body.fromJson[GiteaErrorPayload].toOption.flatMap(_.message)
-        .orElse(response.header("message"))
-        .getOrElse(response.statusText)
+      nonBlank(response.body.fromJson[GiteaErrorPayload].toOption.flatMap(_.message))
+        .orElse(nonBlank(response.header("message")))
+        // The JDK backend leaves statusText empty, so the status code is the last resort.
+        .orElse(nonBlank(Option(response.statusText)))
+        .getOrElse(s"HTTP ${response.code.code}")
     )
 
+  private def nonBlank(candidate: Option[String]): Option[String] =
+    candidate.filter(_.trim.nonEmpty)
+
+  /** Cuts at the limit, never between the two halves of a surrogate pair. */
   private def truncate(body: String): String =
-    if body.length <= errorBodyLimitChars then body else body.take(errorBodyLimitChars)
+    if body.length <= errorBodyLimitChars then body
+    else
+      val splitsSurrogatePair = Character.isHighSurrogate(body.charAt(errorBodyLimitChars - 1))
+      body.substring(0, if splitsSurrogatePair then errorBodyLimitChars - 1 else errorBodyLimitChars)
 
   private def bytesResponseAsString(response: Response[Array[Byte]]): Response[String] =
     // Decode only as much of a binary error body as will be kept, so a failed
     // archive download does not materialise a second full copy as a String.
     val bytes = response.body
-    val kept = if bytes.length <= errorBodyLimitBytes then bytes else bytes.take(errorBodyLimitBytes)
-    response.copy(body = String(kept, StandardCharsets.UTF_8))
+    val keptLength =
+      if bytes.length <= errorBodyLimitBytes then bytes.length
+      else utf8BoundaryAtOrBefore(bytes, errorBodyLimitBytes)
+    response.copy(body = String(bytes, 0, keptLength, StandardCharsets.UTF_8))
+
+  /** The largest index `<= limit` that does not split a UTF-8 sequence; `bytes` must be longer than `limit`. */
+  private def utf8BoundaryAtOrBefore(bytes: Array[Byte], limit: Int): Int =
+    Iterator.iterate(limit)(_ - 1).find(index => index == 0 || !isUtf8Continuation(bytes(index))).getOrElse(0)
+
+  private def isUtf8Continuation(byte: Byte): Boolean =
+    (byte & 0xc0) == 0x80
 
   /** Whether another page exists, judged from what actually arrived.
     *
@@ -260,6 +313,7 @@ object GiteaResponseMapper:
 
   private final case class UserSearchResults(
       data: Option[Chunk[User]] = None,
+      // Unread, but its accessors are in the bytecode API baseline, so it stays.
       ok: Option[Boolean] = None
   )
 

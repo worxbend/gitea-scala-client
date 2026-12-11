@@ -1,14 +1,14 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import io.worxbend.gitea4s.model.{CreateBranchRepoOption, CreateForkOption, CreateRepoOption, EditRepoOption, TransferRepoOption}
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
-import zio.{Chunk, Task}
+import zio.Chunk
 import zio.test.*
 
 object RepositoryLifecycleSpec extends ZIOSpecDefault:
@@ -33,7 +33,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           stringBody(request) == """{"name":"new-repo","auto_init":true}""",
           !built.retryable,
           createdResult.map(_.name) == Right(Some("new-repo")),
-          conflictResult.left.exists(_.isInstanceOf[GiteaError.Conflict])
+          conflictResult == Left(GiteaError.Conflict("already exists", """{"message":"already exists"}"""))
         )
       },
       test("creates an organization repository through modern and legacy paths") {
@@ -92,7 +92,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           !built.retryable,
           successResult == Right(()),
           loginResult.isLeft,
-          missingResult.left.exists(_.isInstanceOf[GiteaError.NotFound])
+          missingResult == Left(GiteaError.NotFound("Not Found", ""))
         )
       },
       test("forks a repository using the organization option and 202 response") {
@@ -108,7 +108,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           request.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/forks",
           stringBody(request) == """{"organization":"org/name"}""",
           result.map(_.name) == Right(Some("repo")),
-          conflictResult.left.exists(_.isInstanceOf[GiteaError.Conflict])
+          conflictResult == Left(GiteaError.Conflict("exists", """{"message":"exists"}"""))
         )
       },
       test("creates a branch from a ref and deletes an escaped branch name") {
@@ -136,8 +136,8 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           deleteRequest.body == NoBody,
           createResult.map(_.name) == Right(Some("release/next")),
           deleteResult == Right(()),
-          conflictResult.left.exists(_.isInstanceOf[GiteaError.Conflict]),
-          archivedResult.left.exists(_.isInstanceOf[GiteaError.Locked])
+          conflictResult == Left(GiteaError.Conflict("branch exists", """{"message":"branch exists"}""")),
+          archivedResult == Left(GiteaError.Locked("archived", """{"message":"archived"}"""))
         )
       },
       test("requests ownership transfer with the team IDs and only accepts 202") {
@@ -156,7 +156,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
           stringBody(request) == """{"new_owner":"new-owner","team_ids":[3,5]}""",
           !built.retryable,
           successResult.map(_.name) == Right(Some("repo/one")),
-          deniedResult.left.exists(_.isInstanceOf[GiteaError.Forbidden])
+          deniedResult == Left(GiteaError.Forbidden("forbidden", """{"message":"forbidden"}"""))
         )
       },
       test("accepts or rejects transfers using no-body POSTs and their distinct success statuses") {
@@ -185,7 +185,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
         )
       },
       test("versioned facade reaches repository and organization writes") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.uri.path.endsWith(List("user", "repos")))
           .thenRespond(ResponseStub.adjust("""{"name":"new-repo"}""", StatusCode.Created))
           .whenRequestMatches(_.uri.path.endsWith(List("orgs", "team", "repos")))
@@ -198,7 +198,7 @@ object RepositoryLifecycleSpec extends ZIOSpecDefault:
         yield assertTrue(own.name.contains("new-repo"), org.name.contains("new-repo"))
       },
       test("versioned facade reaches transfer request, acceptance, and rejection") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenRequestMatches(_.uri.path.endsWith(List("transfer", "accept")))
           .thenRespond(ResponseStub.adjust("""{"name":"repo"}""", StatusCode.Accepted))
           .whenRequestMatches(_.uri.path.endsWith(List("transfer", "reject")))

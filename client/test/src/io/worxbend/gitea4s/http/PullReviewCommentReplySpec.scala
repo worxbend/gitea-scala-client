@@ -1,17 +1,14 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
+import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Method, StatusCode}
-import zio.Task
 import zio.test.*
 
 object PullReviewCommentReplySpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-
   def spec =
     suite("pull review comment replies")(
       test("posts only a reply body and decodes the created comment") {
@@ -41,7 +38,7 @@ object PullReviewCommentReplySpec extends ZIOSpecDefault:
         )
       },
       test("replies through the versioned client") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenAnyRequest.thenRespond(ResponseStub.adjust("""{"id":43}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
 

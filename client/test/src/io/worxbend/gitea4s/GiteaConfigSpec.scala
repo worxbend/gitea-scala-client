@@ -5,6 +5,7 @@ import sttp.model.Uri
 import zio.ZIO
 import zio.test.*
 
+import java.util.Locale
 import scala.concurrent.duration.*
 
 object GiteaConfigSpec extends ZIOSpecDefault:
@@ -279,9 +280,8 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
       },
       test("builds the basic-auth header the way HTTP specifies") {
-        // `Auth.Basic` header construction had no hermetic assertion at all —
-        // only the live integration suite would have caught a wrong encoding,
-        // and only as a 401.
+        // Pins the encoding hermetically: otherwise only the live integration
+        // suite would catch a wrong one, and only as a 401.
         val expected =
           "Basic " + java.util.Base64.getEncoder.encodeToString("alice:hunter2".getBytes("UTF-8"))
         val config = GiteaConfig.withBasic(Uri.unsafeParse("https://gitea.example"), "alice", "hunter2")
@@ -290,10 +290,9 @@ object GiteaConfigSpec extends ZIOSpecDefault:
       },
       test("rejects a HOCON duration written without a unit") {
         // Typesafe Config reads a bare number in duration position as
-        // milliseconds, so `timeout = 30` used to parse as 30ms and give every
-        // request a 30-millisecond budget. The identical GITEA_TIMEOUT=30 was
-        // rejected, so the same text meant two different things and the wrong
-        // one was silent.
+        // milliseconds, so `timeout = 30` would give every request a
+        // 30-millisecond budget. GITEA_TIMEOUT=30 is rejected, so HOCON must
+        // reject it too: the same text must not mean two different things.
         val bare = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", token = "t", timeout = 30 }"""
         )
@@ -343,14 +342,35 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
       },
       test("rejects a setting spelled the way the environment spells it") {
-        // `maxRetries` is simply a different key from `max-retries`, so it used
-        // to be read by nobody: the config loaded and the setting did nothing.
+        // `maxRetries` is a different key from `max-retries`, so accepting it
+        // would load the config and silently ignore the setting.
         val result = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", token = "t", maxRetries = 9 }"""
         )
         val message = result.left.toOption.map(_.toString).getOrElse("")
 
         assertTrue(result.isLeft, message.contains("maxRetries"), message.contains("max-retries"))
+      },
+      test("catches a near-miss key containing I under a Turkish default locale") {
+        // Default-locale lowercasing turns 'I' into a dotless 'ı' under tr-TR,
+        // so `MAX_RETRIES` would no longer collapse onto `max-retries`.
+        val effect =
+          ZIO.acquireReleaseWith(
+            ZIO.succeed(Locale.getDefault).tap(_ => ZIO.succeed(Locale.setDefault(Locale.forLanguageTag("tr-TR"))))
+          )(original => ZIO.succeed(Locale.setDefault(original)))(_ =>
+            ZIO.succeed(
+              GiteaConfig.fromTypesafeString(
+                """gitea4s { url = "https://gitea.example", token = "t", MAX_RETRIES = 9 }"""
+              )
+            )
+          )
+
+        for result <- effect
+        yield assertTrue(
+          result == Left(
+            GiteaConfigError.InvalidConfig("gitea4s.MAX_RETRIES", "is not a known setting; did you mean 'max-retries'?")
+          )
+        )
       },
       test("leaves a genuinely unrelated key alone") {
         // Applications legitimately keep their own settings beside these, so
@@ -494,6 +514,17 @@ object GiteaConfigSpec extends ZIOSpecDefault:
 
         assertTrue(!rendered.contains("hunter2"), rendered.contains("alice"))
       },
+      test("redacts userinfo in a programmatic base URL from toString") {
+        val withUserInfo = Uri.parse("https://alice:hunter2@gitea.example/root").toOption.get
+        val config = GiteaConfig.anonymous(withUserInfo)
+        val rendered = config.toString
+
+        assertTrue(
+          !rendered.contains("hunter2"),
+          rendered.contains("gitea.example/root"),
+          config.baseUrl == withUserInfo
+        )
+      },
       test("builder methods produce the same config as copy") {
         val config = GiteaConfig.withToken(uri, "t")
 
@@ -543,6 +574,6 @@ object GiteaConfigSpec extends ZIOSpecDefault:
 
         assertTrue(result == Left(GiteaConfigError.InvalidConfig("gitea4s.max-retries", "must be zero or a positive integer")))
       }
-    )
+    ) @@ TestAspect.sequential
 
   private lazy val uri: Uri = Uri.parse("https://gitea.example/root").toOption.get

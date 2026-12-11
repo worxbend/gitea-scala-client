@@ -6,8 +6,6 @@ import zio.json.*
 import zio.json.ast.Json
 import zio.test.*
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path, Paths}
 import java.time.Instant
 import java.util.concurrent.{Callable, CountDownLatch, Executors, TimeUnit}
 
@@ -25,14 +23,9 @@ object CoreModelsSpec extends ZIOSpecDefault:
 
   /** The field names each schema declares in the 1.26.2 reference.
     *
-    * Wire field names used to live in three places: the vendored spec, the
-    * `@jsonField` annotations on the models, and a hand-typed copy of the spec
-    * in this file. The test compared the second copy against the third and
-    * never against the first, so two copies that were wrong in the same way —
-    * or a Gitea release that moved on — passed green.
-    *
-    * Reading the spec removes the third copy. Scoped to the `definitions:`
-    * block on purpose: `Attachment` is declared both there and again under
+    * Read from the vendored spec rather than a hand-typed copy, so the `@jsonField` annotations on the models are
+    * checked against the contract itself: a copy can be wrong in the same way as the models, or fall behind a Gitea
+    * release. Scoped to the `definitions:` block on purpose: `Attachment` is declared both there and again under
     * `responses:`, and an unscoped search finds the wrong one.
     */
   private lazy val swaggerDefinitionFields: Map[String, Set[String]] =
@@ -42,7 +35,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
     definitionFields("gitea-v1.27.3.yaml")
 
   private def definitionFields(document: String): Map[String, Set[String]] =
-    val lines = Files.readString(swaggerPath(document), StandardCharsets.UTF_8).linesIterator.toVector
+    val lines = VendoredSpecs.read(document).linesIterator.toVector
     val start = lines.indexWhere(_ == "definitions:")
     val end =
       lines.indexWhere(line => line.nonEmpty && !line.head.isWhitespace, start + 1) match
@@ -74,17 +67,6 @@ object CoreModelsSpec extends ZIOSpecDefault:
 
   private def indentation(line: String): Int =
     line.takeWhile(_ == ' ').length
-
-  /** Finds the vendored spec by walking up from the working directory, the
-    * same way `GiteaEndpointAuditSpec` does, so the suite runs from any module.
-    */
-  private def swaggerPath(document: String): Path =
-    Iterator
-      .iterate(Paths.get("").toAbsolutePath)(_.getParent)
-      .takeWhile(_ != null)
-      .map(_.resolve(document))
-      .find(Files.isRegularFile(_))
-      .getOrElse(throw IllegalStateException(s"Cannot find $document"))
 
   private val schemaFieldChecklist = List(
     SchemaFieldChecklist(
@@ -2190,6 +2172,8 @@ object CoreModelsSpec extends ZIOSpecDefault:
           edit.toJson == """{"due_date":"2026-07-03T00:00:00Z"}""",
           edit.toJson.fromJson[EditDeadlineOption] == Right(edit),
           EditDeadlineOption(dueDate = None).toJson == """{"due_date":null}""",
+          "{}".fromJson[EditDeadlineOption] == Right(EditDeadlineOption(dueDate = None)),
+          """{"due_date":null}""".fromJson[EditDeadlineOption] == Right(EditDeadlineOption(dueDate = None)),
           """{"due_date":null}""".fromJson[IssueDeadline] == Right(IssueDeadline(dueDate = None)),
           decodedDeadline == Right(IssueDeadline(dueDate = Some(due)))
         )

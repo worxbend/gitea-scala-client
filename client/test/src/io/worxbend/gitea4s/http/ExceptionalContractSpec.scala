@@ -1,16 +1,16 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
-import io.worxbend.gitea4s.model.{AttachmentUpload, Auth}
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
+import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.model.AttachmentUpload
+import io.worxbend.gitea4s.http.HttpSpecFixtures.config
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Method, StatusCode}
-import zio.{Chunk, Task}
+import zio.Chunk
 import zio.test.*
 
 object ExceptionalContractSpec extends ZIOSpecDefault:
-  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
   private val upload = AttachmentUpload("report.txt", Chunk[Byte](1, 2, 3))
 
   private def respond(body: String, code: StatusCode = StatusCode.Created) =
@@ -74,6 +74,13 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
           createdRelease.map(_.id) == Right(Some(9L))
         )
       },
+      test("control characters in the file name are percent-encoded, not written into the part headers") {
+        val hostile = AttachmentUpload("evil\r\nContent-Type: text/html.txt", Chunk[Byte](1))
+        val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, hostile).request
+        val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
+
+        assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="evil%0D%0AContent-Type: text/html.txt""""))
+      },
       test("artifact download preserves binary bytes and does not invent a JSON response") {
         val built = GiteaRequests.downloadArtifact(config, "space owner", "repo", "id/slash")
         val request = built.request
@@ -90,7 +97,7 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
         )
       },
       test("ordinary client reaches all three attachment routes") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenAnyRequest.thenRespond(ResponseStub.adjust("""{"id":3}""", StatusCode.Created))
         val client = GiteaClient.fromBackend(config, backend)
         for
@@ -100,7 +107,7 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
         yield assertTrue(issue.id.contains(3L), comment.id.contains(3L), release.id.contains(3L))
       },
       test("generated namespaces execute through the ordinary client") {
-        val backend = BackendStub[Task](new RIOMonadAsyncError[Any])
+        val backend = taskStub
           .whenAnyRequest.thenRespond(ResponseStub.adjust("[]"))
         val client = GiteaClient.fromBackend(config, backend)
         for

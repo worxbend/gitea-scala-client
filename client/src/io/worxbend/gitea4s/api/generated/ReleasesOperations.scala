@@ -4,16 +4,38 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.contract
 import zio.IO
 
+/** Generated Gitea operations.
+  *
+  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
+  * non-success status, on a transport failure or timeout, and on a body that does not decode.
+  * A GET that fails with a retryable error is retried up to `GiteaConfig.maxRetries` times;
+  * other methods are sent once.
+  */
 trait ReleasesOperations:
-  /** Create a release. `POST /repos/{owner}/{repo}/releases`; fails with GiteaError on a non-success status. */
-  def repoCreateRelease(owner: String, repo: String, body: contract.CreateReleaseOption): IO[GiteaError, contract.Release]
-  /** Delete a release by tag name. `DELETE /repos/{owner}/{repo}/releases/tags/{tag}`; fails with GiteaError on a non-success status. */
+  /** Create a release. `POST /repos/{owner}/{repo}/releases`. */
+  def repoCreateRelease(
+      owner: String,
+      repo: String,
+      body: contract.CreateReleaseOption
+  ): IO[GiteaError, contract.Release]
+  /** Delete a release by tag name. `DELETE /repos/{owner}/{repo}/releases/tags/{tag}`. */
   def repoDeleteReleaseByTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit]
-  /** Delete a release. `DELETE /repos/{owner}/{repo}/releases/{id}`; fails with GiteaError on a non-success status. */
+  /** Delete a release. `DELETE /repos/{owner}/{repo}/releases/{id}`. */
   def repoDeleteRelease(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
-  /** Update a release. `PATCH /repos/{owner}/{repo}/releases/{id}`; fails with GiteaError on a non-success status. */
-  def repoEditRelease(owner: String, repo: String, id: Long, body: contract.EditReleaseOption): IO[GiteaError, contract.Release]
-  /** Delete a release attachment. `DELETE /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`; fails with GiteaError on a non-success status. */
+  /** Update a release. `PATCH /repos/{owner}/{repo}/releases/{id}`. */
+  def repoEditRelease(
+      owner: String,
+      repo: String,
+      id: Long,
+      body: contract.EditReleaseOption
+  ): IO[GiteaError, contract.Release]
+  /** Delete a release attachment. `DELETE /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`. */
   def repoDeleteReleaseAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]
-  /** Edit a release attachment. `PATCH /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`; fails with GiteaError on a non-success status. */
-  def repoEditReleaseAttachment(owner: String, repo: String, id: Long, attachmentId: Long, body: contract.EditAttachmentOptions): IO[GiteaError, contract.Attachment]
+  /** Edit a release attachment. `PATCH /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`. */
+  def repoEditReleaseAttachment(
+      owner: String,
+      repo: String,
+      id: Long,
+      attachmentId: Long,
+      body: contract.EditAttachmentOptions
+  ): IO[GiteaError, contract.Attachment]

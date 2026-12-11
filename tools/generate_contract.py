@@ -227,15 +227,13 @@ def generate_model_tests() -> None:
     legacy_cases = []
     for name in ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo"):
         schema = SPEC["definitions"][name]
-        fixture = json.dumps(json.dumps(sample_value(schema, frozenset({name})), separators=(",", ":")))
-        expected = "Set(" + ", ".join(json.dumps(field) for field in schema["properties"]) + ")"
+        fixture = scala_string(sample_value(schema, frozenset({name})))
+        expected = packed("Set", [json.dumps(field) for field in schema["properties"]], 8)
         legacy_cases.append(
             f'      test("{name}") {{\n'
-            f'        val decoded = {fixture}.fromJson[{name}]\n'
-            f'        val fields = decoded.toOption.flatMap(_.toJson.fromJson[Json].toOption).collect {{\n'
-            f'          case Json.Obj(values) => values.map(_._1).toSet\n'
-            f'        }}\n'
-            f'        assertTrue(fields.contains({expected}))\n'
+            f'        val json = {fixture}\n'
+            f'        val expected = {expected}\n'
+            f'        assertTrue(roundTripFields[{name}](json).contains(expected))\n'
             f'      }}'
         )
     legacy_text = (
@@ -244,6 +242,10 @@ def generate_model_tests() -> None:
         "import zio.json.ast.Json\n"
         "import zio.test.*\n\n"
         "object ExistingContractModelsSpec extends ZIOSpecDefault:\n"
+        "  private def roundTripFields[A: JsonCodec](json: String): Option[Set[String]] =\n"
+        "    json.fromJson[A].toOption.flatMap(_.toJson.fromJson[Json].toOption).collect {\n"
+        "      case Json.Obj(values) => values.map(_._1).toSet\n"
+        "    }\n\n"
         "  def spec =\n"
         '    suite("handwritten response models retain every current field")('\
         "\n" + ",\n".join(legacy_cases) + "\n    )\n"
@@ -251,6 +253,23 @@ def generate_model_tests() -> None:
     (tests.parent / "ExistingContractModelsSpec.scala").write_text(legacy_text)
     generate_redaction_tests(tests)
     generate_null_tolerance_tests(tests)
+
+
+def packed(head: str, items: list[str], indent: int) -> str:
+    """`head(items...)` on one line when it fits, else items filled into lines of at most MAX_LINE."""
+    one_line = f"{head}({', '.join(items)})"
+    if indent + len(one_line) <= MAX_LINE:
+        return one_line
+    inner = " " * (indent + 2)
+    lines: list[str] = []
+    for item in items:
+        candidate = f"{lines[-1]} {item}," if lines else ""
+        if lines and len(candidate) <= MAX_LINE:
+            lines[-1] = candidate
+        else:
+            lines.append(f"{inner}{item},")
+    lines[-1] = lines[-1].rstrip(",")
+    return f"{head}(\n" + "\n".join(lines) + f"\n{' ' * indent})"
 
 
 REDACTION_SENTINEL = "s3cr3t"
@@ -415,18 +434,41 @@ def argument_type(p: dict) -> str:
     return tpe
 
 
-def args_for(operation: dict) -> list[tuple[str, str]]:
+@dataclass(frozen=True)
+class Arg:
+    """One generated method parameter; `default` is emitted only where the API declares it."""
+
+    name: str
+    tpe: str
+    default: str | None = None
+
+    def declared(self) -> str:
+        """The parameter with its default, as the public API declares it."""
+        return f"{self.bare()} = {self.default}" if self.default is not None else self.bare()
+
+    def bare(self) -> str:
+        """The parameter without its default, as an override restates it."""
+        return f"{self.name}: {self.tpe}"
+
+
+def query_arg(operation: dict, p: dict) -> Arg:
+    enum_name = QUERY_ENUMS.get((operation["operationId"], p["name"]))
+    if enum_name is not None:
+        element = f"contract.{enum_name}"
+        tpe = f"List[{element}]" if p.get("type") == "array" else element
+        return Arg(identifier(p["name"]), f"Option[{tpe}]", "None")
+    if p.get("required"):
+        return Arg(identifier(p["name"]), argument_type(p))
+    return Arg(identifier(p["name"]), f"Option[{argument_type(p)}]", "None")
+
+
+def args_for(operation: dict) -> list[Arg]:
     paths, queries, body, form = parameters(operation)
-    args = [(identifier(p["name"]), argument_type(p)) for p in paths]
+    args = [Arg(identifier(p["name"]), argument_type(p)) for p in paths]
     if body is not None:
-        args.append(("body", argument_type(body)))
-    args.extend((identifier(p["name"]), argument_type(p)) for p in form)
-    args.extend((
-        identifier(p["name"]),
-        (f"Option[{'List[' if p.get('type') == 'array' else ''}contract.{QUERY_ENUMS[(operation['operationId'], p['name'])]}{']' if p.get('type') == 'array' else ''}] = None"
-         if (operation["operationId"], p["name"]) in QUERY_ENUMS
-         else argument_type(p) if p.get("required") else f"Option[{argument_type(p)}] = None")
-    ) for p in queries)
+        args.append(Arg("body", argument_type(body)))
+    args.extend(Arg(identifier(p["name"]), argument_type(p)) for p in form)
+    args.extend(query_arg(operation, p) for p in queries)
     return args
 
 
@@ -449,11 +491,13 @@ COMPARE_DECODER = (
 #   binary:      the response body is raw bytes, sent through GiteaRequests.binaryFromContract
 #   raw_body:    the body parameter is sent verbatim as text/plain instead of JSON
 #   fixture:     success body used by the generated wire spec
+#   expected:    decode result the wire spec expects for that fixture
 OPERATION_OVERRIDES: dict[str, dict] = {
     "repoCompareDiff": {
         "result": ("Either[contract.Compare, String]", COMPARE_DECODER),
         "accept": "if output.isDefined then Accept.TextPlain else Accept.Json",
         "fixture": "diff --git a/file b/file\n",
+        "expected": 'Right(Right("diff --git a/file b/file\\n"))',
     },
     "teamSearch": {
         "result": (
@@ -461,7 +505,7 @@ OPERATION_OVERRIDES: dict[str, dict] = {
             f"response => GiteaResponseMapper.decodeJsonAt[contract.TeamSearchResult](response, {STATUS}.Ok)",
         ),
     },
-    "downloadActionsRunJobLogs": {"result": ("zio.Chunk[Byte]", ""), "binary": True},
+    "downloadActionsRunJobLogs": {"result": ("Chunk[Byte]", ""), "binary": True},
     "repoGetEditorConfig": {
         "result": ("String", f"response => GiteaResponseMapper.decodeStringAt(response, {STATUS}.Ok)"),
         "fixture": "root = true\n",
@@ -492,7 +536,7 @@ def success(operation: dict) -> tuple[str, str]:
         return "String", f"response => GiteaResponseMapper.decodeStringAt(response, {status_literal(code)})"
     tpe = argument_type({"schema": schema})
     if schema.get("type") == "array":
-        tpe = f"zio.Chunk[{argument_type({'schema': schema['items']})}]"
+        tpe = f"Chunk[{argument_type({'schema': schema['items']})}]"
     allowed = " || ".join(f"response.code.code == {status}" for status, _ in nonempty)
     if len(typed) != len(nonempty):
         no_content = " || ".join(f"response.code.code == {status}" for status, s in typed if s is None)
@@ -607,38 +651,47 @@ def accept_expr(op: dict) -> str:
 
 def request_method(path: str, method: str, op: dict) -> str:
     method_name = identifier(op["operationId"])
-    params = ("config: GiteaConfig", *(f"{n}: {t}" for n, t in args_for(op)))
+    params = ("config: GiteaConfig", *(arg.declared() for arg in args_for(op)))
     result_type, decoder = success(op)
     signature = Call(f"def {method_name}", params, f": GiteaRequest[{result_type}] =", step=4)
     endpoint_ref = f"GeneratedEndpoints.{method_name}"
     if override(op, "binary"):
         call = Call("GiteaRequests.binaryFromContract", ("config", endpoint_ref, path_expr(path, op), query_expr(op)))
     else:
-        raw_body = override(op, "raw_body", False)
-        body = parameters(op)[2]
-        body_expr = "None" if body is None else ("Some(body)" if raw_body else "Some(body.toJson)")
-        content_type = "MediaType.TextPlain" if raw_body else "MediaType.ApplicationJson"
         call = Call(
             "GiteaRequests.fromContract",
-            ("config", endpoint_ref, path_expr(path, op), query_expr(op), body_expr, decoder, content_type, accept_expr(op)),
+            ("config", endpoint_ref, path_expr(path, op), query_expr(op), body_expr(op), decoder, *media_args(op)),
         )
     return f"  {render(signature, 2)}\n    {render(call, 4)}\n"
+
+
+def body_expr(op: dict) -> str:
+    if parameters(op)[2] is None:
+        return "None"
+    return "Some(body)" if override(op, "raw_body", False) else "Some(body.toJson)"
+
+
+def media_args(op: dict) -> tuple[str, ...]:
+    """Named content-type and accept arguments, omitted where fromContract's JSON defaults apply."""
+    content_type = "contentType = MediaType.TextPlain" if override(op, "raw_body", False) else None
+    accept = accept_expr(op)
+    return tuple(arg for arg in (content_type, None if accept == "Accept.Json" else f"accept = {accept}") if arg)
 
 
 def endpoint(path: str, method: str, op: dict) -> str:
     assert method in SUPPORTED_METHODS, f"{op['operationId']}: unsupported HTTP method {method}"
     name = identifier(op["operationId"])
-    params = op.get("parameters", [])
-    declared = ", ".join(
-        f'GiteaParameter("{p["name"]}", "{p["in"]}", required = {str(p.get("required", False)).lower()})'
-        for p in params
+    declared = tuple(
+        Call("GiteaParameter", (f'"{p["name"]}"', f'"{p["in"]}"', f'required = {str(p.get("required", False)).lower()}'))
+        for p in op.get("parameters", [])
     )
     response = next(r for s, r in op["responses"].items() if s.startswith("2"))
     label = response_label(response).replace("\n", " ").replace('"', '\\"')
-    return (
-        f'  val {name}: GiteaEndpoint = GiteaEndpoint("{method}", "{path}", "{op["operationId"]}", '
-        f'List({declared}), "{label}")\n'
+    value = Call(
+        f"val {name}: GiteaEndpoint = GiteaEndpoint",
+        (f'"{method}"', f'"{path}"', f'"{op["operationId"]}"', Call("List", declared), f'"{label}"'),
     )
+    return f"  {render(value, 2)}\n"
 
 
 def operation_groups() -> dict[str, list[tuple[str, str, dict]]]:
@@ -651,7 +704,23 @@ def operation_groups() -> dict[str, list[tuple[str, str, dict]]]:
 def scaladoc(method: str, path: str, op: dict) -> str:
     summary = " ".join(op.get("summary", "").split()).rstrip(".").replace("*/", "*&#47;")
     lead = f"{summary}. " if summary else ""
-    return f"  /** {lead}`{method} {path}`; fails with GiteaError on a non-success status. */\n"
+    return f"  /** {lead}`{method} {path}`. */\n"
+
+
+OPERATIONS_SCALADOC = (
+    "/** Generated Gitea operations.\n"
+    "  *\n"
+    "  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a\n"
+    "  * non-success status, on a transport failure or timeout, and on a body that does not decode.\n"
+    "  * A GET that fails with a retryable error is retried up to `GiteaConfig.maxRetries` times;\n"
+    "  * other methods are sent once.\n"
+    "  */\n"
+)
+
+
+def zio_import(source: str) -> str:
+    """The zio import line, naming Chunk only where the source uses it (keeps -Wunused:all clean)."""
+    return "import zio.{Chunk, IO}\n" if re.search(r"\bChunk\b", source) else "import zio.IO\n"
 
 
 def generate_operations() -> None:
@@ -664,53 +733,76 @@ def generate_operations() -> None:
         f"    {identifier(o['operationId'])}" for _, _, o in operations
     ) + "\n  )\n"
     (http / "GeneratedEndpoints.scala").write_text(metadata)
+    api_dir = CLIENT / "api/generated"
+    live_dir = CLIENT / "internal/generated"
+    api_dir.mkdir(parents=True, exist_ok=True)
+    live_dir.mkdir(parents=True, exist_ok=True)
     for group, entries in operation_groups().items():
-        methods = "\n".join(request_method(p, m, o) for p, m, o in entries)
-        sttp_model = sorted(name for name in ("MediaType", "StatusCode") if re.search(rf"\b{name}\b", methods))
-        requests = (
-            "package io.worxbend.gitea4s.http\n\n"
-            "import io.worxbend.gitea4s.{Accept, GiteaConfig}\n"
-            "import io.worxbend.gitea4s.model.contract\n"
-            f"import sttp.model.{{{', '.join(sttp_model)}}}\n"
-            "import zio.json.*\n\n"
-            f"object Generated{group}Requests:\n"
-        ) + methods
-        (http / f"Generated{group}Requests.scala").write_text(requests)
-        trait = (
-            "package io.worxbend.gitea4s.api.generated\n\n"
-            "import io.worxbend.gitea4s.error.GiteaError\n"
-            "import io.worxbend.gitea4s.model.contract\n"
-            "import zio.IO\n\n"
-            f"trait {group}Operations:\n"
+        (http / f"Generated{group}Requests.scala").write_text(requests_source(group, entries))
+        (api_dir / f"{group}Operations.scala").write_text(operations_trait_source(group, entries))
+        (live_dir / f"Live{group}Operations.scala").write_text(live_trait_source(group, entries))
+
+
+def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
+    methods = "\n".join(request_method(p, m, o) for p, m, o in entries)
+    gitea = sorted(name for name in ("Accept", "GiteaConfig") if re.search(rf"\b{name}\b", methods))
+    sttp_model = sorted(name for name in ("MediaType", "StatusCode") if re.search(rf"\b{name}\b", methods))
+    chunk = "import zio.Chunk\n" if re.search(r"\bChunk\b", methods) else ""
+    return (
+        "package io.worxbend.gitea4s.http\n\n"
+        f"import io.worxbend.gitea4s.{{{', '.join(gitea)}}}\n"
+        "import io.worxbend.gitea4s.model.contract\n"
+        f"import sttp.model.{{{', '.join(sttp_model)}}}\n"
+        f"{chunk}"
+        "import zio.json.*\n\n"
+        f"object Generated{group}Requests:\n"
+    ) + methods
+
+
+def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
+    methods = ""
+    for path, method, op in entries:
+        result_type, _ = success(op)
+        signature = Call(
+            f"def {identifier(op['operationId'])}",
+            tuple(arg.declared() for arg in args_for(op)),
+            f": IO[GiteaError, {result_type}]",
+            step=4,
         )
-        live = (
-            "package io.worxbend.gitea4s.internal.generated\n\n"
-            "import io.worxbend.gitea4s.GiteaConfig\n"
-            f"import io.worxbend.gitea4s.api.generated.{group}Operations\n"
-            "import io.worxbend.gitea4s.error.GiteaError\n"
-            f"import io.worxbend.gitea4s.http.Generated{group}Requests\n"
-            "import io.worxbend.gitea4s.internal.GiteaRequestExecutor\n"
-            "import io.worxbend.gitea4s.model.contract\n"
-            "import zio.IO\n\n"
-            f"trait Live{group}Operations extends {group}Operations:\n"
-            "  protected def config: GiteaConfig\n"
-            "  protected def executor: GiteaRequestExecutor\n\n"
-        )
-        for path, method, op in entries:
-            name = identifier(op["operationId"])
-            args = args_for(op)
-            sig = ", ".join(f"{n}: {t}" for n, t in args)
-            tpe, _ = success(op)
-            trait += scaladoc(method, path, op)
-            trait += f"  def {name}({sig}): IO[GiteaError, {tpe}]\n"
-            live += f"  override def {name}({sig}): IO[GiteaError, {tpe}] =\n"
-            live += f"    executor.send(Generated{group}Requests.{name}(config{', ' if args else ''}{', '.join(n for n, _ in args)}))\n\n"
-        api_dir = CLIENT / "api/generated"
-        live_dir = CLIENT / "internal/generated"
-        api_dir.mkdir(parents=True, exist_ok=True)
-        live_dir.mkdir(parents=True, exist_ok=True)
-        (api_dir / f"{group}Operations.scala").write_text(trait)
-        (live_dir / f"Live{group}Operations.scala").write_text(live.rstrip() + "\n")
+        methods += scaladoc(method, path, op) + f"  {render(signature, 2)}\n"
+    return (
+        "package io.worxbend.gitea4s.api.generated\n\n"
+        "import io.worxbend.gitea4s.error.GiteaError\n"
+        "import io.worxbend.gitea4s.model.contract\n"
+        f"{zio_import(methods)}\n"
+        f"{OPERATIONS_SCALADOC}"
+        f"trait {group}Operations:\n"
+    ) + methods
+
+
+def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
+    methods = []
+    for _, _, op in entries:
+        name = identifier(op["operationId"])
+        args = args_for(op)
+        result_type, _ = success(op)
+        signature = Call(f"override def {name}", tuple(arg.bare() for arg in args), f": IO[GiteaError, {result_type}] =", step=4)
+        send = Call("executor.send", (Call(f"Generated{group}Requests.{name}", ("config", *(arg.name for arg in args))),))
+        methods.append(f"  {render(signature, 2)}\n    {render(send, 4)}\n")
+    body = "\n".join(methods)
+    return (
+        "package io.worxbend.gitea4s.internal.generated\n\n"
+        "import io.worxbend.gitea4s.GiteaConfig\n"
+        f"import io.worxbend.gitea4s.api.generated.{group}Operations\n"
+        "import io.worxbend.gitea4s.error.GiteaError\n"
+        f"import io.worxbend.gitea4s.http.Generated{group}Requests\n"
+        "import io.worxbend.gitea4s.internal.GiteaRequestExecutor\n"
+        "import io.worxbend.gitea4s.model.contract\n"
+        f"{zio_import(body)}\n"
+        f"trait Live{group}Operations extends {group}Operations:\n"
+        "  protected def config: GiteaConfig\n"
+        "  protected def executor: GiteaRequestExecutor\n\n"
+    ) + body
 
 
 def test_argument(parameter: dict, operation_id: str) -> str:
@@ -799,40 +891,32 @@ def wire_case(path: str, method: str, op: dict) -> str:
             '        val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(bytes))\n'
             '        val decoded = built.decode(request.send(backend))\n'
             f'        assertTrue(request.method == sttp.model.Method.GET, request.uri.toString == "{expected_uri}",\n'
-            '          request.header("Accept").contains("application/octet-stream"), decoded == Right(zio.Chunk.fromArray(bytes)), built.retryable)\n'
+            '          request.header("Accept").contains("application/octet-stream"), decoded == Right(Chunk.fromArray(bytes)), built.retryable)\n'
             '      }'
         )
     vals = [
-        f'        val decoded = built.decode(request.send(respond({json.dumps(fixture)}, StatusCode({code}))))\n',
-        '        val missing = built.decode(request.send(respond("", StatusCode.NotFound)))\n',
+        f'        val body = {json.dumps(fixture)}\n',
+        f'        val decoded = decodeAt(built, body, StatusCode({code}))\n',
     ]
+    success_schemas = dict((status, success_schema(response)) for status, response in responses)
+    failures = [int(status) for status in op["responses"] if not status.startswith("2") and int(status) != 404]
     assertions = [
         f'request.method == sttp.model.Method.{method}',
         f'request.uri.copy(querySegments = Nil).toString == "{expected_uri}"',
         'request.header("Authorization").contains("token secret")',
         f'built.retryable == {str(method == "GET").lower()}',
-        "decoded.isRight",
-        "isNotFound(missing)",
+        f"decoded == {expected_decoded(op, success_schemas[code], 'body')}",
+        "failsWith(built, StatusCode.NotFound)",
+        *(f"failsWith(built, StatusCode({status}))" for status in failures),
     ]
-    failures = [int(status) for status in op["responses"] if not status.startswith("2")]
-    if failures:
-        vals.append(
-            f'        val documentedFailures = List({", ".join(map(str, failures))}).forall {{ status =>\n'
-            '          val failure = request.send(respond("", StatusCode(status)))\n'
-            '          built.decode(failure) == Left(GiteaResponseMapper.toError(failure.copy(body = "")))\n'
-            '        }\n'
-        )
-        assertions.append("documentedFailures")
-    alternate_successes = []
-    for status, response in responses:
+    for status, schema in success_schemas.items():
         if status == code:
             continue
-        schema = success_schema(response)
-        body_for_status = scala_string(sample_value(schema)) if schema is not None else '""'
-        alternate_successes.append(f'built.decode(request.send(respond({body_for_status}, StatusCode({status})))).isRight')
-    if alternate_successes:
-        vals.append(f'        val otherSuccesses = {" && ".join(alternate_successes)}\n')
-        assertions.append("otherSuccesses")
+        body_for_status = json.dumps("" if schema is None else json.dumps(sample_value(schema), separators=(",", ":")))
+        assertions.append(
+            f"decodeAt(built, {body_for_status}, StatusCode({status})) == "
+            f"{expected_decoded(op, schema, body_for_status)}"
+        )
     query_pairs = ", ".join(f'("{key}", "{value}")' for key, value in expected_query(op))
     assertions.append(f"request.uri.paramsSeq == Seq({query_pairs})")
     produces = op.get("produces", [])
@@ -856,9 +940,24 @@ def wire_case(path: str, method: str, op: dict) -> str:
         + build +
         '        val request = built.request\n'
         + "".join(vals) +
-        f'        assertTrue({", ".join(assertions)})\n'
+        f'        {render(Call("assertTrue", tuple(assertions)), 8)}\n'
         f'      }}'
     )
+
+
+def expected_decoded(op: dict, schema: dict | None, body: str) -> str:
+    """The decode result for a success response whose body is the Scala expression `body`."""
+    forced = override(op, "expected")
+    if forced is not None:
+        return forced
+    result_type, _ = success(op)
+    if result_type == "Unit":
+        return "Right(())"
+    if result_type == "String":
+        return f"Right({body})"
+    if result_type.startswith("Option["):
+        return "Right(None)" if schema is None else f"Right(Some(fixture[{result_type[len('Option['):-1]}]({body})))"
+    return f"Right(fixture[{result_type}]({body}))"
 
 
 def generate_wire_tests() -> None:
@@ -874,6 +973,7 @@ def generate_wire_tests() -> None:
             '    json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)\n\n'
             if "fixture[" in cases else ""
         )
+        chunk_import = "import zio.Chunk\n" if re.search(r"\bChunk\b", cases) else ""
         header = (
             "package io.worxbend.gitea4s.http.contract\n\n"
             "import io.worxbend.gitea4s.GiteaConfig\n"
@@ -884,6 +984,7 @@ def generate_wire_tests() -> None:
             "import sttp.client4.*\n"
             "import sttp.client4.testing.{BackendStub, ResponseStub}\n"
             "import sttp.model.StatusCode\n"
+            f"{chunk_import}"
             "import zio.json.*\n"
             "import zio.test.*\n\n"
             f"object {name} extends ZIOSpecDefault:\n"
@@ -894,10 +995,12 @@ def generate_wire_tests() -> None:
             "    request.body match\n"
             "      case StringBody(value, _, _) => value\n"
             "      case other => other.toString\n\n"
-            "  private def isNotFound(result: Either[GiteaError, ?]): Boolean =\n"
-            "    result match\n"
-            "      case Left(_: GiteaError.NotFound) => true\n"
-            "      case _ => false\n\n"
+            "  private def decodeAt[A](built: GiteaRequest[A], body: String, status: StatusCode): Either[GiteaError, A] =\n"
+            "    built.decode(built.request.send(respond(body, status)))\n\n"
+            "  private def failsWith(built: GiteaRequest[?], status: StatusCode): Boolean =\n"
+            '    val response = built.request.send(respond("", status))\n'
+            "    // The body type is abstract here; restating the empty body gives toError its Response[String].\n"
+            '    built.decode(response) == Left(GiteaResponseMapper.toError(response.copy(body = "")))\n\n'
             + fixture_helper +
             "  def spec =\n"
             '    suite("generated contract wire requests")('
@@ -994,7 +1097,7 @@ def generate_docs() -> None:
             if op_id in manual_names:
                 sig = manual_names[op_id]
             else:
-                params = ", ".join(f"{name}: {tpe}" for name, tpe in args_for(op))
+                params = ", ".join(arg.declared() for arg in args_for(op))
                 result, _ = success(op)
                 sig = f"{identifier(op_id)}({params}): IO[GiteaError, {result}]"
             text.extend([

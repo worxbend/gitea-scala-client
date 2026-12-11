@@ -3,7 +3,6 @@ package io.worxbend.gitea4s.model
 import java.time.Instant
 
 import zio.json.*
-import zio.json.internal.Write
 
 final case class GiteaErrorPayload(
     message: Option[String] = None,
@@ -323,25 +322,13 @@ final case class LockIssueOption(
 object LockIssueOption:
   given JsonCodec[LockIssueOption] = DeriveJsonCodec.gen[LockIssueOption]
 
+/** Sets or clears an issue deadline; `None` is sent as an explicit `null` so Gitea clears it. */
 final case class EditDeadlineOption(
-    @jsonField("due_date") dueDate: Option[Instant]
+    @jsonExplicitNull @jsonField("due_date") dueDate: Option[Instant]
 )
 
 object EditDeadlineOption:
-  given JsonCodec[EditDeadlineOption] =
-    val decoder = DeriveJsonDecoder.gen[EditDeadlineOption]
-    val encoder =
-      new JsonEncoder[EditDeadlineOption]:
-        private val instantEncoder = summon[JsonEncoder[Instant]]
-
-        override def unsafeEncode(value: EditDeadlineOption, indent: Option[Int], out: Write): Unit =
-          out.write("""{"due_date":""")
-          value.dueDate match
-            case Some(dueDate) => instantEncoder.unsafeEncode(dueDate, indent, out)
-            case None => out.write("null")
-          out.write("}")
-
-    JsonCodec(encoder, decoder)
+  given JsonCodec[EditDeadlineOption] = DeriveJsonCodec.gen[EditDeadlineOption]
 
 final case class IssueDeadline(
     @jsonField("due_date") dueDate: Option[Instant] = None
@@ -398,7 +385,7 @@ final case class PullRequest(
     @jsonField("allow_maintainer_edit") allowMaintainerEdit: Option[Boolean] = None,
     @jsonField("comments") comments: Option[Long] = None,
     @jsonField("content_version") contentVersion: Option[Long] = None,
-    @jsonField("due_date") dueDate: Option[java.time.Instant] = None,
+    @jsonField("due_date") dueDate: Option[Instant] = None,
     @jsonField("is_locked") isLocked: Option[Boolean] = None,
     @jsonField("merge_base") mergeBase: Option[String] = None,
     @jsonField("merge_commit_sha") mergeCommitSha: Option[String] = None,

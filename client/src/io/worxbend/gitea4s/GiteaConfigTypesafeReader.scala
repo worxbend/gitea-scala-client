@@ -6,6 +6,8 @@ import io.worxbend.gitea4s.GiteaConfigParsing.*
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
 
+import java.util.Locale
+
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.jdk.DurationConverters.*
@@ -28,9 +30,9 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       section <- typesafeSection(config, path)
       baseUrl <- requiredBaseUrl(section, key(Typesafe.url))
       auth <- authFromConfig(section, path)
-      pageSize <- positiveInt(section, key(Typesafe.pageSize), GiteaConfig.defaultPageSize)
+      pageSize <- int(section, key(Typesafe.pageSize), GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(section, key(Typesafe.timeout), GiteaConfig.defaultTimeout)
-      maxRetries <- nonNegativeInt(section, key(Typesafe.maxRetries), GiteaConfig.defaultMaxRetries)
+      maxRetries <- int(section, key(Typesafe.maxRetries), GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
       userAgent <- optionalHeader(section, key(Typesafe.userAgent))
       otp <- optionalHeader(section, key(Typesafe.otp))
     yield ParsedSettings(baseUrl, auth, timeout, pageSize, maxRetries, userAgent, otp).toConfig
@@ -57,7 +59,7 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       else Left(GiteaConfigError.MissingRequiredConfig(path))
     catch case error: ConfigException => Left(GiteaConfigError.InvalidConfig(path, safeMessage(error)))
 
-  /** The nine settings this reader understands. */
+  /** The settings this reader understands: the keys the near-miss guard compares against. */
   private val knownKeys: List[String] =
     List(
       Typesafe.url,
@@ -86,7 +88,7 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     * silent typo into a broken startup for configurations that work today.
     */
   private def misspelledKey(section: Config, path: String): Option[GiteaConfigError] =
-    def normalise(key: String): String = key.toLowerCase.filter(_.isLetterOrDigit)
+    def normalise(key: String): String = key.toLowerCase(Locale.ROOT).filter(_.isLetterOrDigit)
 
     val knownByNormalised = knownKeys.map(key => normalise(key) -> key).toMap
 
@@ -125,23 +127,16 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       auth <- credentials(token, username, password, labels)
     yield auth
 
-  private def positiveInt(config: Config, key: SettingKey, defaultValue: Int): Either[GiteaConfigError, Int] =
-    int(config, key, defaultValue, _ > 0, "must be a positive integer")
-
-  private def nonNegativeInt(config: Config, key: SettingKey, defaultValue: Int): Either[GiteaConfigError, Int] =
-    int(config, key, defaultValue, _ >= 0, "must be zero or a positive integer")
-
   private def int(
       config: Config,
       key: SettingKey,
       defaultValue: Int,
-      valid: Int => Boolean,
-      requirement: String
+      requirement: IntRequirement
   ): Either[GiteaConfigError, Int] =
     optionalInt(config, key).flatMap {
       case None => Right(defaultValue)
-      case Some(value) if valid(value) => Right(value)
-      case Some(_) => Left(GiteaConfigError.InvalidConfig(key.qualified, requirement))
+      case Some(value) if requirement.isValid(value) => Right(value)
+      case Some(_) => Left(GiteaConfigError.InvalidConfig(key.qualified, requirement.message))
     }
 
   private def finiteDuration(

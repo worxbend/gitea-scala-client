@@ -4,7 +4,8 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GiteaRequest
 import io.worxbend.gitea4s.model.Page
 import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent, RequestOutcome}
-import sttp.client4.Backend
+import sttp.capabilities.StreamMaxLengthExceededException
+import sttp.client4.{Backend, SttpClientException}
 import zio.{Clock, Exit, IO, Random, Task, UIO, ZIO}
 import zio.stream.ZStream
 
@@ -17,15 +18,16 @@ final class GiteaRequestExecutor(
     observer: GiteaObserver = GiteaObserver.noop,
     attemptTimeout: Duration = GiteaRequestExecutor.defaultAttemptTimeout
 ):
+  private val retryBudget: Int = math.max(0, maxRetries)
+
   def send[A](request: GiteaRequest[A]): IO[GiteaError, A] =
-    val retries = math.max(0, maxRetries)
     if observer eq GiteaObserver.noop then
-      sendWithRetryPolicy(request, retries, GiteaRequestExecutor.AttemptRecorder.discarding)
+      sendWithRetryPolicy(request, GiteaRequestExecutor.AttemptRecorder.discarding)
     else
       // The telemetry holder is allocated only when somebody is listening, so
       // the default configuration keeps the zero-overhead path it documents.
       ZIO.succeed(new GiteaRequestExecutor.Telemetry).flatMap { telemetry =>
-        observed(request, telemetry, sendWithRetryPolicy(request, retries, telemetry))
+        observed(request, telemetry, sendWithRetryPolicy(request, telemetry))
       }
 
   /** Streams every item of a paginated listing, one lazy request per page.
@@ -45,11 +47,9 @@ final class GiteaRequestExecutor(
 
   private def sendWithRetryPolicy[A](
       request: GiteaRequest[A],
-      retries: Int,
       recorder: GiteaRequestExecutor.AttemptRecorder
   ): IO[GiteaError, A] =
-    if request.retryable && retries > 0 then
-      sendWithRetries(request, attempt = 1, remainingRetries = retries, recorder)
+    if request.retryable && retryBudget > 0 then sendWithRetries(request, attempt = 1, recorder)
     else sendOnce(request, recorder)
 
   private def observed[A](
@@ -93,15 +93,16 @@ final class GiteaRequestExecutor(
   private def sendWithRetries[A](
       request: GiteaRequest[A],
       attempt: Int,
-      remainingRetries: Int,
       recorder: GiteaRequestExecutor.AttemptRecorder
   ): IO[GiteaError, A] =
     sendOnce(request, recorder).catchAll { error =>
-      if remainingRetries <= 0 then ZIO.fail(error)
+      // Compared against the budget rather than `retryBudget + 1` attempts so
+      // `maxRetries = Int.MaxValue` cannot overflow into "never retry".
+      if attempt > retryBudget then ZIO.fail(error)
       else
         retryDelay(error, attempt).flatMap {
           case Some(delay) =>
-            ZIO.sleep(delay) *> sendWithRetries(request, attempt + 1, remainingRetries - 1, recorder)
+            ZIO.sleep(delay) *> sendWithRetries(request, attempt + 1, recorder)
           case None =>
             ZIO.fail(error)
         }
@@ -113,8 +114,10 @@ final class GiteaRequestExecutor(
   ): IO[GiteaError, A] =
     ZIO.suspendSucceed {
       recorder.startAttempt()
-      request.request
-        .send(backend)
+      // Suspended so a backend whose `send` throws before returning an effect
+      // surfaces as a `TransportError` rather than a defect.
+      ZIO
+        .suspend(request.request.send(backend))
         .mapError(GiteaError.TransportError.apply)
         .flatMap { response =>
           recorder.recordStatus(response.code.code)
@@ -129,6 +132,8 @@ final class GiteaRequestExecutor(
       // catch it. An exhausted attempt budget is not retried: a stalled body
       // is unlikely to recover.
       case GiteaError.TransportError(_: GiteaRequestExecutor.AttemptBudgetExhausted) =>
+        ZIO.succeed(None)
+      case GiteaError.TransportError(cause) if GiteaRequestExecutor.isPermanentTransportFailure(cause) =>
         ZIO.succeed(None)
       case GiteaError.RateLimited(Some(resetAt), _) =>
         Clock.instant.map(now => Some(boundedDelay(now, resetAt)))
@@ -207,6 +212,23 @@ object GiteaRequestExecutor:
     * nothing can interrupt code that never yields.
     */
   private val observerBudget: Duration = Duration.ofSeconds(1)
+
+  /** Bounds the cause-chain walk so a cyclic `getCause` cannot loop forever. */
+  private val maxCauseDepth: Int = 16
+
+  /** Transport failures that repeat identically on every attempt: a redirect
+    * loop, or a body larger than the configured limit. Retrying them only
+    * multiplies the cost, so they surface at once. Wrapped causes count too.
+    */
+  private def isPermanentTransportFailure(cause: Throwable): Boolean =
+    Iterator
+      .iterate(cause)(_.getCause)
+      .takeWhile(_ != null)
+      .take(maxCauseDepth)
+      .exists {
+        case _: (SttpClientException.TooManyRedirectsException | StreamMaxLengthExceededException) => true
+        case _ => false
+      }
 
   private val retryableServerStatuses: Set[Int] = Set(500, 502, 503, 504)
 

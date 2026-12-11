@@ -513,12 +513,14 @@ public final class io.worxbend.gitea4s.GiteaConfigParsing {
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, sttp.model.Uri> parseBaseUrl(java.lang.String, io.worxbend.gitea4s.GiteaConfigError);
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.concurrent.duration.FiniteDuration> positiveFinite(scala.concurrent.duration.Duration, io.worxbend.gitea4s.GiteaConfigError);
   public static java.lang.String safeMessage(java.lang.Throwable);
+  public static sttp.model.Uri stripUserInfo(sttp.model.Uri);
 }
 
 ## io.worxbend.gitea4s.GiteaConfigParsing$
 public final class io.worxbend.gitea4s.GiteaConfigParsing$ implements java.io.Serializable {
   public static final io.worxbend.gitea4s.GiteaConfigParsing$ParsedSettings$ ParsedSettings;
   public static final io.worxbend.gitea4s.GiteaConfigParsing$CredentialLabels$ CredentialLabels;
+  public static final io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement$ IntRequirement;
   public static final io.worxbend.gitea4s.GiteaConfigParsing$ MODULE$;
   public static {};
   public java.lang.String durationRequirement();
@@ -527,6 +529,7 @@ public final class io.worxbend.gitea4s.GiteaConfigParsing$ implements java.io.Se
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, sttp.model.Uri> parseBaseUrl(java.lang.String, io.worxbend.gitea4s.GiteaConfigError);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> headerSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
   public java.lang.String safeMessage(java.lang.Throwable);
+  public sttp.model.Uri stripUserInfo(sttp.model.Uri);
   public static final scala.Option io$worxbend$gitea4s$GiteaConfigParsing$ParsedSettings$$_$_$$anonfun$1(io.worxbend.gitea4s.GiteaConfig);
 }
 
@@ -568,6 +571,36 @@ public final class io.worxbend.gitea4s.GiteaConfigParsing$CredentialLabels$ impl
   public java.lang.String toString();
   public io.worxbend.gitea4s.GiteaConfigParsing$CredentialLabels fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
+}
+
+## io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement
+public abstract class io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement implements scala.reflect.Enum {
+  public io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement(scala.Function1<java.lang.Object, java.lang.Object>, java.lang.String);
+  public scala.collection.Iterator<java.lang.Object> productIterator();
+  public java.lang.String productPrefix();
+  public java.lang.String productElementName(int);
+  public scala.collection.Iterator<java.lang.String> productElementNames();
+  public scala.Function1<java.lang.Object, java.lang.Object> isValid();
+  public java.lang.String message();
+  public static io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement fromOrdinal(int);
+  public static io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement valueOf(java.lang.String);
+  public static io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement[] values();
+}
+
+## io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement$
+public final class io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement$ implements scala.deriving.Mirror$Sum,java.io.Serializable {
+  public static final io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement Positive;
+  public static final io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement NonNegative;
+  public static final io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement$ MODULE$;
+  public io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement$();
+  public static {};
+  public io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement[] values();
+  public io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement valueOf(java.lang.String);
+  public io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement fromOrdinal(int);
+  public int ordinal(io.worxbend.gitea4s.GiteaConfigParsing$IntRequirement);
+  public int ordinal(java.lang.Object);
+  public final scala.Function1 io$worxbend$gitea4s$GiteaConfigParsing$IntRequirement$$$_$$anon$superArg$1$1();
+  public final scala.Function1 io$worxbend$gitea4s$GiteaConfigParsing$IntRequirement$$$_$$anon$superArg$2$1();
 }
 
 ## io.worxbend.gitea4s.GiteaConfigParsing$ParsedSettings
@@ -5123,6 +5156,7 @@ public final class io.worxbend.gitea4s.http.GiteaResponseMapper {
   public static <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, zio.Chunk<A>> decodeChunk(sttp.client4.Response<java.lang.String>, zio.json.JsonDecoder<A>);
   public static <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, A> decodeJson(sttp.client4.Response<java.lang.String>, zio.json.JsonDecoder<A>);
   public static <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, A> decodeJsonAt(sttp.client4.Response<java.lang.String>, int, zio.json.JsonDecoder<A>);
+  public static <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, A> decodeJsonUnlessNoContent(sttp.client4.Response<java.lang.String>, scala.Function0<io.worxbend.gitea4s.error.GiteaError>, zio.json.JsonDecoder<A>);
   public static scala.util.Either<io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> decodeNoContent(sttp.client4.Response<java.lang.String>);
   public static scala.util.Either<io.worxbend.gitea4s.error.GiteaError, java.lang.Object> decodeNoContentOrNotFoundBoolean(sttp.client4.Response<java.lang.String>);
   public static <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.Page<A>> decodePage(sttp.client4.Response<java.lang.String>, int, int, zio.json.JsonDecoder<A>);
@@ -5145,6 +5179,7 @@ public final class io.worxbend.gitea4s.http.GiteaResponseMapper$ implements java
   public static {};
   public <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, A> decodeJson(sttp.client4.Response<java.lang.String>, zio.json.JsonDecoder<A>);
   public <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, A> decodeJsonAt(sttp.client4.Response<java.lang.String>, int, zio.json.JsonDecoder<A>);
+  public <A> scala.util.Either<io.worxbend.gitea4s.error.GiteaError, A> decodeJsonUnlessNoContent(sttp.client4.Response<java.lang.String>, scala.Function0<io.worxbend.gitea4s.error.GiteaError>, zio.json.JsonDecoder<A>);
   public scala.util.Either<io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> decodeUnit(sttp.client4.Response<java.lang.String>);
   public scala.util.Either<io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> decodeNoContent(sttp.client4.Response<java.lang.String>);
   public scala.util.Either<io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> decodeAcceptedOrNoContent(sttp.client4.Response<java.lang.String>);

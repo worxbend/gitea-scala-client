@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.http
 
+import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
@@ -45,10 +46,9 @@ import io.worxbend.gitea4s.model.{
   User
 }
 import sttp.client4.*
-import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Header, Method, StatusCode, Uri}
-import zio.{Chunk, Task}
+import zio.Chunk
 import zio.test.*
 
 import java.time.Instant
@@ -1759,7 +1759,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           ContentsParams(ref = Some("release/1.0"))
         )
         val rawBackend =
-          BackendStub[Task](new RIOMonadAsyncError[Any])
+          taskStub
             .whenRequestMatches { request =>
               request.method == Method.GET &&
               request.uri.path == List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "raw", "docs/readme.md") &&
@@ -1768,7 +1768,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             }
             .thenRespond(ResponseStub.adjust(rawBytes))
         val mediaBackend =
-          BackendStub[Task](new RIOMonadAsyncError[Any])
+          taskStub
             .whenRequestMatches { request =>
               request.method == Method.GET &&
               request.uri.path == List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "media", "docs/readme.md") &&
@@ -1794,7 +1794,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           "refs/heads/main.tar.gz"
         )
         val backend =
-          BackendStub[Task](new RIOMonadAsyncError[Any])
+          taskStub
             .whenRequestMatches { request =>
               request.method == Method.GET &&
               request.uri.path ==
@@ -4433,7 +4433,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           val userJson = """{"id":1,"login":"alice"}"""
           val request  = GiteaRequests.currentUser(config)
           val backend =
-            BackendStub[Task](new RIOMonadAsyncError[Any])
+            taskStub
               .whenRequestMatches { req =>
                 req.method == Method.GET &&
                 req.uri.path == List("root", "api", "v1", "user") &&
@@ -4457,7 +4457,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             ContentsParams(ref = None)
           )
           val backend =
-            BackendStub[Task](new RIOMonadAsyncError[Any])
+            taskStub
               .whenRequestMatches { req =>
                 req.method == Method.GET &&
                 req.uri.path == List("root", "api", "v1", "repos", "owner", "repo", "raw", "README.md") &&

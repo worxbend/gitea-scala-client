@@ -2,7 +2,8 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{MediaType, StatusCode}
+import sttp.model.{StatusCode}
+import zio.Chunk
 import zio.json.*
 
 object GeneratedReposRequests:
@@ -13,9 +14,7 @@ object GeneratedReposRequests:
       List("repos", "migrate"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(201))
     )
 
   def repoSearch(
@@ -62,9 +61,7 @@ object GeneratedReposRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.SearchResults](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.SearchResults](response, StatusCode(200))
     )
 
   def repoListActivityFeeds(
@@ -74,7 +71,7 @@ object GeneratedReposRequests:
       date: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Activity]] =
+  ): GiteaRequest[Chunk[contract.Activity]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoListActivityFeeds,
@@ -85,9 +82,7 @@ object GeneratedReposRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Activity]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode(200))
     )
 
   def repoUpdateAvatar(
@@ -102,9 +97,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "avatar"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoDeleteAvatar(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -114,9 +107,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "avatar"),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoAddCollaborator(
@@ -132,9 +123,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "collaborators", collaborator),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoDeleteCollaborator(
@@ -149,9 +138,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "collaborators", collaborator),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoGetAllCommits(
@@ -168,7 +155,7 @@ object GeneratedReposRequests:
       page: Option[Int] = None,
       limit: Option[Int] = None,
       not: Option[String] = None
-  ): GiteaRequest[zio.Chunk[contract.Commit]] =
+  ): GiteaRequest[Chunk[contract.Commit]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoGetAllCommits,
@@ -186,9 +173,7 @@ object GeneratedReposRequests:
         not.map(value => ("not", value))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Commit]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Commit]](response, StatusCode(200))
     )
 
   def repoCompareDiff(
@@ -205,8 +190,7 @@ object GeneratedReposRequests:
       List(output.map(value => ("output", value.value))).flatten,
       None,
       response => if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok).map(Right(_)) else GiteaResponseMapper.decodeJsonAt[contract.Compare](response, StatusCode.Ok).map(Left(_)),
-      MediaType.ApplicationJson,
-      if output.isDefined then Accept.TextPlain else Accept.Json
+      accept = if output.isDefined then Accept.TextPlain else Accept.Json
     )
 
   def repoChangeFiles(
@@ -221,9 +205,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.FilesResponse](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.FilesResponse](response, StatusCode(201))
     )
 
   def repoGetContentsExt(
@@ -240,9 +222,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents-ext", filepath),
       List(ref.map(value => ("ref", value)), includes.map(value => ("includes", value))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.ContentsExtResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.ContentsExtResponse](response, StatusCode(200))
     )
 
   def repoUpdateFile(
@@ -258,9 +238,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents", filepath),
       Nil,
       Some(body.toJson),
-      response => if response.code.code == 200 || response.code.code == 201 then GiteaResponseMapper.decodeJson[contract.FileResponse](response) else Left(GiteaResponseMapper.toError(response)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => if response.code.code == 200 || response.code.code == 201 then GiteaResponseMapper.decodeJson[contract.FileResponse](response) else Left(GiteaResponseMapper.toError(response))
     )
 
   def repoCreateFile(
@@ -276,9 +254,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents", filepath),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](response, StatusCode(201))
     )
 
   def repoDeleteFile(
@@ -294,9 +270,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "contents", filepath),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.FileDeleteResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.FileDeleteResponse](response, StatusCode(200))
     )
 
   def repoApplyDiffPatch(
@@ -311,9 +285,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "diffpatch"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](response, StatusCode(200))
     )
 
   def repoGetEditorConfig(
@@ -329,9 +301,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "editorconfig", filepath),
       List(ref.map(value => ("ref", value))).flatten,
       None,
-      response => GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok)
     )
 
   def repoGetFileContents(
@@ -340,16 +310,14 @@ object GeneratedReposRequests:
       repo: String,
       ref: Option[String] = None,
       body: String
-  ): GiteaRequest[zio.Chunk[contract.ContentsResponse]] =
+  ): GiteaRequest[Chunk[contract.ContentsResponse]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoGetFileContents,
       List("repos", owner, repo, "file-contents"),
       List(ref.map(value => ("ref", value)), Some(("body", body))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.ContentsResponse]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ContentsResponse]](response, StatusCode(200))
     )
 
   def repoGetFileContentsPost(
@@ -358,16 +326,14 @@ object GeneratedReposRequests:
       repo: String,
       body: contract.GetFilesOptions,
       ref: Option[String] = None
-  ): GiteaRequest[zio.Chunk[contract.ContentsResponse]] =
+  ): GiteaRequest[Chunk[contract.ContentsResponse]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoGetFileContentsPost,
       List("repos", owner, repo, "file-contents"),
       List(ref.map(value => ("ref", value))).flatten,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.ContentsResponse]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ContentsResponse]](response, StatusCode(200))
     )
 
   def listForks(
@@ -376,16 +342,14 @@ object GeneratedReposRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Repository]] =
+  ): GiteaRequest[Chunk[contract.Repository]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.listForks,
       List("repos", owner, repo, "forks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Repository]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode(200))
     )
 
   def repoListHooks(
@@ -394,16 +358,14 @@ object GeneratedReposRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Hook]] =
+  ): GiteaRequest[Chunk[contract.Hook]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoListHooks,
       List("repos", owner, repo, "hooks"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Hook]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Hook]](response, StatusCode(200))
     )
 
   def repoCreateHook(
@@ -418,9 +380,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(201))
     )
 
   def repoGetHook(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.Hook] =
@@ -430,9 +390,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def repoDeleteHook(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -442,9 +400,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoEditHook(
@@ -460,9 +416,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Hook](response, StatusCode(200))
     )
 
   def repoTestHook(
@@ -478,9 +432,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "hooks", id.toString, "tests"),
       List(ref.map(value => ("ref", value))).flatten,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoGetIssueConfig(config: GiteaConfig, owner: String, repo: String): GiteaRequest[contract.IssueConfig] =
@@ -490,9 +442,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "issue_config"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.IssueConfig](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.IssueConfig](response, StatusCode(200))
     )
 
   def repoValidateIssueConfig(
@@ -506,25 +456,21 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "issue_config", "validate"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.IssueConfigValidation](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.IssueConfigValidation](response, StatusCode(200))
     )
 
   def repoGetIssueTemplates(
       config: GiteaConfig,
       owner: String,
       repo: String
-  ): GiteaRequest[zio.Chunk[contract.IssueTemplate]] =
+  ): GiteaRequest[Chunk[contract.IssueTemplate]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoGetIssueTemplates,
       List("repos", owner, repo, "issue_templates"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.IssueTemplate]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.IssueTemplate]](response, StatusCode(200))
     )
 
   def repoListKeys(
@@ -535,7 +481,7 @@ object GeneratedReposRequests:
       fingerprint: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.DeployKey]] =
+  ): GiteaRequest[Chunk[contract.DeployKey]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoListKeys,
@@ -547,9 +493,7 @@ object GeneratedReposRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.DeployKey]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.DeployKey]](response, StatusCode(200))
     )
 
   def repoCreateKey(
@@ -564,9 +508,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "keys"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.DeployKey](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.DeployKey](response, StatusCode(201))
     )
 
   def repoGetKey(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.DeployKey] =
@@ -576,9 +518,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "keys", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.DeployKey](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.DeployKey](response, StatusCode(200))
     )
 
   def repoDeleteKey(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -588,9 +528,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "keys", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueListLabels(
@@ -599,16 +537,14 @@ object GeneratedReposRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Label]] =
+  ): GiteaRequest[Chunk[contract.Label]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.issueListLabels,
       List("repos", owner, repo, "labels"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Label]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Label]](response, StatusCode(200))
     )
 
   def issueCreateLabel(
@@ -623,9 +559,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "labels"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(201))
     )
 
   def issueGetLabel(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.Label] =
@@ -635,9 +569,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "labels", id.toString),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200))
     )
 
   def issueDeleteLabel(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -647,9 +579,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "labels", id.toString),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueEditLabel(
@@ -665,21 +595,17 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "labels", id.toString),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode(200))
     )
 
-  def repoGetLicenses(config: GiteaConfig, owner: String, repo: String): GiteaRequest[zio.Chunk[String]] =
+  def repoGetLicenses(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoGetLicenses,
       List("repos", owner, repo, "licenses"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[String]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode(200))
     )
 
   def repoMergeUpstream(
@@ -694,9 +620,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "merge-upstream"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.MergeUpstreamResponse](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.MergeUpstreamResponse](response, StatusCode(200))
     )
 
   def issueGetMilestonesList(
@@ -707,7 +631,7 @@ object GeneratedReposRequests:
       name: Option[String] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.Milestone]] =
+  ): GiteaRequest[Chunk[contract.Milestone]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.issueGetMilestonesList,
@@ -719,9 +643,7 @@ object GeneratedReposRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.Milestone]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Milestone]](response, StatusCode(200))
     )
 
   def issueCreateMilestone(
@@ -736,9 +658,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "milestones"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode(201))
     )
 
   def issueGetMilestone(
@@ -753,9 +673,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "milestones", id),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode(200))
     )
 
   def issueDeleteMilestone(config: GiteaConfig, owner: String, repo: String, id: String): GiteaRequest[Unit] =
@@ -765,9 +683,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "milestones", id),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def issueEditMilestone(
@@ -783,9 +699,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "milestones", id),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode(200))
     )
 
   def repoMirrorSync(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -795,9 +709,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "mirror-sync"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200)))
     )
 
   def repoListPushMirrors(
@@ -806,16 +718,14 @@ object GeneratedReposRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.PushMirror]] =
+  ): GiteaRequest[Chunk[contract.PushMirror]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoListPushMirrors,
       List("repos", owner, repo, "push_mirrors"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.PushMirror]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PushMirror]](response, StatusCode(200))
     )
 
   def repoAddPushMirror(
@@ -830,9 +740,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "push_mirrors"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.PushMirror](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.PushMirror](response, StatusCode(200))
     )
 
   def repoPushMirrorSync(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -842,9 +750,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "push_mirrors-sync"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200))),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode(200)))
     )
 
   def repoGetPushMirrorByRemoteName(
@@ -859,9 +765,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "push_mirrors", name),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.PushMirror](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.PushMirror](response, StatusCode(200))
     )
 
   def repoDeletePushMirror(config: GiteaConfig, owner: String, repo: String, name: String): GiteaRequest[Unit] =
@@ -871,9 +775,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "push_mirrors", name),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoSigningKeySSH(config: GiteaConfig, owner: String, repo: String): GiteaRequest[String] =
@@ -884,8 +786,7 @@ object GeneratedReposRequests:
       Nil,
       None,
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.TextPlain
+      accept = Accept.TextPlain
     )
 
   def userCurrentCheckSubscription(config: GiteaConfig, owner: String, repo: String): GiteaRequest[contract.WatchInfo] =
@@ -895,9 +796,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "subscription"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.WatchInfo](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.WatchInfo](response, StatusCode(200))
     )
 
   def userCurrentPutSubscription(config: GiteaConfig, owner: String, repo: String): GiteaRequest[contract.WatchInfo] =
@@ -907,9 +806,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "subscription"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.WatchInfo](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.WatchInfo](response, StatusCode(200))
     )
 
   def userCurrentDeleteSubscription(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
@@ -919,9 +816,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "subscription"),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoCreateTag(
@@ -936,9 +831,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "tags"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Tag](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Tag](response, StatusCode(200))
     )
 
   def repoDeleteTag(config: GiteaConfig, owner: String, repo: String, tag: String): GiteaRequest[Unit] =
@@ -948,9 +841,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "tags", tag),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoAddTeam(config: GiteaConfig, owner: String, repo: String, team: String): GiteaRequest[Unit] =
@@ -960,9 +851,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "teams", team),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoDeleteTeam(config: GiteaConfig, owner: String, repo: String, team: String): GiteaRequest[Unit] =
@@ -972,9 +861,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "teams", team),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoTrackedTimes(
@@ -986,7 +873,7 @@ object GeneratedReposRequests:
       before: Option[java.time.Instant] = None,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.TrackedTime]] =
+  ): GiteaRequest[Chunk[contract.TrackedTime]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoTrackedTimes,
@@ -999,9 +886,7 @@ object GeneratedReposRequests:
         limit.map(value => ("limit", value.toString))
       ).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.TrackedTime]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TrackedTime]](response, StatusCode(200))
     )
 
   def userTrackedTimes(
@@ -1009,16 +894,14 @@ object GeneratedReposRequests:
       owner: String,
       repo: String,
       user: String
-  ): GiteaRequest[zio.Chunk[contract.TrackedTime]] =
+  ): GiteaRequest[Chunk[contract.TrackedTime]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.userTrackedTimes,
       List("repos", owner, repo, "times", user),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.TrackedTime]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TrackedTime]](response, StatusCode(200))
     )
 
   def repoUpdateTopics(
@@ -1033,9 +916,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "topics"),
       Nil,
       Some(body.toJson),
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoAddTopic(config: GiteaConfig, owner: String, repo: String, topic: String): GiteaRequest[Unit] =
@@ -1045,9 +926,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "topics", topic),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoDeleteTopic(config: GiteaConfig, owner: String, repo: String, topic: String): GiteaRequest[Unit] =
@@ -1057,9 +936,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "topics", topic),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoCreateWikiPage(
@@ -1074,9 +951,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "wiki", "new"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode(201))
     )
 
   def repoGetWikiPage(
@@ -1091,9 +966,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "wiki", "page", pageName),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode(200))
     )
 
   def repoDeleteWikiPage(config: GiteaConfig, owner: String, repo: String, pageName: String): GiteaRequest[Unit] =
@@ -1103,9 +976,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "wiki", "page", pageName),
       Nil,
       None,
-      GiteaResponseMapper.decodeNoContent,
-      MediaType.ApplicationJson,
-      Accept.Json
+      GiteaResponseMapper.decodeNoContent
     )
 
   def repoEditWikiPage(
@@ -1121,9 +992,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "wiki", "page", pageName),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode(200))
     )
 
   def repoGetWikiPages(
@@ -1132,16 +1001,14 @@ object GeneratedReposRequests:
       repo: String,
       page: Option[Int] = None,
       limit: Option[Int] = None
-  ): GiteaRequest[zio.Chunk[contract.WikiPageMetaData]] =
+  ): GiteaRequest[Chunk[contract.WikiPageMetaData]] =
     GiteaRequests.fromContract(
       config,
       GeneratedEndpoints.repoGetWikiPages,
       List("repos", owner, repo, "wiki", "pages"),
       List(page.map(value => ("page", value.toString)), limit.map(value => ("limit", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[zio.Chunk[contract.WikiPageMetaData]](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.WikiPageMetaData]](response, StatusCode(200))
     )
 
   def repoGetWikiPageRevisions(
@@ -1157,9 +1024,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "wiki", "revisions", pageName),
       List(page.map(value => ("page", value.toString))).flatten,
       None,
-      response => GiteaResponseMapper.decodeJsonAt[contract.WikiCommitList](response, StatusCode(200)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.WikiCommitList](response, StatusCode(200))
     )
 
   def generateRepo(
@@ -1174,7 +1039,5 @@ object GeneratedReposRequests:
       List("repos", templateOwner, templateRepo, "generate"),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(201)),
-      MediaType.ApplicationJson,
-      Accept.Json
+      response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode(201))
     )
