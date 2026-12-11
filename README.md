@@ -411,8 +411,14 @@ val config = GiteaConfig
 
 Read-only requests honour `GiteaConfig.maxRetries`, which **defaults to 3**,
 with jittered exponential backoff. Retries cover transport failures, `429`, and
-`500`/`502`/`503`/`504`. Only GET and HEAD are ever retried, so a retry can
-never duplicate a write.
+`500`/`502`/`503`/`504`. Only GET and HEAD are ever retried, so a gitea4s
+retry can never duplicate a write.
+
+The transport is a separate layer. OkHttp's own `retryOnConnectionFailure`
+(default `true`) may resend any request, including a write, after a stale
+pooled connection fails. For strict at-most-once writes on the OkHttp backend,
+build an `OkHttpClient` with `retryOnConnectionFailure(false)` and pass it to
+`OkHttpGiteaBackend.usingClient`.
 
 On a `429` the client honours `Retry-After` — both the delay-seconds and
 HTTP-date forms — and falls back to `x-ratelimit-reset`. Those values are

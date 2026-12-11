@@ -40,11 +40,20 @@ DEFINITIONS = {**SPEC["definitions"], **SUPPLEMENTARY_DEFINITIONS}
 MODELS = ROOT / "core/src/io/worxbend/gitea4s/model/contract"
 CLIENT = ROOT / "client/src/io/worxbend/gitea4s"
 HANDWRITTEN_MODELS = ROOT / "core/src/io/worxbend/gitea4s/model"
+# Operations hand-written in api/*Api.scala instead of generated, with the signature the docs list for each.
+# The trailing parameters and result every attachment upload signature shares.
+ATTACHMENT_UPLOAD_TAIL = "upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]"
 EXCEPTIONAL_OPERATIONS = {
-    "downloadArtifact",
-    "issueCreateIssueCommentAttachment",
-    "issueCreateIssueAttachment",
-    "repoCreateReleaseAttachment",
+    "downloadArtifact": (
+        "downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]]"
+    ),
+    "issueCreateIssueCommentAttachment": (
+        f"createCommentAttachment(owner: String, repo: String, id: Long, {ATTACHMENT_UPLOAD_TAIL}"
+    ),
+    "issueCreateIssueAttachment": (
+        f"createIssueAttachment(owner: String, repo: String, index: Long, {ATTACHMENT_UPLOAD_TAIL}"
+    ),
+    "repoCreateReleaseAttachment": f"createAttachment(owner: String, repo: String, id: Long, {ATTACHMENT_UPLOAD_TAIL}",
 }
 # Operation groups wired into GiteaClient; a new group needs hand-written facade and client wiring.
 CLIENT_NAMESPACES = {
@@ -73,6 +82,11 @@ IMPORTED_TYPES = {"Instant": "java.time.Instant", "Json": "zio.json.ast.Json"}
 SAMPLE_INSTANT = "2026-09-29T00:00:00Z"
 # The secret value redaction specs feed in and expect never to see rendered.
 REDACTION_SENTINEL = "s3cr3t"
+
+
+def query_enum(operation_id: str, parameter: str) -> str | None:
+    """The Scala enum typing query parameter `parameter` of `operation_id`, or None when it is untyped."""
+    return QUERY_ENUMS.get((operation_id, parameter))
 
 
 def query_enum_values(parameter: dict) -> list[str]:
@@ -286,14 +300,18 @@ def fallback_summary(name: str, schema: dict) -> str:
 
 def required_fields_note(schema: dict) -> str:
     """Which fields a record needs on the wire, and how to construct it; empty when every field is optional."""
-    required = required_fields(schema)
-    names = [f"`{camel_name(field)}`" for field in schema["properties"] if field in required]
+    names = [f"`{camel_name(field)}`" for field in required_in_order(schema)]
     if not names:
         return ""
     return (
         f"Required on the wire: {', '.join(names)}. Construct with named arguments; optional fields default to "
         "`None` and are omitted from the JSON."
     )
+
+
+def body_definition(schema: dict) -> dict:
+    """The schema a body or response carries: the item schema for an array, else the schema itself."""
+    return schema.get("items", {}) if schema.get("type") == "array" else schema
 
 
 @cache
@@ -304,7 +322,7 @@ def operations_using_definition() -> dict[str, tuple[str, ...]]:
         schemas = [p.get("schema", {}) for p in operation.get("parameters", ()) if p["in"] == "body"]
         schemas += [success_schema(response) or {} for _, response in success_responses(operation)]
         for schema in schemas:
-            target = schema.get("items", {}) if schema.get("type") == "array" else schema
+            target = body_definition(schema)
             if "$ref" in target and operation["operationId"] not in users.setdefault(ref_name(target), []):
                 users[ref_name(target)].append(operation["operationId"])
     return {name: tuple(ids) for name, ids in users.items()}
@@ -324,6 +342,18 @@ def required_fields(schema: dict) -> set[str]:
     return set(schema.get("required", ()))
 
 
+def required_in_order(schema: dict) -> list[str]:
+    """The required properties of a record, in declaration order."""
+    required = required_fields(schema)
+    return [field for field in schema["properties"] if field in required]
+
+
+def optional_in_order(schema: dict) -> list[str]:
+    """The optional properties of a record, in declaration order."""
+    required = required_fields(schema)
+    return [field for field in schema["properties"] if field not in required]
+
+
 def model_definition(name: str, schema: dict) -> str:
     if not is_record(schema):
         return alias_model(name, schema)
@@ -333,11 +363,19 @@ def model_definition(name: str, schema: dict) -> str:
         field_declaration(field, definition, field in required)
         for field, definition in schema["properties"].items()
     )
+    return case_class_with_companion(
+        name, schema, f"(\n{params}\n)", f"  given JsonCodec[{name}] = DeriveJsonCodec.gen[{name}]\n"
+    )
+
+
+def case_class_with_companion(name: str, schema: dict, params: str, given: str) -> str:
+    """A case class with `params`, a redacted `toString` when the model is sensitive, and a companion holding
+    `given`."""
     redaction = redacted_to_string(name) if is_sensitive_model(name, schema) else ""
     return (
-        f"final case class {name}(\n{params}\n){':' if redaction else ''}\n{redaction}\n"
+        f"final case class {name}{params}{':' if redaction else ''}\n{redaction}\n"
         f"object {name}:\n"
-        f"  given JsonCodec[{name}] = DeriveJsonCodec.gen[{name}]\n"
+        f"{given}"
     )
 
 
@@ -390,14 +428,14 @@ def redacted_to_string(name: str) -> str:
 
 def alias_model(name: str, schema: dict) -> str:
     value_type = scala_type(schema)
-    redaction = redacted_to_string(name) if is_sensitive_model(name, schema) else ""
-    return (
-        f"final case class {name}(value: {value_type}){':' if redaction else ''}\n{redaction}\n"
-        f"object {name}:\n"
+    return case_class_with_companion(
+        name,
+        schema,
+        f"(value: {value_type})",
         f"  given JsonCodec[{name}] = JsonCodec(\n"
         f"    summon[JsonEncoder[{value_type}]].contramap(_.value),\n"
         f"    summon[JsonDecoder[{value_type}]].map({name}.apply)\n"
-        f"  )\n"
+        f"  )\n",
     )
 
 
@@ -407,24 +445,25 @@ CASE_CLASS_MEMBERS = {
 }
 
 
+def identifier_clashes(pairs: Iterable[tuple[str, str]], reserved: set[str]) -> dict[str, list[str]]:
+    """Scala identifier -> wire names, for identifiers several wire names share or that are reserved."""
+    wire_names: dict[str, list[str]] = {}
+    for scala_name, wire_name in pairs:
+        wire_names.setdefault(scala_name, []).append(wire_name)
+    return {name: wires for name, wires in wire_names.items() if len(wires) > 1 or name in reserved}
+
+
 def check_model_fields(name: str, schema: dict) -> None:
     """Fails when two wire fields map to one Scala identifier, or one clashes with a case class member."""
-    wire_names: dict[str, list[str]] = {}
-    for field in schema.get("properties", {}):
-        wire_names.setdefault(identifier(field), []).append(field)
-    clashes = {
-        scala_name: wires for scala_name, wires in wire_names.items()
-        if len(wires) > 1 or scala_name in CASE_CLASS_MEMBERS
-    }
+    clashes = identifier_clashes(
+        ((identifier(field), field) for field in schema.get("properties", {})), CASE_CLASS_MEMBERS
+    )
     assert not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}"
 
 
 def generate_models() -> None:
     MODELS.mkdir(parents=True, exist_ok=True)
-    shadowing = set(IMPORTED_TYPES) & set(DEFINITIONS)
-    assert not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}"
     for name, schema in DEFINITIONS.items():
-        check_model_fields(name, schema)
         source = model(name, schema)
         text = (
             f"package {CONTRACT_MODEL_PACKAGE}\n\n"
@@ -464,10 +503,10 @@ QUERY_ENUM_NOTES = {
 
 
 def operation_route(operation_id: str) -> tuple[str, str]:
-    """The (METHOD, path) a spec operation is served at."""
-    return next(
-        (method, path) for path, method, operation in spec_operations() if operation["operationId"] == operation_id
-    )
+    """The (METHOD, path) a spec operation is served at; fails naming an id the spec lacks."""
+    if operation_id not in ROUTES_BY_ID:
+        raise KeyError(f"no spec operation with id {operation_id}")
+    return ROUTES_BY_ID[operation_id]
 
 
 def query_enum_doc(enum_name: str, operation_id: str, key: str) -> str:
@@ -500,6 +539,11 @@ def generate_query_enums() -> None:
         if enum_name not in HANDWRITTEN_ENUMS:
             lines += query_enum_source(enum_name, operation_id, key)
     (MODELS / "QueryEnums.scala").write_text("\n".join(lines))
+
+
+def model_fixture(name: str) -> object:
+    """Sample wire JSON for definition `name`, cutting recursion where it refers back to itself."""
+    return sample_value(DEFINITIONS[name], frozenset({name}))
 
 
 def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
@@ -588,7 +632,7 @@ def generate_model_tests() -> None:
     tests.mkdir(parents=True, exist_ok=True)
     cases = []
     for name, schema in DEFINITIONS.items():
-        fixture = sample_value(schema, frozenset({name}))
+        fixture = model_fixture(name)
         checks = ["decoded.isRight", f"decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded"]
         lines = [f"val json = {scala_string(fixture)}", f"val decoded = json.fromJson[{name}]"]
         if is_record(schema):
@@ -604,7 +648,7 @@ def generate_model_tests() -> None:
     legacy_cases = []
     for name in ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo"):
         schema = DEFINITIONS[name]
-        fixture = scala_string(sample_value(schema, frozenset({name})))
+        fixture = scala_string(model_fixture(name))
         expected = packed("Set", [json.dumps(field) for field in schema["properties"]], 8)
         legacy_cases.append(spec_case(name, [
             f"val json = {fixture}",
@@ -652,7 +696,7 @@ def secret_fixture(name: str, schema: dict) -> object:
     """Wire JSON for a model that is_sensitive_model accepts, with every secret set to the sentinel."""
     if not is_record(schema):
         return {"example": REDACTION_SENTINEL}
-    fixture = sample_value(schema, frozenset({name}))
+    fixture = model_fixture(name)
     for field in sensitive_fields(name, schema):
         fixture[field] = secret_value(schema["properties"][field])
     return fixture
@@ -693,12 +737,11 @@ def generate_null_tolerance_tests(tests: Path) -> None:
     for name, schema in DEFINITIONS.items():
         if not is_record(schema):
             continue
-        required = required_fields(schema)
-        optional = [field for field in schema["properties"] if field not in required]
+        optional = optional_in_order(schema)
         if not optional:
             continue
-        fixture = sample_value(schema, frozenset({name}))
-        minimal = {field: value for field, value in fixture.items() if field in required}
+        fixture = model_fixture(name)
+        minimal = {field: fixture[field] for field in required_in_order(schema)}
         nulls = {**minimal, **{field: None for field in optional}, "__unknown": 1}
         assertion = Call("assertTrue", ("decoded.isRight", f"decoded == {scala_string(minimal)}.fromJson[{name}]"))
         cases.append(spec_case(name, [f"val decoded = {scala_string(nulls)}.fromJson[{name}]", render(assertion, 8)]))
@@ -716,8 +759,8 @@ def generate_required_field_tests(tests: Path) -> None:
     for name, schema in DEFINITIONS.items():
         if not is_record(schema):
             continue
-        fixture = sample_value(schema, frozenset({name}))
-        required = [field for field in schema["properties"] if field in required_fields(schema)]
+        fixture = model_fixture(name)
+        required = required_in_order(schema)
         minimal = {field: fixture[field] for field in required}
         for field in required:
             without = {key: value for key, value in minimal.items() if key != field}
@@ -748,6 +791,7 @@ def spec_operations() -> list[tuple[str, str, dict]]:
 
 
 OPERATIONS_BY_ID = {operation["operationId"]: operation for _, _, operation in spec_operations()}
+ROUTES_BY_ID = {operation["operationId"]: (method, path) for path, method, operation in spec_operations()}
 
 
 def spec_operation(operation_id: str) -> dict:
@@ -828,8 +872,14 @@ def group_for(path: str) -> str:
     return {
         "user": "Users", "users": "Users", "org": "Orgs",
         "orgs": "Orgs", "admin": "Admin", "teams": "Teams",
-        "packages": "Packages", "notifications": "Notifications",
+        "packages": "Packages",
     }.get(root, "Catalog")
+
+
+def client_accessor(group: str) -> str:
+    """The `GiteaClient` member serving an operation group: the group name in lower case."""
+    assert group in CLIENT_NAMESPACES, f"operation group {group} is not wired into GiteaClient"
+    return group.lower()
 
 
 GENERATED_PARAMETER_LOCATIONS = {"path", "query", "body"}
@@ -882,7 +932,7 @@ class Arg:
 
 
 def query_arg(operation: dict, p: dict) -> Arg:
-    enum_name = QUERY_ENUMS.get((operation["operationId"], p["name"]))
+    enum_name = query_enum(operation["operationId"], p["name"])
     if enum_name is not None:
         element = f"contract.{enum_name}"
         tpe = f"List[{element}]" if p.get("type") == "array" else element
@@ -898,30 +948,37 @@ RESERVED_ARGUMENT_NAMES = {"config", "executor"}
 
 def check_argument_names(operation: dict) -> None:
     """Fails when two parameters map to one Scala identifier, or one clashes with a reserved name."""
-    paths, queries, body = parameters(operation)
-    wire_names: dict[str, list[str]] = {}
-    for p in (*paths, *queries):
-        wire_names.setdefault(identifier(p["name"]), []).append(p["name"])
-    if body is not None:
-        wire_names.setdefault("body", []).append(body["name"])
-    clashes = {name: wires for name, wires in wire_names.items() if len(wires) > 1 or name in RESERVED_ARGUMENT_NAMES}
+    clashes = identifier_clashes(
+        ((name, p["name"]) for name, p in ordered_parameters(operation)), RESERVED_ARGUMENT_NAMES
+    )
     assert not clashes, f"{operation['operationId']}: parameter identifiers clash (identifier: wire names): {clashes}"
+
+
+def ordered_parameters(operation: dict, naming: Callable[[str], str] = identifier) -> list[tuple[str, dict]]:
+    """(Scala name, parameter) in declaration order: path, then body (named `body`), then query parameters."""
+    paths, queries, body = parameters(operation)
+    return [
+        *((naming(p["name"]), p) for p in paths),
+        *((("body", body),) if body is not None else ()),
+        *((naming(p["name"]), p) for p in queries),
+    ]
 
 
 def args_for(operation: dict) -> list[Arg]:
     check_argument_names(operation)
-    paths, queries, body = parameters(operation)
-    args = [Arg(identifier(p["name"]), argument_type(p)) for p in paths]
-    if body is not None:
-        args.append(Arg("body", argument_type(body)))
-    args.extend(query_arg(operation, p) for p in queries)
-    return args
+    return [
+        query_arg(operation, p) if p["in"] == "query" else Arg(name, argument_type(p))
+        for name, p in ordered_parameters(operation)
+    ]
+
+
+def resolved_response(response: dict) -> dict:
+    """A response object, following a `$ref` to the shared responses."""
+    return SPEC["responses"][ref_name(response)] if "$ref" in response else response
 
 
 def success_schema(response: dict) -> dict | None:
-    if "$ref" in response:
-        return SPEC["responses"][ref_name(response)].get("schema")
-    return response.get("schema")
+    return resolved_response(response).get("schema")
 
 
 CONTRACT_QUALIFIER = "contract."
@@ -1058,15 +1115,13 @@ def success(operation: dict) -> tuple[str, str]:
 
 def declared_headers(response: dict) -> dict:
     """The headers a response declares, following a `$ref` to the shared responses."""
-    if "$ref" in response:
-        return SPEC["responses"][ref_name(response)].get("headers", {})
-    return response.get("headers", {})
+    return resolved_response(response).get("headers", {})
 
 
 def carries_secrets(schema: dict) -> bool:
     """Whether a success body is, or lists, a model whose `toString` is redacted, so a decode failure must not
     keep the raw body."""
-    target = schema.get("items", {}) if schema.get("type") == "array" else schema
+    target = body_definition(schema)
     if "$ref" not in target:
         return False
     name = ref_name(target)
@@ -1130,8 +1185,8 @@ def query_entry(op: dict, query: dict) -> str:
     """One query parameter as an Option[(key, value)]."""
     name = identifier(query["name"])
     key = query["name"]
-    if (op["operationId"], key) in QUERY_ENUMS:
-        return f"{name}.map(value => ({scala_literal(key)}, value.value))"
+    if query_enum(op["operationId"], key) is not None:
+        return f"{name}.map(value => ({scala_literal(key)}, value.queryValue))"
     tpe = argument_type(query)
     if query.get("required"):
         return f"Some(({scala_literal(key)}, {text_of(name, tpe)}))"
@@ -1143,8 +1198,8 @@ def query_array(op: dict, query: dict) -> str:
     check_query_collection_format(op, query)
     name = identifier(query["name"])
     key = query["name"]
-    if (op["operationId"], key) in QUERY_ENUMS:
-        field = "value.value"
+    if query_enum(op["operationId"], key) is not None:
+        field = "value.queryValue"
     else:
         field = text_of("value", argument_type({"schema": query.get("items", {})}))
     return f"{name}.toList.flatMap(_.map(value => ({scala_literal(key)}, {field})))"
@@ -1178,7 +1233,7 @@ def accept_expr(op: dict) -> str:
     )
 
 
-def request_method(path: str, method: str, op: dict) -> str:
+def request_method(path: str, op: dict) -> str:
     method_name = identifier(op["operationId"])
     params = ("config: GiteaConfig", *(arg.declared() for arg in args_for(op)))
     result_type, decoder = success(op)
@@ -1291,11 +1346,7 @@ def scaladoc(method: str, path: str, op: dict) -> str:
 
 def param_tags(op: dict) -> tuple[str, ...]:
     """`@param` tags for the documented parameters, ordered as args_for declares them and named unquoted."""
-    paths, queries, body = parameters(op)
-    documented = [(camel_name(p["name"]), p) for p in paths]
-    if body is not None:
-        documented.append(("body", body))
-    documented += [(camel_name(p["name"]), p) for p in queries]
+    documented = ordered_parameters(op, naming=camel_name)
     return tuple(f"@param {name} {doc}" for name, p in documented if (doc := property_doc(p)))
 
 
@@ -1319,7 +1370,8 @@ OPERATIONS_SCALADOC = (
     "  * times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient\n"
     "  * transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent\n"
     "  * write opts in by taking its request from the matching `Generated*Requests` builder, calling\n"
-    "  * `copy(retryable = true)` and running it with `GiteaRequestExecutor.send`.\n"
+    "  * `copy(retryable = true)` and running it with\n"
+    "  * `GiteaRequestExecutor.fromConfig(config, backend).send(...)`.\n"
     "  * Interrupting the effect interrupts the call and any pending retry; it is not reported as a\n"
     "  * `GiteaError`.\n"
     "  *\n"
@@ -1354,17 +1406,36 @@ GENERATED_ENDPOINTS_ALL_DOC = (
 )
 
 
-def generate_operations() -> None:
+def check_operation_groups() -> None:
+    """Fails when the generated operation groups differ from the groups wired into GiteaClient."""
     groups = set(operation_groups())
     assert groups == CLIENT_NAMESPACES, (
         f"generated operation groups {sorted(groups)} differ from the wired {sorted(CLIENT_NAMESPACES)}; wire a new "
         "group into api/*.scala, internal/Sttp*Api.scala, GeneratedResourceApis.scala and GiteaClient/SttpGiteaClient"
     )
-    check_query_enums_complete()
-    operations = remaining_operations()
-    assert len(operations) == EXPECTED_GENERATED_OPERATIONS, (
-        f"expected {EXPECTED_GENERATED_OPERATIONS} generated operations, found {len(operations)}"
+
+
+def check_operation_count() -> None:
+    """Fails when the generator owns a different number of operations than EXPECTED_GENERATED_OPERATIONS."""
+    count = len(remaining_operations())
+    assert count == EXPECTED_GENERATED_OPERATIONS, (
+        f"expected {EXPECTED_GENERATED_OPERATIONS} generated operations, found {count}"
     )
+
+
+def check_exceptional_signatures() -> None:
+    """Fails when a documented EXCEPTIONAL_OPERATIONS method is not declared in its group's hand-written api."""
+    for operation_id, signature in EXCEPTIONAL_OPERATIONS.items():
+        _, path = operation_route(operation_id)
+        api_file = CLIENT / "api" / f"{group_for(path)}Api.scala"
+        method_name = signature.split("(", 1)[0]
+        assert f"def {method_name}(" in api_file.read_text(), (
+            f"{operation_id}: {api_file.name} declares no `def {method_name}(` (see EXCEPTIONAL_OPERATIONS)"
+        )
+
+
+def generate_operations() -> None:
+    operations = remaining_operations()
     http = CLIENT / "http"
     metadata = "package io.worxbend.gitea4s.http\n\n" + doc_comment(GENERATED_ENDPOINTS_DOC, 0)
     metadata += "object GeneratedEndpoints:\n"
@@ -1390,7 +1461,7 @@ def check_query_enums_complete() -> None:
         (operation["operationId"], p["name"])
         for _, _, operation in remaining_operations()
         for p in operation.get("parameters", ())
-        if p["in"] == "query" and allowed_values(p) and (operation["operationId"], p["name"]) not in QUERY_ENUMS
+        if p["in"] == "query" and allowed_values(p) and query_enum(operation["operationId"], p["name"]) is None
     )
     assert not missing, f"enum-valued query parameters missing from QUERY_ENUMS: {missing}"
 
@@ -1409,7 +1480,7 @@ def used_names(source: str, candidates: tuple[str, ...]) -> list[str]:
 
 
 def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
-    methods = "\n".join(request_method(p, m, o) for p, m, o in entries)
+    methods = "\n".join(request_method(p, o) for p, _, o in entries)
     gitea = used_names(methods, ("Accept", "GiteaConfig"))
     sttp_model = used_names(methods, ("MediaType", "StatusCode"))
     chunk = "import zio.Chunk\n" if re.search(r"\bChunk\b", methods) else ""
@@ -1485,8 +1556,8 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
 def sample_argument(operation_id: str, parameter: dict) -> tuple[str, list[str]]:
     """A path or query parameter's wire-spec sample: the Scala literal passed (before any `Some`) and
     the values it puts on the wire, in order."""
-    enum_name = QUERY_ENUMS.get((operation_id, parameter["name"]))
-    if enum_name:
+    enum_name = query_enum(operation_id, parameter["name"])
+    if enum_name is not None:
         value = query_enum_values(parameter)[0]
         case = f"contract.{enum_name}.{enum_case_name(value)}"
         return (f"List({case})" if parameter.get("type") == "array" else case), [value]
@@ -1514,7 +1585,7 @@ def test_argument(parameter: dict, operation_id: str) -> str:
         return f"fixture[{tpe}]({scala_string(value)})"
     literal, _ = sample_argument(operation_id, parameter)
     # Mirrors query_arg: enum query arguments are always optional, others only when not required.
-    optional = (operation_id, parameter["name"]) in QUERY_ENUMS or not parameter.get("required")
+    optional = query_enum(operation_id, parameter["name"]) is not None or not parameter.get("required")
     return f"Some({literal})" if optional else literal
 
 
@@ -1745,24 +1816,12 @@ def generate_docs() -> None:
         "Mutating requests are not automatically retried. Multipart uploads require `AttachmentUpload`.",
         "",
     ]
-    namespace = {
-        "Actions": "actions", "Admin": "admin", "Catalog": "catalog",
-        "Issues": "issues", "Notifications": "notifications", "Orgs": "orgs",
-        "Packages": "packages", "Releases": "releases", "Repos": "repos",
-        "Teams": "teams", "Users": "users",
-    }
-    manual_names = {
-        "downloadArtifact": "downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]]",
-        "issueCreateIssueCommentAttachment": "createCommentAttachment(owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]",
-        "issueCreateIssueAttachment": "createIssueAttachment(owner: String, repo: String, index: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]",
-        "repoCreateReleaseAttachment": "createAttachment(owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]",
-    }
     for group, entries in grouped(operations).items():
         text.extend([f"## {group}", ""])
         for path, method, op in entries:
             op_id = op["operationId"]
-            if op_id in manual_names:
-                sig = manual_names[op_id]
+            if op_id in EXCEPTIONAL_OPERATIONS:
+                sig = EXCEPTIONAL_OPERATIONS[op_id]
             else:
                 params = ", ".join(arg.declared() for arg in args_for(op))
                 result, _ = success(op)
@@ -1770,7 +1829,7 @@ def generate_docs() -> None:
             text.extend([
                 f"### `{op_id}`",
                 "",
-                f"**{method} `{path}`** — ``client.{namespace[group]}.{sig}``",
+                f"**{method} `{path}`** — ``client.{client_accessor(group)}.{sig}``",
                 "",
             ])
             for p in op.get("parameters", []):
@@ -1808,8 +1867,28 @@ def model_doc_lines(name: str, definition: dict) -> list[str]:
     return [*heading, *fields, ""]
 
 
-if __name__ == "__main__":
+def check_shadowed_imports() -> None:
+    """Fails when a contract definition shares its name with a type scala_type imports."""
+    shadowing = set(IMPORTED_TYPES) & set(DEFINITIONS)
+    assert not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}"
+
+
+def validate() -> None:
+    """Every whole-contract check, run before any file is written so a failure leaves the tree untouched."""
     check_redaction_lists()
+    check_shadowed_imports()
+    for name, schema in DEFINITIONS.items():
+        check_model_fields(name, schema)
+    check_operation_groups()
+    check_query_enums_complete()
+    check_operation_count()
+    companion_operations()  # asserts every RUNNER_TOKEN_COMPANIONS entry names an owned operation
+    check_exceptional_signatures()
+    check_generated_dirs()
+
+
+if __name__ == "__main__":
+    validate()
     generate_models()
     generate_query_enums()
     generate_model_tests()
@@ -1817,4 +1896,3 @@ if __name__ == "__main__":
     generate_wire_tests()
     generate_audit_expectations()
     generate_docs()
-    check_generated_dirs()

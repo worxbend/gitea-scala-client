@@ -10,6 +10,7 @@ object GiteaConfigValidatedSpec extends ZIOSpecDefault:
   private val valid: GiteaConfig = GiteaConfig.withToken(uri"https://gitea.example/root", "token-secret")
 
   private val controlCharacterReason = "must not contain control characters"
+  private val latin1Reason = "must contain only ISO-8859-1 characters"
 
   def spec =
     suite("GiteaConfig.validated")(
@@ -74,11 +75,27 @@ object GiteaConfigValidatedSpec extends ZIOSpecDefault:
 
         assertTrue(result == Left(invalid("otp", controlCharacterReason)))
       },
+      test("rejects a user agent and a one-time password outside ISO-8859-1, without quoting them") {
+        val agent = valid.withUserAgent(Some("agent-\u4e2d")).validated
+        val otp = valid.withOtp(Some("12\u4e2d34")).validated
+
+        assertTrue(
+          agent == Left(invalid("userAgent", latin1Reason)),
+          otp == Left(invalid("otp", latin1Reason)),
+          !otp.left.toOption.exists(_.message.contains("12\u4e2d34"))
+        )
+      },
+      test("accepts a basic password outside ISO-8859-1, because it is Base64-encoded") {
+        val config = valid.withAuth(Auth.Basic("octo", "pass-\u4e2d"))
+
+        assertTrue(config.validated == Right(config))
+      },
       test("Typesafe.settingKeys holds every Typesafe key except root") {
         val declaredKeys =
           GiteaConfig.Typesafe.getClass.getDeclaredMethods.toList
             .filter(method => method.getParameterCount == 0 && method.getReturnType == classOf[String])
-            .map(_.invoke(GiteaConfig.Typesafe).asInstanceOf[String])
+            .map(_.invoke(GiteaConfig.Typesafe))
+            .collect { case key: String => key }
             .toSet
 
         assertTrue(

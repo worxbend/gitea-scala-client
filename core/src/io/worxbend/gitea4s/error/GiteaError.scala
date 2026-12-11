@@ -11,7 +11,7 @@ import java.time.Instant
   *
   * Every `body`, including `DecodeError.body`, is the server response
   * truncated to at most [[GiteaError.maxBodyChars]] characters; a binary error
-  * body has at most that many leading bytes decoded. Truncation never splits a character: it stops
+  * body has at most four bytes per kept character decoded. Truncation never splits a character: it stops
   * before a cut UTF-8 sequence or surrogate pair. A message lifted from an
   * error body is bounded the same way; a `DecodeError.message` is the
   * decoder's own description and is not truncated.

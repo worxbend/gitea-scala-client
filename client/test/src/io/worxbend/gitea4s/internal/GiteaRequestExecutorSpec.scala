@@ -273,7 +273,7 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         attemptsUntilFailure(overLimit).map { case (result, attempts) =>
           val limitInCauseChain = result match
             case Left(GiteaError.TransportError(cause)) =>
-              Iterator.iterate(cause)(_.getCause).takeWhile(_ != null).collectFirst {
+              Iterator.unfold(Option(cause))(_.map(c => (c, Option(c.getCause)))).collectFirst {
                 case limit: sttp.capabilities.StreamMaxLengthExceededException => limit.maxBytes
               }
             case _ => None
@@ -316,6 +316,29 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
             attempts <- sent.get
           yield assertTrue(result == Left(GiteaError.ServerError(code, "down")), attempts == 1)
         }
+      }
+    ),
+    suite("request construction")(
+      test("builds the by-name request once per run, not when the effect is built, and not again on a retry") {
+        val built = new java.util.concurrent.atomic.AtomicInteger(0)
+        def countedRequest: GiteaRequest[User] =
+          built.incrementAndGet()
+          GiteaRequests.currentUser(config)
+
+        for
+          sent <- Ref.make(0)
+          call = GiteaRequestExecutor(failingOnceWith(StatusCode.ServiceUnavailable, sent), maxRetries = 1)
+            .send(countedRequest)
+          beforeRun = built.get
+          fiber <- call.fork
+          _ <- awaitRetrySleep
+          _ <- TestClock.adjust(Duration.fromSeconds(1))
+          _ <- fiber.join
+          afterFirstRun = built.get
+          attempts <- sent.get
+          _ <- call
+          afterSecondRun = built.get
+        yield assertTrue(beforeRun == 0, attempts == 2, afterFirstRun == 1, afterSecondRun == 2)
       }
     ),
     suite("interruption")(

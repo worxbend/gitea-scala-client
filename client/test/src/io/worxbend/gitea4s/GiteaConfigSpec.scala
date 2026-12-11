@@ -292,6 +292,21 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           !failureText(otp).contains("12\n34")
         )
       },
+      test("rejects a user agent and a one-time password outside ISO-8859-1 without echoing them") {
+        val agentEnv = GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.userAgent -> "agent-\u4e2d"))
+        val otpEnv = GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.otp -> "12\u4e2d34"))
+        val otpHocon = GiteaConfig.fromTypesafeString(
+          "gitea4s { url = \"https://gitea.example/root\", token = \"t\", otp = \"12\u4e2d34\" }"
+        )
+
+        assertTrue(
+          agentEnv == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.userAgent, latin1Reason)),
+          otpEnv == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.otp, latin1Reason)),
+          otpHocon == Left(GiteaConfigError.InvalidConfig(s"${GiteaConfig.Typesafe.root}.${GiteaConfig.Typesafe.otp}", latin1Reason)),
+          !failureText(otpEnv).contains("12\u4e2d34"),
+          !failureText(otpHocon).contains("12\u4e2d34")
+        )
+      },
       test("builds the basic-auth header the way HTTP specifies") {
         // Pins the encoding hermetically: otherwise only the live integration
         // suite would catch a wrong one, and only as a 401.
@@ -507,8 +522,24 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           )
 
         assertTrue(
-          result == Left(GiteaConfigError.ConfigUnavailable("could not parse HOCON at String: 5:5")),
+          result == Left(GiteaConfigError.ConfigUnavailable("could not parse HOCON at String: 5")),
           !failureText(result).contains("ghp_SUPERSECRET123")
+        )
+      },
+      test("names a missing substitution instead of reporting a parse failure") {
+        val result =
+          GiteaConfig.fromTypesafeString(
+            """
+              |gitea4s {
+              |  url = "https://gitea.example/root"
+              |  token = ${GITEA4S_SPEC_UNSET_SUBSTITUTION}
+              |}
+              |""".stripMargin
+          )
+
+        assertTrue(
+          failureText(result).contains("GITEA4S_SPEC_UNSET_SUBSTITUTION"),
+          !failureText(result).contains("could not parse HOCON")
         )
       },
       test("retries idempotent requests by default") {
@@ -546,6 +577,20 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           rendered.contains("gitea.example/root"),
           config.baseUrl == withUserInfo
         )
+      },
+      test("redacts query values in a programmatic base URL from toString") {
+        val withQueryToken = uri"https://gitea.example/root?access_token=ghp_queryToken"
+        val config = GiteaConfig.anonymous(withQueryToken)
+        val rendered = config.toString
+
+        assertTrue(
+          !rendered.contains("ghp_queryToken"),
+          rendered.contains("gitea.example/root?access_token=***"),
+          config.baseUrl == withQueryToken
+        )
+      },
+      test("prints a plain base URL unchanged in toString") {
+        assertTrue(GiteaConfig.anonymous(uri"https://gitea.example/root").toString.contains("https://gitea.example/root,"))
       },
       test("each builder sets only its own field") {
         val config = GiteaConfig.withToken(uri, "t")
@@ -640,6 +685,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
   private lazy val uri: Uri = uri"https://gitea.example/root"
 
   private val controlCharacterReason = "must not contain control characters"
+  private val latin1Reason = "must contain only ISO-8859-1 characters"
 
   private val timeoutReason = "must be a finite duration between 1ms and 24 days such as 30s"
 

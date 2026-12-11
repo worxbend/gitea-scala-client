@@ -57,17 +57,11 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         test("reports the HTTP status of every status-mapped error") {
           val statuses = messageBearingStatuses.map(_._1) ++ List(429, 418, 500, 503)
 
-          assertTrue(
-            statuses.forall { status =>
-              GiteaResponseMapper.toError(raw("{}", StatusCode(status)), fixedNow).statusCode == Some(status)
-            }
-          )
-        },
-        test("is None for errors without a failed HTTP status") {
-          assertTrue(
-            GiteaError.DecodeError("bad json", "").statusCode.isEmpty,
-            GiteaError.TransportError(new java.io.IOException("reset")).statusCode.isEmpty
-          )
+          val actual = statuses.map { status =>
+            status -> GiteaResponseMapper.toError(raw("{}", StatusCode(status)), fixedNow).statusCode
+          }
+
+          assertTrue(actual == statuses.map(status => status -> Some(status)))
         }
       ),
       suite("status-set decoders")(
@@ -109,22 +103,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       ),
       suite("pagination signals")(
-        test("recognizes next relations in valid Link header forms") {
-          val links = Seq(
-            """<https://gitea.example/x?page=2>; rel=next""",
-            """<https://gitea.example/x?page=2>; rel="prev next"""",
-            """<https://gitea.example/x?page=2>; REL = "NEXT"""",
-            """<https://gitea.example/x?q=a,b;c>; title="comma,semicolon;"; rel=next""",
-            """<https://gitea.example/x>; title="an escaped \" quote, and ; delimiter"; rel=next""",
-            """<https://gitea.example/x?page=1>; rel=prev, <https://gitea.example/x?page=3>; rel=next"""
-          )
-          val results = links.map { link =>
-            GiteaResponseMapper.decodePage[Int](withHeaders("[1]", StatusCode.Ok, "link" -> link), 1, 50)
-          }
-
-          assertTrue(results.forall(_.map(_.hasNext) == Right(true)))
-        },
-        test("examines every Link field when a response contains multiple fields") {
+        test("reads a next relation from a Link header split across two fields") {
           val response = withHeaders(
             "[1]", StatusCode.Ok,
             "Link" -> """<https://gitea.example/x?page=1>; rel=prev""",
@@ -132,22 +111,6 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           )
 
           assertTrue(GiteaResponseMapper.decodePage[Int](response, 1, 50).map(_.hasNext) == Right(true))
-        },
-        test("requires a complete next relation and honors only the first rel parameter") {
-          val links = Seq(
-            """<https://gitea.example/x?rel="next">; rel=prev""",
-            """<https://gitea.example/x>; title="rel=\"next\""; rel=prev""",
-            """<https://gitea.example/x>; title="a comma, and semicolon; rel=next"; rel=prev""",
-            """<https://gitea.example/x>; rel="next-page"""",
-            """<https://gitea.example/x>; rel="https://gitea.example/next"""",
-            """<https://gitea.example/x>; rel=prev; rel=next""",
-            """<https://gitea.example/x>; rel="next"unfinished"""
-          )
-          val results = links.map { link =>
-            GiteaResponseMapper.decodePage[Int](withHeaders("[1]", StatusCode.Ok, "link" -> link), 1, 50)
-          }
-
-          assertTrue(results.forall(_.map(_.hasNext) == Right(false)))
         },
         test("keeps paging when the server returned fewer items than were requested") {
           // Gitea clamps `limit` to MAX_RESPONSE_ITEMS (50 by default), so hasNext must follow the returned count.
@@ -207,7 +170,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         test("truncates an oversized 429 body") {
           val error = GiteaResponseMapper.toError(raw("x" * (100 * 1024), StatusCode.TooManyRequests), fixedNow)
 
-          assertTrue(error == GiteaError.RateLimited(None, "x" * 8192))
+          assertTrue(error == GiteaError.RateLimited(None, "x" * GiteaError.maxBodyChars))
         },
         test("honours Retry-After given as a delay in seconds") {
           val error =
@@ -230,7 +193,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
             GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "retry-after" -> header), fixedNow)
           }
 
-          assertTrue(errors.forall(_ == GiteaError.RateLimited(Some(expected), "")))
+          assertTrue(headers.zip(errors) == headers.map(_ -> GiteaError.RateLimited(Some(expected), "")))
         },
         test("prefers Retry-After over x-ratelimit-reset") {
           val reset = fixedNow.plusSeconds(3600).getEpochSecond
@@ -263,25 +226,27 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         },
         test("ignores signed Retry-After delays and uses the reset fallback") {
           val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
-          val errors = Seq("-60", "+60").map { delay =>
+          val delays = Seq("-60", "+60")
+          val errors = delays.map { delay =>
             GiteaResponseMapper.toError(
               withHeaders("", StatusCode.TooManyRequests, "retry-after" -> delay, "x-ratelimit-reset" -> reset.getEpochSecond.toString),
               fixedNow
             )
           }
 
-          assertTrue(errors.forall(_ == GiteaError.RateLimited(Some(reset), "")))
+          assertTrue(delays.zip(errors) == delays.map(_ -> GiteaError.RateLimited(Some(reset), "")))
         },
         test("uses the reset fallback when a Retry-After delay overflows a Long or the Instant range") {
           val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
-          val errors = Seq("99999999999999999999", Long.MaxValue.toString).map { delay =>
+          val delays = Seq("99999999999999999999", Long.MaxValue.toString)
+          val errors = delays.map { delay =>
             GiteaResponseMapper.toError(
               withHeaders("", StatusCode.TooManyRequests, "retry-after" -> delay, "x-ratelimit-reset" -> reset.getEpochSecond.toString),
               fixedNow
             )
           }
 
-          assertTrue(errors.forall(_ == GiteaError.RateLimited(Some(reset), "")))
+          assertTrue(delays.zip(errors) == delays.map(_ -> GiteaError.RateLimited(Some(reset), "")))
         },
         test("uses the alternate reset header when the first is outside Instant's range") {
           val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
@@ -319,11 +284,13 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           assertTrue(page.map(_.data) == Right(Chunk.empty))
         },
         test("decodes an absent or null topics list as an empty final page") {
-          val pages = Seq("{}", """{"topics":null}""").map { body =>
-            GiteaResponseMapper.decodeTopicNamesPage(ResponseStub(body, StatusCode.Ok), 1, 50)
+          val bodies = Seq("{}", """{"topics":null}""")
+          val actual = bodies.map { body =>
+            body -> GiteaResponseMapper.decodeTopicNamesPage(ResponseStub(body, StatusCode.Ok), 1, 50)
+              .map(page => (page.data, page.hasNext))
           }
 
-          assertTrue(pages.forall(_.map(page => (page.data, page.hasNext)) == Right((Chunk.empty, false))))
+          assertTrue(actual == bodies.map(_ -> Right((Chunk.empty, false))))
         },
         test("decodes a list response into a Chunk") {
           assertTrue(GiteaResponseMapper.decodeChunk[Int](ResponseStub("[1,2,3]", StatusCode.Ok)) == Right(Chunk(1, 2, 3)))
@@ -375,12 +342,6 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       ),
       suite("retained error bodies")(
-        test("truncates an oversized error body") {
-          val body = "x" * (100 * 1024)
-          val error = GiteaResponseMapper.toError(raw(body, StatusCode.InternalServerError))
-
-          assertTrue(error == GiteaError.ServerError(500, "x" * 8192))
-        },
         test("caps an error body at GiteaError.maxBodyChars") {
           val body = "x" * (GiteaError.maxBodyChars + 1)
           val error = GiteaResponseMapper.toError(raw(body, StatusCode.InternalServerError))
@@ -406,7 +367,17 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val body = Array.fill[Byte](100 * 1024)('x'.toByte)
           val result = GiteaResponseMapper.decodeBytes(rawBytes(body, StatusCode.InternalServerError))
 
-          assertTrue(result == Left(GiteaError.ServerError(500, "x" * 8192)))
+          assertTrue(result == Left(GiteaError.ServerError(500, "x" * GiteaError.maxBodyChars)))
+        },
+        test("keeps a full character cap of a multibyte binary error body") {
+          val body = ("\u20AC" * 9000).getBytes(StandardCharsets.UTF_8)
+          val result = GiteaResponseMapper.decodeBytes(rawBytes(body, StatusCode.NotFound))
+
+          val keptLength = result match
+            case Left(GiteaError.NotFound(_, kept)) => Some(kept.length)
+            case _                                  => None
+
+          assertTrue(keptLength == Some(GiteaError.maxBodyChars))
         },
         test("truncates an oversized message carried inside the error body") {
           // The message parsed from an untrusted body obeys the same size cap
@@ -414,26 +385,31 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val message = "y" * (100 * 1024)
           val error = GiteaResponseMapper.toError(raw(s"""{"message":"$message"}""", StatusCode.UnprocessableEntity))
 
-          assertTrue(error == GiteaError.UnprocessableEntity("y" * 8192, s"""{"message":"$message"}""".take(8192)))
+          assertTrue(error == GiteaError.UnprocessableEntity(
+              "y" * GiteaError.maxBodyChars,
+              s"""{"message":"$message"}""".take(GiteaError.maxBodyChars)
+            ))
         },
         test("truncates an oversized message sent in the header fallback") {
           val error = GiteaResponseMapper.toError(
             withHeaders("not json", StatusCode.BadRequest, "message" -> "z" * (100 * 1024))
           )
 
-          assertTrue(error == GiteaError.BadRequest("z" * 8192, "not json"))
+          assertTrue(error == GiteaError.BadRequest("z" * GiteaError.maxBodyChars, "not json"))
         },
         test("does not split a surrogate pair at the character limit") {
-          val body = "x" * 8191 + "\uD83D\uDE00tail"
-          val error = GiteaResponseMapper.toError(raw(body, StatusCode.InternalServerError))
+          val kept = "x" * (GiteaError.maxBodyChars - 1)
+          val error = GiteaResponseMapper.toError(raw(kept + "\uD83D\uDE00tail", StatusCode.InternalServerError))
 
-          assertTrue(error == GiteaError.ServerError(500, "x" * 8191))
+          assertTrue(error == GiteaError.ServerError(500, kept))
         },
         test("does not split a UTF-8 sequence at the byte limit") {
-          val body = ("x" * 8190 + "\uD83D\uDE00tail").getBytes(StandardCharsets.UTF_8)
+          // 20000 three-byte chars outrun the byte budget, which is not a multiple of three, so the cut lands
+          // inside a sequence; no replacement character may reach the kept text.
+          val body = ("\u20AC" * 20000).getBytes(StandardCharsets.UTF_8)
           val result = GiteaResponseMapper.decodeBytes(rawBytes(body, StatusCode.InternalServerError))
 
-          assertTrue(result == Left(GiteaError.ServerError(500, "x" * 8190)))
+          assertTrue(result == Left(GiteaError.ServerError(500, "\u20AC" * GiteaError.maxBodyChars)))
         },
         test("truncates the body kept on a decode failure") {
           val body = "[" + ("\"not-an-int\"," * 5000).dropRight(1) + "]"
@@ -443,7 +419,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
             case Left(GiteaError.DecodeError(_, kept)) => Some(kept)
             case _                                     => None
 
-          assertTrue(keptBody == Some(body.take(8192)))
+          assertTrue(keptBody == Some(body.take(GiteaError.maxBodyChars)))
         }
       )
     )

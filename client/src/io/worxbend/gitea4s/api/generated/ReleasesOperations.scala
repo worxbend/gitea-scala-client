@@ -12,7 +12,8 @@ import zio.IO
   * times; see [[io.worxbend.gitea4s.http.GiteaRequest.retryable]] for that set: a transient
   * transport failure, a 429, or a 500/502/503/504. Other methods are sent once. An idempotent
   * write opts in by taking its request from the matching `Generated*Requests` builder, calling
-  * `copy(retryable = true)` and running it with `GiteaRequestExecutor.send`.
+  * `copy(retryable = true)` and running it with
+  * `GiteaRequestExecutor.fromConfig(config, backend).send(...)`.
   * Interrupting the effect interrupts the call and any pending retry; it is not reported as a
   * `GiteaError`.
   *

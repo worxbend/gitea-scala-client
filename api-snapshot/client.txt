@@ -520,6 +520,8 @@ public final class io.worxbend.gitea4s.GiteaConfigParsing {
   public static boolean isHttpBaseUrl(sttp.model.Uri);
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, sttp.model.Uri> parseBaseUrl(java.lang.String, io.worxbend.gitea4s.GiteaConfigError);
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.concurrent.duration.FiniteDuration> positiveFinite(scala.concurrent.duration.Duration, io.worxbend.gitea4s.GiteaConfigError);
+  public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> rawHeaderSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
+  public static sttp.model.Uri redactedForDisplay(sttp.model.Uri);
   public static java.lang.String safeMessage(java.lang.Throwable);
   public static sttp.model.Uri stripUserInfo(sttp.model.Uri);
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> validate(io.worxbend.gitea4s.GiteaConfig);
@@ -539,9 +541,11 @@ public final class io.worxbend.gitea4s.GiteaConfigParsing$ implements java.io.Se
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, sttp.model.Uri> parseBaseUrl(java.lang.String, io.worxbend.gitea4s.GiteaConfigError);
   public boolean isHttpBaseUrl(sttp.model.Uri);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> headerSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
+  public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> rawHeaderSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> validate(io.worxbend.gitea4s.GiteaConfig);
   public java.lang.String safeMessage(java.lang.Throwable);
   public sttp.model.Uri stripUserInfo(sttp.model.Uri);
+  public sttp.model.Uri redactedForDisplay(sttp.model.Uri);
   public static final scala.Option io$worxbend$gitea4s$GiteaConfigParsing$ParsedSettings$$_$_$$anonfun$1(io.worxbend.gitea4s.GiteaConfig);
 }
 

@@ -10955,6 +10955,7 @@ public abstract class io.worxbend.gitea4s.model.contract.CompareOutput implement
   public java.lang.String productElementName(int);
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String value();
+  public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.CompareOutput fromOrdinal(int);
   public static io.worxbend.gitea4s.model.contract.CompareOutput valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.CompareOutput[] values();

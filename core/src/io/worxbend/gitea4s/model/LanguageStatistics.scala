@@ -37,20 +37,21 @@ object LanguageStatistics:
 
   private def byteCount(language: String, value: Json): Either[String, Long] =
     value match
-      case Json.Num(number) if number.signum == 0 =>
-        Right(0L)
-      case Json.Num(number) if !hasAtMostLongDigits(number) =>
-        Left(notInLongRange(language))
-      case Json.Num(number) =>
-        val canonical = number.stripTrailingZeros
-        if canonical.scale > 0 then Left(notAnInteger(language))
-        else if canonical.toBigInteger.bitLength >= longBits then Left(notInLongRange(language))
-        else Right(canonical.longValue)
-      case _ =>
-        Left(notAnInteger(language))
+      case Json.Num(number) => exactLong(language, number)
+      case _ => Left(notAnInteger(language))
 
-  // The digit-count guard runs first, in Long arithmetic, so huge exponents such as 1e2147483647 neither overflow
-  // the count nor expand into a BigInteger. Zero is exempt: 0e100 counts many digits but is still zero.
+  private def exactLong(language: String, number: BigDecimal): Either[String, Long] =
+    // Zero is exempt from the digit guard: 0e100 counts many digits but is still zero.
+    if number.signum == 0 then Right(0L)
+    else if !hasAtMostLongDigits(number) then Left(notInLongRange(language))
+    else
+      val canonical = number.stripTrailingZeros
+      if canonical.scale > 0 then Left(notAnInteger(language))
+      else if canonical.toBigInteger.bitLength >= longBits then Left(notInLongRange(language))
+      else Right(canonical.longValue)
+
+  // The digit-count guard runs before any BigInteger work, in Long arithmetic, so huge exponents such as
+  // 1e2147483647 neither overflow the count nor expand into a BigInteger.
   private def hasAtMostLongDigits(number: BigDecimal): Boolean =
     number.precision.toLong - number.scale <= maxLongDigits
 

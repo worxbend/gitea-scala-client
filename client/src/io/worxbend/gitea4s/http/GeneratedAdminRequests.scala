@@ -80,7 +80,7 @@ object GeneratedAdminRequests:
       List(
         page.map(value => ("page", value.toString)),
         limit.map(value => ("limit", value.toString)),
-        `type`.map(value => ("type", value.value))
+        `type`.map(value => ("type", value.queryValue))
       ).flatten,
       None,
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode(200))

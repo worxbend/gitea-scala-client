@@ -2,9 +2,11 @@ package io.worxbend.gitea4s.model
 
 /** How a request authenticates against Gitea.
   *
-  * The `toString` of every case is redacted. Credentials reach logs by the most
-  * ordinary route there is — interpolating a value into a log line, or a
-  * failure rendering the config that contains it — and the default `toString`
+  * `toString` shows every secret (token, password, OAuth2 token) as `***`.
+  * [[Auth.Basic]] keeps the username, which identifies the account and is not a
+  * credential; [[Auth.Anonymous]] has nothing to hide. Credentials reach logs by
+  * the most ordinary route there is — interpolating a value into a log line, or
+  * a failure rendering the config that contains it — and the default `toString`
   * a `case` gets from the compiler would print the secret verbatim. Read the
   * field directly when you genuinely need the value.
   */

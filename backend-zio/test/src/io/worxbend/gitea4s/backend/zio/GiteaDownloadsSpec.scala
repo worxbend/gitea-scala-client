@@ -216,7 +216,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .rawFile("alice", "api", "README.md")
           .runCollect
           .either
-          .map(result => assertTrue(result == Left(GiteaError.ServerError(500, "x" * 8192))))
+          .map(result => assertTrue(result == Left(GiteaError.ServerError(500, "x" * GiteaError.maxBodyChars))))
       },
       test("sends nothing until the stream runs") {
         for

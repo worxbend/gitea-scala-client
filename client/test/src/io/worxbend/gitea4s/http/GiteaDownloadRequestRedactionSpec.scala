@@ -47,6 +47,22 @@ object GiteaDownloadRequestRedactionSpec extends ZIOSpecDefault:
           request.uri == uriWithUserInfo
         )
       },
+      test("redacts query values in the request URI from toString") {
+        val uriWithQueryToken = uri"https://gitea.example/api/v1/repos/alice/api/raw/README.md?token=ghp_queryToken"
+        val request = downloadOf(Map.empty).copy(uri = uriWithQueryToken)
+        val rendered = request.toString
+
+        assertTrue(
+          !rendered.contains("ghp_queryToken"),
+          rendered.contains("README.md?token=***"),
+          request.uri == uriWithQueryToken
+        )
+      },
+      test("prints a plain request URI unchanged in toString") {
+        val rendered = downloadOf(Map.empty).toString
+
+        assertTrue(rendered.contains("https://gitea.example/api/v1/repos/alice/api/raw/README.md,"))
+      },
       test("redacts every credential header a config can emit") {
         val configs = List(
           GiteaConfig.withToken(baseUrl, "token-secret"),

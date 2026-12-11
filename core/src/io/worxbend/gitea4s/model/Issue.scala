@@ -120,6 +120,11 @@ final case class IssueDeadline(
 object IssueDeadline:
   given JsonCodec[IssueDeadline] = DeriveJsonCodec.gen[IssueDeadline]
 
+/** Open or closed: Gitea's shared `StateType`, used by issues, pull requests and milestones alike.
+  *
+  * A merged pull request reads as [[IssueState.Closed]] with `PullRequest.merged = Some(true)`. In `Option` fields
+  * an unknown wire value decodes to `None`.
+  */
 enum IssueState(val jsonValue: String):
   case Open extends IssueState("open")
   case Closed extends IssueState("closed")

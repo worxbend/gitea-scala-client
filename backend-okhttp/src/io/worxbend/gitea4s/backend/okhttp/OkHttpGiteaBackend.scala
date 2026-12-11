@@ -47,6 +47,15 @@ import scala.concurrent.{ExecutionContext, Future}
   * `GiteaConfig.timeout`, or a fiber that is interrupted often — prefer the
   * `gitea4s-backend-zio` module's `ZioGiteaBackend`, which is built on a native
   * ZIO backend and cancels the request when the fiber is interrupted.
+  *
+  * ==OkHttp may resend a write on its own==
+  *
+  * gitea4s retries only GET and HEAD. OkHttp's own `retryOnConnectionFailure`,
+  * which defaults to `true` and is left on here, is a separate mechanism: when a
+  * pooled connection turns out to be stale, OkHttp may resend the request on a
+  * fresh one, and that includes a POST, PATCH or DELETE. Callers that need
+  * strict at-most-once writes should pass a client built with
+  * `retryOnConnectionFailure(false)` to a `usingClient` overload.
   */
 object OkHttpGiteaBackend:
 

@@ -112,6 +112,25 @@ private[gitea4s] object GiteaConfigParsing:
         Left(invalid("must not contain control characters"))
       case other => Right(other)
 
+  /** [[headerSafe]] for a value sent verbatim as a header, such as the user agent or the one-time password.
+    *
+    * Both backends refuse a header value outside ISO-8859-1 on every request,
+    * and OkHttp quotes the value in that exception. Credentials are excluded:
+    * basic-auth credentials are Base64-encoded, so any character works there.
+    */
+  def rawHeaderSafe(
+      value: Option[String],
+      invalid: String => GiteaConfigError
+  ): Either[GiteaConfigError, Option[String]] =
+    headerSafe(value, invalid).flatMap {
+      case Some(raw) if raw.exists(_ > MaxIso88591Char) =>
+        // Names the setting, never the value, like headerSafe.
+        Left(invalid("must contain only ISO-8859-1 characters"))
+      case other => Right(other)
+    }
+
+  private val MaxIso88591Char = '\u00ff'
+
   /** Applies the readers' rules to a config built in code, reporting the first breach.
     *
     * Each failure is an [[GiteaConfigError.InvalidConfig]] whose `path` is the
@@ -127,8 +146,8 @@ private[gitea4s] object GiteaConfigParsing:
       _ <- meets(config.pageSize, IntRequirement.Positive, invalid("pageSize"))
       _ <- meets(config.maxRetries, IntRequirement.NonNegative, invalid("maxRetries"))
       _ <- headerSafeCredentials(config.auth, invalid)
-      _ <- headerSafe(config.userAgent, invalid("userAgent"))
-      _ <- headerSafe(config.otp, invalid("otp"))
+      _ <- rawHeaderSafe(config.userAgent, invalid("userAgent"))
+      _ <- rawHeaderSafe(config.otp, invalid("otp"))
     yield config
 
   private def meets(
@@ -166,3 +185,19 @@ private[gitea4s] object GiteaConfigParsing:
     uri.authority.flatMap(_.userInfo) match
       case None => uri
       case Some(_) => uri.copy(authority = uri.authority.map(_.userInfo(None)))
+
+  /** `uri` for a `toString`: no userinfo, and every query value replaced by `***`.
+    *
+    * A base URL may carry a credential in its query, such as
+    * `?access_token=...`. Keys stay, so the shape of the URL is still visible.
+    * Display only: requests are built from the real URI.
+    */
+  def redactedForDisplay(uri: Uri): Uri =
+    val redactedQuery = uri.querySegments.map {
+      case keyValue: Uri.QuerySegment.KeyValue => keyValue.copy(v = Redacted)
+      case value: Uri.QuerySegment.Value => value.copy(v = Redacted)
+      case plain: Uri.QuerySegment.Plain => plain.copy(v = Redacted)
+    }
+    stripUserInfo(uri).copy(querySegments = redactedQuery)
+
+  private val Redacted = "***"

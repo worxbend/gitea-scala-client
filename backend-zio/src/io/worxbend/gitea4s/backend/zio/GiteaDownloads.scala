@@ -31,8 +31,11 @@ import java.util.concurrent.TimeoutException
   * which from that point owns the connection. The connection is released when the
   * stream reaches its end, fails, or the scope it runs in closes — so an early
   * exit such as `runHead`, `take(n)` or interruption cancels the download instead
-  * of reading the rest of the body. The value cannot be replayed: running it a
-  * second time sends a second request rather than re-reading the first response.
+  * of reading the rest of the body. An interruption before the response headers
+  * arrive waits for them, bounded by `GiteaConfig.timeout` (the JDK request
+  * timeout); once the headers are in, it cancels at once. The value cannot be
+  * replayed: running it a second time sends a second request rather than
+  * re-reading the first response.
   *
   * These streams are not retried: a partially consumed body cannot be safely
   * replayed. Use the buffered `GiteaClient` methods where retry matters.

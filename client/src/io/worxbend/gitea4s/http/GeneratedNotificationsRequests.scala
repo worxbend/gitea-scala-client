@@ -65,7 +65,7 @@ object GeneratedNotificationsRequests:
       List.concat(
         List(all.map(value => ("all", value.toString))).flatten,
         statusTypes.toList.flatMap(_.map(value => ("status-types", value))),
-        subjectType.toList.flatMap(_.map(value => ("subject-type", value.value))),
+        subjectType.toList.flatMap(_.map(value => ("subject-type", value.queryValue))),
         List(
           since.map(value => ("since", value.toString)),
           before.map(value => ("before", value.toString)),

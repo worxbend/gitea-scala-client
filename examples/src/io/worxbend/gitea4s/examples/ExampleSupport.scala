@@ -12,9 +12,15 @@ import java.io.IOException
 private[examples] final case class RepositoryRef(owner: String, repo: String):
   def fullName: String = s"$owner/$repo"
 
+/** A Gitea response an example cannot use, such as one missing a field the example needs. */
+private[examples] final case class UnusableResponse(message: String)
+
 private[examples] object ExampleSupport:
-  /** Every way an example can fail: bad config, a Gitea call, or backend start-up. */
-  type ExampleFailure = GiteaConfigError | GiteaError | Throwable
+  /** Every way an example can fail: bad config, a Gitea call, an unusable response, or backend start-up. */
+  type ExampleFailure = GiteaConfigError | GiteaError | UnusableResponse | Throwable
+
+  /** Every way the live part of an example can fail. */
+  type LiveCallFailure = GiteaError | UnusableResponse
 
   /** Items an example lists from a paged endpoint. */
   val sampleSize: Int = 25
@@ -34,18 +40,18 @@ private[examples] object ExampleSupport:
     * process exits unsuccessfully.
     */
   def runExample(failureLabel: String, hints: String*)(
-      use: GiteaClient => ZIO[Any, GiteaError, Seq[String]]
+      use: GiteaClient => ZIO[Any, LiveCallFailure, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
     runWithEnvironment(failureLabel, hints*)((client, _) => use(client))
 
   /** Like `runExample`, but `use` also receives the environment read once at start-up through `zio.System`. */
   private def runWithEnvironment(failureLabel: String, hints: String*)(
-      use: (GiteaClient, Map[String, String]) => ZIO[Any, GiteaError, Seq[String]]
+      use: (GiteaClient, Map[String, String]) => ZIO[Any, LiveCallFailure, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
     System.envs.flatMap(environment => runWithConfig(failureLabel, hints, environment)(use))
 
   private def runWithConfig(failureLabel: String, hints: Seq[String], environment: Map[String, String])(
-      use: (GiteaClient, Map[String, String]) => ZIO[Any, GiteaError, Seq[String]]
+      use: (GiteaClient, Map[String, String]) => ZIO[Any, LiveCallFailure, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
     liveConfigFromEnv(environment) match
       case Right(None) =>

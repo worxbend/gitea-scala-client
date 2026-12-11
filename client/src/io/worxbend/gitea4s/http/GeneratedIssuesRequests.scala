@@ -37,11 +37,11 @@ object GeneratedIssuesRequests:
       GeneratedEndpoints.issueSearchIssues,
       List("repos", "issues", "search"),
       List(
-        state.map(value => ("state", value.value)),
+        state.map(value => ("state", value.queryValue)),
         labels.map(value => ("labels", value)),
         milestones.map(value => ("milestones", value)),
         q.map(value => ("q", value)),
-        `type`.map(value => ("type", value.value)),
+        `type`.map(value => ("type", value.queryValue)),
         since.map(value => ("since", value.toString)),
         before.map(value => ("before", value.toString)),
         assigned.map(value => ("assigned", value.toString)),

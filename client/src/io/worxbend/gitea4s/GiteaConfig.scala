@@ -114,17 +114,17 @@ final case class GiteaConfig(
       otp.map(CredentialHeaders.Otp -> _)
     ).flatten.toMap
 
-  /** Redacts the one-time password and any userinfo in the base URL.
+  /** Redacts the one-time password, and any userinfo and query values in the base URL.
     *
     * `auth` redacts itself. `otp` is a bare `Option[String]` on this case
     * class, so without an override the compiler-generated `toString` prints
     * it — and `s"starting with $config"` is the most natural diagnostic line
     * anyone writes. The readers strip userinfo, but a programmatic `baseUrl`
-    * may still carry `user:password@`.
+    * may still carry `user:password@` or a `?access_token=` query.
     */
   override def toString: String =
     val redactedOtp = otp.map(_ => "***")
-    val safeBaseUrl = GiteaConfigParsing.stripUserInfo(baseUrl)
+    val safeBaseUrl = GiteaConfigParsing.redactedForDisplay(baseUrl)
     s"GiteaConfig($safeBaseUrl, $auth, $timeout, $pageSize, $userAgent, $redactedOtp, $maxRetries, $observer)"
 
 object GiteaConfig:
@@ -169,9 +169,13 @@ object GiteaConfig:
 
   /** How many times an idempotent request is retried by default.
     *
-    * Only GET and HEAD requests are ever retried, so this cannot duplicate a
-    * write. Delays are jittered, capped, and honour `Retry-After` when the
-    * server sends one.
+    * Only GET and HEAD requests are ever retried, so gitea4s' own retries
+    * cannot duplicate a write. Delays are jittered, capped, and honour
+    * `Retry-After` when the server sends one.
+    *
+    * The transport can still resend: OkHttp's `retryOnConnectionFailure`,
+    * on by default, may repeat any request, including a write, after a stale
+    * pooled connection fails. See `OkHttpGiteaBackend` for how to turn it off.
     */
   val defaultMaxRetries: Int = 3
 

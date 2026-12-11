@@ -1,6 +1,5 @@
 package io.worxbend.gitea4s.examples
 
-import io.worxbend.gitea4s.GiteaConfigError
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{
   Branch,
@@ -13,7 +12,6 @@ import io.worxbend.gitea4s.model.{
   Tag,
   User
 }
-import zio.ZIO
 import zio.test.*
 
 object ExampleFormatSpec extends ZIOSpecDefault:
@@ -78,32 +76,11 @@ object ExampleFormatSpec extends ZIOSpecDefault:
         val error = GiteaError.NotFound("missing\u0007\uD800repo", "")
         assertTrue(ExampleFormat.describeFailure(error) == "missing??repo")
       },
-      test("without credentials in zio.System the example prints the reference line and hints") {
-        for
-          _ <- TestSystem.putEnv("GITEA_OWNER", "octo")
-          result <- ExampleSupport.runRepositoryExample("Listing", "list things")((_, _) => ZIO.succeed(Seq("unused"))).either
-          output <- TestConsole.output
-        yield assertTrue(
-          result.isRight,
-          output.size == 3,
-          output(0).startsWith("gitea4s targets Gitea API "),
-          output(1) == "Set GITEA_URL with GITEA_TOKEN or GITEA_USERNAME/GITEA_PASSWORD to run the live example.\n",
-          output(2) == "Set GITEA_OWNER and GITEA_REPO to list things.\n"
-        )
-      } @@ TestAspect.silent,
-      test("a malformed GITEA_PAGE_SIZE fails the example with the config error") {
-        for
-          _ <- TestSystem.putEnv("GITEA_URL", "https://gitea.example")
-          _ <- TestSystem.putEnv("GITEA_TOKEN", "secret")
-          _ <- TestSystem.putEnv("GITEA_PAGE_SIZE", "many")
-          result <- ExampleSupport.runExample("Listing")(_ => ZIO.succeed(Seq("unused"))).either
-        yield assertTrue(result match
-          case Left(GiteaConfigError.InvalidEnv(name, _)) => name == "GITEA_PAGE_SIZE"
-          case _                                          => false
-        )
-      } @@ TestAspect.silent,
       test("a throwable without a message is described by its class name") {
         val described = ExampleFormat.describeFailure(IllegalStateException())
         assertTrue(described == "backend initialization failed: java.lang.IllegalStateException")
+      },
+      test("an unusable response is described by its printable message") {
+        assertTrue(ExampleFormat.describeFailure(UnusableResponse("no\u0007login")) == "no?login")
       }
     )

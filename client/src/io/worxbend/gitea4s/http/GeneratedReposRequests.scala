@@ -192,7 +192,7 @@ object GeneratedReposRequests:
       config,
       GeneratedEndpoints.repoCompareDiff,
       List("repos", owner, repo, "compare", basehead),
-      List(output.map(value => ("output", value.value))).flatten,
+      List(output.map(value => ("output", value.queryValue))).flatten,
       None,
       response =>
         if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode(200)).map(Right(_))

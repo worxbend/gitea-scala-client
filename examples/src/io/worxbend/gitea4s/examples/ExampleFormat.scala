@@ -71,9 +71,10 @@ private[examples] object ExampleFormat:
   private def shortSha(value: String): String =
     value.take(12)
 
-  def describeFailure(error: GiteaError | Throwable): String =
+  def describeFailure(error: GiteaError | UnusableResponse | Throwable): String =
     error match
       case giteaError: GiteaError => s"${printable(giteaError.message)}${detail(giteaError)}"
+      case UnusableResponse(message) => printable(message)
       case throwable: Throwable => s"backend initialization failed: ${throwableMessage(throwable)}"
 
   /** Include a bounded body excerpt because server-error messages contain only the HTTP status. */

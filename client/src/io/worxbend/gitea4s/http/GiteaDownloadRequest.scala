@@ -20,7 +20,7 @@ final case class GiteaDownloadRequest(
     headers: Map[String, String],
     timeout: FiniteDuration
 ):
-  /** Redacts the credential-bearing headers and any userinfo in `uri`.
+  /** Redacts the credential-bearing headers, and any userinfo and query values in `uri`.
     *
     * By the time a request reaches this type the token has already been
     * flattened into `headers`, so redacting [[io.worxbend.gitea4s.model.Auth]]
@@ -32,7 +32,7 @@ final case class GiteaDownloadRequest(
       if GiteaDownloadRequest.redactedHeaders.contains(name.toLowerCase(Locale.ROOT)) then s"$name -> ***"
       else s"$name -> $value"
     }
-    val safeUri = GiteaConfigParsing.stripUserInfo(uri)
+    val safeUri = GiteaConfigParsing.redactedForDisplay(uri)
     s"GiteaDownloadRequest($endpoint, $safeUri, Map(${safeHeaders.mkString(", ")}), $timeout)"
 
 object GiteaDownloadRequest:

@@ -104,6 +104,9 @@ import zio.json.*
   *    page 1 and a missing limit means `GiteaConfig.pageSize`. The envelope
   *    builders (workflow runs, attempt jobs, git tree) send only the
   *    page/limit/per_page the caller set.
+  *  - Paging on other builders: the combined commit status, though not a
+  *    `Page[A]`, also fills a missing page with 1 and a missing limit with
+  *    `GiteaConfig.pageSize`, so both are always sent.
   *  - Body size: buffered JSON (and diff/patch) responses are capped at
   *    32 MiB on the wire, while binary downloads are deliberately uncapped.
   */
@@ -861,8 +864,7 @@ object GiteaRequests:
       ref: String,
       params: CombinedStatusParams = CombinedStatusParams.default
   ): GiteaRequest[CombinedStatus] =
-    val page = params.page.getOrElse(1)
-    val pageSize = params.limit.getOrElse(config.pageSize)
+    val (page, pageSize) = resolvedPaging(config, params.page, params.limit)
 
     get(
       config,
@@ -2485,10 +2487,17 @@ object GiteaRequests:
       query: (Int, Int) => List[(String, String)],
       decodePage: (Response[String], Int, Int) => Either[GiteaError, Page[A]]
   ): GiteaRequest[Page[A]] =
-    val page = requestedPage.getOrElse(1)
-    val pageSize = requestedLimit.getOrElse(config.pageSize)
+    val (page, pageSize) = resolvedPaging(config, requestedPage, requestedLimit)
 
     get(config, endpoint, path, query(page, pageSize), decodePage(_, page, pageSize))
+
+  /** The page and size actually sent: page 1 and `GiteaConfig.pageSize` fill whichever is absent. */
+  private def resolvedPaging(
+      config: GiteaConfig,
+      requestedPage: Option[Int],
+      requestedLimit: Option[Int]
+  ): (Int, Int) =
+    (requestedPage.getOrElse(1), requestedLimit.getOrElse(config.pageSize))
 
   private def pageQuery(page: Int, pageSize: Int): List[(String, String)] =
     List(

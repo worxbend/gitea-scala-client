@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.PaginationLinks
 import io.worxbend.gitea4s.model.{GiteaErrorPayload, Page, TopicNames, User}
 import sttp.client4.Response
-import sttp.model.{HasHeaders, StatusCode}
+import sttp.model.{HasHeaders, HeaderNames, StatusCode}
 import zio.Chunk
 import zio.json.*
 
@@ -39,9 +39,16 @@ object GiteaResponseMapper:
 
   /** How much of a binary error body is decoded before `errorBodyLimitChars` applies.
     *
-    * UTF-8 never yields more chars than bytes, so this many bytes always covers the kept text.
+    * N bytes decode to at most N chars, so a byte budget equal to the char cap would keep only about a third of
+    * the cap for three-byte text. A UTF-8 char takes at most 4 bytes, so 4 bytes per kept char always covers it.
     */
-  private val errorBodyLimitBytes: Int = errorBodyLimitChars
+  private val errorBodyLimitBytes: Int = errorBodyLimitChars * 4
+
+  /** Gitea's total item count on a paged list response. */
+  private val totalCountHeader: String = "x-total-count"
+
+  /** Rate-limit reset headers, as epoch seconds, in the order they are tried after `Retry-After`. */
+  private val rateLimitResetHeaders: List[String] = List("x-ratelimit-reset", "x-rate-limit-reset")
 
   /** Decodes the JSON body of any 2xx response. */
   def decodeJson[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
@@ -205,7 +212,7 @@ object GiteaResponseMapper:
       pageSize: Int,
       values: Chunk[A]
   ): Page[A] =
-    val totalCount = longHeader(response, "x-total-count")
+    val totalCount = longHeader(response, totalCountHeader)
     Page(
       data = values,
       totalCount = totalCount,
@@ -267,7 +274,7 @@ object GiteaResponseMapper:
     retryAfter(response, now).orElse(rateLimitReset(response))
 
   private def retryAfter(response: HasHeaders, now: Instant): Option[Instant] =
-    response.header("retry-after").flatMap { raw =>
+    response.header(HeaderNames.RetryAfter).flatMap { raw =>
       val value = raw.trim
       retryAfterDelay(value, now).orElse(parseHttpDate(value))
     }
@@ -372,12 +379,11 @@ object GiteaResponseMapper:
       received: Int,
       totalCount: Option[Long]
   ): Boolean =
-    PaginationLinks.hasNext(response.headers("link")) ||
+    PaginationLinks.hasNext(response.headers(HeaderNames.Link)) ||
       (received > 0 && totalCount.exists(total => math.max(page, 1).toLong * received.toLong < total))
 
   private def rateLimitReset(response: HasHeaders): Option[Instant] =
-    epochHeader(response, "x-ratelimit-reset")
-      .orElse(epochHeader(response, "x-rate-limit-reset"))
+    rateLimitResetHeaders.iterator.flatMap(epochHeader(response, _)).nextOption()
 
   private def epochHeader(response: HasHeaders, name: String): Option[Instant] =
     longHeader(response, name).flatMap(epochSeconds => Try(Instant.ofEpochSecond(epochSeconds)).toOption)

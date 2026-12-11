@@ -710,7 +710,10 @@ object CoreModelsSpec extends ZIOSpecDefault:
           "[]" -> "(LanguageStatistics must be a JSON object)"
         )
 
-        assertTrue(cases.forall((input, error) => input.fromJson[LanguageStatistics] == Left(error)))
+        val actual = cases.map((input, _) => input -> input.fromJson[LanguageStatistics])
+        val expected = cases.map((input, error) => input -> Left(error))
+
+        assertTrue(actual == expected)
       },
       test("Page.isLastPage stops on an empty page even when the server reports a next page") {
         val emptyWithNext = Page(Chunk.empty[Int], totalCount = None, page = 2, pageSize = 50, hasNext = true)

@@ -18,8 +18,8 @@ private[gitea4s] object GiteaConfigEnvReader:
       pageSize <- int(env, Env.pageSize, GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(env, Env.timeout, GiteaConfig.defaultTimeout)
       maxRetries <- int(env, Env.maxRetries, GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
-      userAgent <- optionalHeader(env, Env.userAgent)
-      otp <- optionalHeader(env, Env.otp)
+      userAgent <- optionalRawHeader(env, Env.userAgent)
+      otp <- optionalRawHeader(env, Env.otp)
     yield ParsedSettings(
       baseUrl = baseUrl,
       auth = auth,
@@ -47,6 +47,10 @@ private[gitea4s] object GiteaConfigEnvReader:
   /** Reads a variable whose value becomes header content. */
   private def optionalHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
     headerSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
+
+  /** Reads a variable whose value is sent verbatim as a header. */
+  private def optionalRawHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
+    rawHeaderSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
 
   private def int(
       env: Map[String, String],

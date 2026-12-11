@@ -33,8 +33,8 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       pageSize <- int(section, key(Typesafe.pageSize), GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(section, key(Typesafe.timeout), GiteaConfig.defaultTimeout)
       maxRetries <- int(section, key(Typesafe.maxRetries), GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
-      userAgent <- optionalHeader(section, key(Typesafe.userAgent))
-      otp <- optionalHeader(section, key(Typesafe.otp))
+      userAgent <- optionalRawHeader(section, key(Typesafe.userAgent))
+      otp <- optionalRawHeader(section, key(Typesafe.otp))
     yield ParsedSettings(
       baseUrl = baseUrl,
       auth = auth,
@@ -50,13 +50,14 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   // "Key 'token ghp_SUPERSECRET' may not be followed by token". Report the
   // position instead, which is what a person needs to fix the file. Only parse
   // failures are narrowed: the type errors raised elsewhere in this object name
-  // a path and a type and never quote a value.
+  // a path and a type and never quote a value. An unresolved substitution is a
+  // `Parse` subtype whose message names the substitution, never a value, so it
+  // keeps that message and must be matched first. The origin description
+  // already ends in the line number.
   def parseFailureMessage(error: Throwable): String =
     error match
-      case parse: ConfigException.Parse =>
-        val origin = parse.origin
-        val line = if origin.lineNumber >= 0 then s":${origin.lineNumber}" else ""
-        s"could not parse HOCON at ${origin.description}$line"
+      case unresolved: ConfigException.UnresolvedSubstitution => safeMessage(unresolved)
+      case parse: ConfigException.Parse => s"could not parse HOCON at ${parse.origin.description}"
       case other => safeMessage(other)
 
   private def typesafeSection(config: Config, path: String): Either[GiteaConfigError, Config] =
@@ -173,6 +174,11 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   private def optionalHeader(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
     optionalString(config, key)
       .flatMap(value => headerSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
+
+  /** Reads a HOCON string that will be sent verbatim as a header value. */
+  private def optionalRawHeader(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
+    optionalString(config, key)
+      .flatMap(value => rawHeaderSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
 
   private def optionalString(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
     if !config.hasPath(key.local) then Right(None)

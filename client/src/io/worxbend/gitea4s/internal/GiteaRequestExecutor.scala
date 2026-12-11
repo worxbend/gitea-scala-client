@@ -14,6 +14,17 @@ import zio.stream.ZStream
 import java.time.{Duration, Instant}
 import java.util.concurrent.TimeoutException
 
+/** Sends [[GiteaRequest]]s over an sttp backend and maps the outcome to [[GiteaError]].
+  *
+  * Every effect it returns is lazy: nothing is sent until the effect runs. A
+  * call fails with `GiteaError` on a non-success status, a transport failure,
+  * an attempt timeout or a body that does not decode. A request is retried
+  * only when [[GiteaRequest.retryable]] is set, up to `maxRetries` times; a
+  * negative `maxRetries` means no retries. Interrupting the effect interrupts
+  * the call and any pending retry; it is not turned into a `GiteaError`.
+  *
+  * Build one from a configuration with [[GiteaRequestExecutor.fromConfig]].
+  */
 final class GiteaRequestExecutor(
     backend: Backend[Task],
     maxRetries: Int,
@@ -200,6 +211,12 @@ final class GiteaRequestExecutor(
     else delay
 
 object GiteaRequestExecutor:
+  /** The executor a client built from `config` uses: its retry budget and
+    * observer, and the default attempt timeout.
+    */
+  def fromConfig(config: GiteaConfig, backend: Backend[Task]): GiteaRequestExecutor =
+    new GiteaRequestExecutor(backend, config.maxRetries, config.observer, defaultAttemptTimeout)
+
   /** Ceiling on one attempt, end to end; see [[GiteaConfig.attemptTimeoutCeiling]]. */
   val defaultAttemptTimeout: Duration = GiteaConfig.attemptTimeoutCeiling
 

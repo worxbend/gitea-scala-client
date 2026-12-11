@@ -23,7 +23,8 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             user <- client.users.me
             username <- ZIO.fromOption(user.login).orElseFail(LiveSettingError.MissingLogin)
             repos <- client.repos.list(username, RepoListParams(limit = Some(1))).take(1).runCollect
-          yield assertTrue(repos.nonEmpty, repos.forall(_.owner.flatMap(_.login).contains(username)))
+            _ <- ZIO.when(repos.isEmpty)(ZIO.fail(LiveSettingError.Missing(ownedRepositoryPrecondition)))
+          yield assertTrue(repos.forall(_.owner.flatMap(_.login).contains(username)))
         }
       },
       test("loads a slash-containing Git ref through the live backend") {
@@ -31,7 +32,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             ref <- liveEnv(Env.ref)
-            refs <- client.repos.gitRefs(repository.owner, repository.name, ref)
+            refs <- client.repos.gitRefs(repository.owner, repository.repo, ref)
           yield assertTrue(refs.exists(_.ref.exists(_.endsWith(ref))))
         }
       } @@ requiresRepositoryEnv(Env.ref),
@@ -40,7 +41,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             sha <- liveEnv(Env.annotatedTagSha)
-            tag <- client.repos.annotatedTag(repository.owner, repository.name, sha)
+            tag <- client.repos.annotatedTag(repository.owner, repository.repo, sha)
           yield assertTrue(tag.sha.contains(sha))
         }
       } @@ requiresRepositoryEnv(Env.annotatedTagSha),
@@ -50,7 +51,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             repository <- liveRepository
             filepath <- liveEnv(Env.contentsFilepath)
             params = contentsParams(Env.contentsRef)
-            contents <- client.repos.contents(repository.owner, repository.name, filepath, params)
+            contents <- client.repos.contents(repository.owner, repository.repo, filepath, params)
           yield assertTrue(contents.path.contains(filepath.stripPrefix("/")))
         }
       } @@ requiresRepositoryEnv(Env.contentsFilepath),
@@ -59,7 +60,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             filepath <- liveEnv(Env.rawFilepath)
-            bytes <- client.repos.rawFile(repository.owner, repository.name, filepath, contentsParams(Env.rawRef))
+            bytes <- client.repos.rawFile(repository.owner, repository.repo, filepath, contentsParams(Env.rawRef))
           yield assertTrue(bytes.nonEmpty)
         }
       } @@ requiresRepositoryEnv(Env.rawFilepath),
@@ -70,7 +71,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             archive <- liveEnv(Env.archive)
-            bytes <- client.repos.archive(repository.owner, repository.name, archive, params)
+            bytes <- client.repos.archive(repository.owner, repository.repo, archive, params)
           yield assertTrue(bytes.nonEmpty)
         }
       } @@ requiresRepositoryEnv(Env.archive),
@@ -79,7 +80,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             releaseId <- liveEnvLong(Env.releaseId)
-            release <- client.releases.get(repository.owner, repository.name, releaseId)
+            release <- client.releases.get(repository.owner, repository.repo, releaseId)
           yield assertTrue(release.id.contains(releaseId))
         }
       } @@ requiresRepositoryEnv(Env.releaseId),
@@ -88,7 +89,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             tag <- liveEnv(Env.releaseTag)
-            release <- client.releases.byTag(repository.owner, repository.name, tag)
+            release <- client.releases.byTag(repository.owner, repository.repo, tag)
           yield assertTrue(release.tagName.contains(tag))
         }
       } @@ requiresRepositoryEnv(Env.releaseTag),
@@ -97,7 +98,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
           for
             repository <- liveRepository
             expectedTag <- liveEnv(Env.latestReleaseTag)
-            release <- client.releases.latest(repository.owner, repository.name)
+            release <- client.releases.latest(repository.owner, repository.repo)
           yield assertTrue(release.tagName.contains(expectedTag))
         }
       } @@ requiresRepositoryEnv(Env.latestReleaseTag),
@@ -107,7 +108,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             repository <- liveRepository
             releaseId <- liveEnvLong(Env.releaseId)
             expectedAssetId <- optionalLiveEnvLong(Env.releaseAssetId)
-            assets <- client.releases.assets(repository.owner, repository.name, releaseId)
+            assets <- client.releases.assets(repository.owner, repository.repo, releaseId)
           yield expectedAssetId match
             case Some(assetId) => assertTrue(assets.exists(_.id.contains(assetId)))
             case None          => assertTrue(assets.forall(_.id.exists(_ > 0L)))
@@ -119,7 +120,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             repository <- liveRepository
             releaseId <- liveEnvLong(Env.releaseId)
             assetId <- liveEnvLong(Env.releaseAssetId)
-            asset <- client.releases.asset(repository.owner, repository.name, releaseId, assetId)
+            asset <- client.releases.asset(repository.owner, repository.repo, releaseId, assetId)
           yield assertTrue(asset.id.contains(assetId))
         }
       } @@ requiresRepositoryEnv(Env.releaseId, Env.releaseAssetId)
@@ -153,6 +154,8 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     case MissingLogin extends LiveSettingError("GET /user response did not include a login for the live account")
 
     override def toString: String = message
+
+  private val ownedRepositoryPrecondition: String = "a repository owned by the live account"
 
   /** The process environment, read once; it does not change while the suite runs. */
   private val environment: Map[String, String] = sys.env.toMap
@@ -207,7 +210,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     if paths.isEmpty then ArchiveParams.default
     else ArchiveParams(path = Chunk.fromIterable(paths))
 
-  private final case class LiveRepository(owner: String, name: String)
+  private final case class LiveRepository(owner: String, repo: String)
 
   private def liveRepository: ZIO[Any, LiveSettingError, LiveRepository] =
     liveEnv(Env.owner).zipWith(liveEnv(Env.repo))(LiveRepository.apply)

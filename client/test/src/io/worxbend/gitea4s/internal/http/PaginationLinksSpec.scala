@@ -31,6 +31,10 @@ object PaginationLinksSpec extends ZIOSpecDefault:
         announcesNext("a quoted list of relation types", """<https://gitea.example/x?page=3>; rel="prev next""""),
         announcesNext("a relation written in another case", """<https://gitea.example/x?page=3>; REL=Next"""),
         announcesNext(
+          "an upper-case quoted relation with spaces around the equals sign",
+          """<https://gitea.example/x?page=2>; REL = "NEXT""""
+        ),
+        announcesNext(
           "a valid next link followed by a link-value with an unterminated quote",
           """<https://gitea.example/x?page=3>; rel=next, <https://gitea.example/y>; title="open"""
         ),
@@ -46,6 +50,28 @@ object PaginationLinksSpec extends ZIOSpecDefault:
         announcesNoNext("only a prev relation", """<https://gitea.example/x?page=1>; rel=prev"""),
         announcesNoNext("a relation that merely starts with next", """<https://gitea.example/x?page=3>; rel=nextpage"""),
         announcesNoNext("a bare target without parameters", """<https://gitea.example/x?page=3>"""),
+        announcesNoNext("rel=\"next\" inside the target", """<https://gitea.example/x?rel="next">; rel=prev"""),
+        announcesNoNext(
+          "rel=\"next\" inside a quoted title",
+          """<https://gitea.example/x>; title="rel=\"next\""; rel=prev"""
+        ),
+        announcesNoNext(
+          "rel=next after a comma and semicolon inside a quoted title",
+          """<https://gitea.example/x>; title="a comma, and semicolon; rel=next"; rel=prev"""
+        ),
+        announcesNoNext(
+          "a quoted relation that merely starts with next",
+          """<https://gitea.example/x>; rel="next-page""""
+        ),
+        announcesNoNext(
+          "an extension relation URI ending in next",
+          """<https://gitea.example/x>; rel="https://gitea.example/next""""
+        ),
+        announcesNoNext("a second rel parameter after the first", """<https://gitea.example/x>; rel=prev; rel=next"""),
+        announcesNoNext(
+          "a quoted relation followed by stray characters",
+          """<https://gitea.example/x>; rel="next"unfinished"""
+        ),
         announcesNoNext("an unterminated quote", """<https://gitea.example/x>; rel=next; title="open"""),
         announcesNoNext("an unterminated target", """<https://gitea.example/x>; rel=next; <https://gitea.example/y"""),
         announcesNoNext("an unterminated escape", """<https://gitea.example/x>; rel=next; title="\""""),

@@ -4,7 +4,7 @@ import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
-import sttp.model.Uri
+import sttp.model.{HeaderNames, Method, Uri}
 import zio.{Chunk, Exit, IO, UIO, ZIO, ZLayer, durationInt}
 import zio.test.*
 
@@ -124,8 +124,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
     exit.causeOption.flatMap(_.dieOption).map(_.getMessage)
 
   /** Lends a caller-owned JDK client to `use` and closes it afterwards, as its owner would. */
-  private def withBorrowedClient[E, A](acquire: => HttpClient)(use: HttpClient => IO[E, A]): IO[E, A] =
-    ZIO.acquireReleaseWith(ZIO.succeed(acquire))(httpClient => ZIO.attemptBlocking(httpClient.close()).orDie)(use)
+  private def withBorrowedClient[E, A](acquire: => HttpClient)(use: HttpClient => IO[E, A]): IO[E | Throwable, A] =
+    ZIO.acquireReleaseWith(ZIO.attempt(acquire))(httpClient => ZIO.attemptBlocking(httpClient.close()).orDie)(use)
 
   private def currentUser(layer: ZLayer[Any, Throwable, GiteaClient]): IO[GiteaError | Throwable, User] =
     ZIO.serviceWithZIO[GiteaClient](_.users.me).provideLayer(layer)
@@ -153,8 +153,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       }
     }
 
-  private final case class RecordedRequest(method: String, path: String, authorization: Option[String]):
-    def isCurrentUserRequest: Boolean = method == "GET" && path == "/api/v1/user"
+  private final case class RecordedRequest(method: Method, path: String, authorization: Option[String]):
+    def isCurrentUserRequest: Boolean = method == Method.GET && path == "/api/v1/user"
 
   /** The user a layer returned and the last request the server recorded for it. */
   private final case class ServedUser(user: User, request: Option[RecordedRequest]):
@@ -194,9 +194,9 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
 
   private def recordedRequest(exchange: HttpExchange): RecordedRequest =
     RecordedRequest(
-      exchange.getRequestMethod,
+      Method.unsafeApply(exchange.getRequestMethod),
       exchange.getRequestURI.getPath,
-      Option(exchange.getRequestHeaders.getFirst("Authorization"))
+      Option(exchange.getRequestHeaders.getFirst(HeaderNames.Authorization))
     )
 
   private def respond(exchange: HttpExchange, answer: ServerAnswer): Unit =
@@ -207,6 +207,6 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         try out.write(currentUserBody)
         finally out.close()
       case ServerAnswer.RedirectTo(location) =>
-        exchange.getResponseHeaders.set("Location", location.toString)
+        exchange.getResponseHeaders.set(HeaderNames.Location, location.toString)
         exchange.sendResponseHeaders(302, -1L)
         exchange.close()
