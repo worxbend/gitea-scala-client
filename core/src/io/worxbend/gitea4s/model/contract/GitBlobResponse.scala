@@ -15,13 +15,13 @@ import zio.json.*
   * @param url The URL to access this git blob
   */
 final case class GitBlobResponse(
-    @jsonField("content") content: Option[String] = None,
-    @jsonField("encoding") encoding: Option[String] = None,
+    content: Option[String] = None,
+    encoding: Option[String] = None,
     @jsonField("lfs_oid") lfsOid: Option[String] = None,
     @jsonField("lfs_size") lfsSize: Option[Long] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("size") size: Option[Long] = None,
-    @jsonField("url") url: Option[String] = None
+    sha: Option[String] = None,
+    size: Option[Long] = None,
+    url: Option[String] = None
 )
 
 object GitBlobResponse:

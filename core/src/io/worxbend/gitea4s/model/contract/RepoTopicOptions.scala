@@ -7,7 +7,7 @@ import zio.json.*
   * @param topics list of topic names
   */
 final case class RepoTopicOptions(
-    @jsonField("topics") topics: Option[List[String]] = None
+    topics: Option[List[String]] = None
 )
 
 object RepoTopicOptions:

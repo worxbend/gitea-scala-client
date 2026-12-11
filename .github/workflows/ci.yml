@@ -70,6 +70,15 @@ jobs:
       - name: Publishing guard tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
+      # Generated sources must match tools/generate_contract.py exactly; a hand edit or a stale
+      # regeneration fails here instead of passing every later gate.
+      - name: Generated code drift check
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --user --break-system-packages --disable-pip-version-check PyYAML
+          python3 tools/generate_contract.py
+          git diff --exit-code -- core client docs
+          test -z "$(git status --porcelain -- core client docs)"
+
       - name: Compile
         run: ./mill __.compile
 

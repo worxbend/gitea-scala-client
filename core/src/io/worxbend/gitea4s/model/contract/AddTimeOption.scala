@@ -12,8 +12,8 @@ import zio.json.*
   * @param userName username of the user who spent the time working on the issue (optional)
   */
 final case class AddTimeOption(
-    @jsonField("created") created: Option[Instant] = None,
-    @jsonField("time") time: Long,
+    created: Option[Instant] = None,
+    time: Long,
     @jsonField("user_name") userName: Option[String] = None
 )
 

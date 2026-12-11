@@ -7,7 +7,7 @@ import zio.json.*
   * @param name Name is the new filename for the attachment
   */
 final case class EditAttachmentOptions(
-    @jsonField("name") name: Option[String] = None
+    name: Option[String] = None
 )
 
 object EditAttachmentOptions:

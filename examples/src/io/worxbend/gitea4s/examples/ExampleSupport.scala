@@ -17,12 +17,12 @@ private[examples] object ExampleSupport:
   /** Items an example lists from a paged endpoint. */
   val sampleSize: Int = 25
 
-  val ownerEnv: String = "GITEA_OWNER"
-  val repoEnv: String = "GITEA_REPO"
+  private val ownerEnv: String = "GITEA_OWNER"
+  private val repoEnv: String = "GITEA_REPO"
 
-  val referenceLine: String = s"gitea4s targets Gitea API ${ApiReference.gitea1273.version}"
+  private val referenceLine: String = s"gitea4s targets Gitea API ${ApiReference.gitea1273.version}"
 
-  val credentialsHint: String =
+  private val credentialsHint: String =
     "Set GITEA_URL with GITEA_TOKEN or GITEA_USERNAME/GITEA_PASSWORD to run the live example."
 
   /** Runs one example against a live server, or explains why it cannot.
@@ -79,19 +79,18 @@ private[examples] object ExampleSupport:
     s"$title: ${items.size}" +: items.map(item => s"- ${summary(item)}")
 
   /** Reads an environment variable that an example needs, ignoring blanks. */
-  def optionalEnv(name: String): Option[String] =
+  private def optionalEnv(name: String): Option[String] =
     nonBlank(environment, name)
 
   /** The repository named by `GITEA_OWNER` and `GITEA_REPO`, when both are set. */
-  def repositoryFromEnv: Option[RepositoryRef] =
+  private def repositoryFromEnv: Option[RepositoryRef] =
     for
       owner <- optionalEnv(ownerEnv)
       repo <- optionalEnv(repoEnv)
     yield RepositoryRef(owner, repo)
 
-  def liveConfigFromEnv: Either[GiteaConfigError, Option[GiteaConfig]] =
-    if nonBlank(environment, GiteaConfig.Env.url).isEmpty then Right(None)
-    else if !hasCredentials(environment) then Right(None)
+  private def liveConfigFromEnv: Either[GiteaConfigError, Option[GiteaConfig]] =
+    if nonBlank(environment, GiteaConfig.Env.url).isEmpty || !hasCredentials(environment) then Right(None)
     else GiteaConfig.fromEnv(environment).map(Some(_))
 
   def describeFailure(error: GiteaError | Throwable): String =

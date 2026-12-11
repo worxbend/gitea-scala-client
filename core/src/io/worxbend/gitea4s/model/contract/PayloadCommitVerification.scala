@@ -12,11 +12,11 @@ import zio.json.*
   * @param verified Whether the commit signature is verified
   */
 final case class PayloadCommitVerification(
-    @jsonField("payload") payload: Option[String] = None,
-    @jsonField("reason") reason: Option[String] = None,
-    @jsonField("signature") signature: Option[String] = None,
-    @jsonField("signer") signer: Option[PayloadUser] = None,
-    @jsonField("verified") verified: Option[Boolean] = None
+    payload: Option[String] = None,
+    reason: Option[String] = None,
+    signature: Option[String] = None,
+    signer: Option[PayloadUser] = None,
+    verified: Option[Boolean] = None
 )
 
 object PayloadCommitVerification:

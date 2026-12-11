@@ -12,11 +12,11 @@ import zio.json.*
   * @param Wiki Is it a wiki page? (use mode=wiki instead) Deprecated: true
   */
 final case class MarkupOption(
-    @jsonField("Context") Context: Option[String] = None,
-    @jsonField("FilePath") FilePath: Option[String] = None,
-    @jsonField("Mode") Mode: Option[String] = None,
-    @jsonField("Text") Text: Option[String] = None,
-    @jsonField("Wiki") Wiki: Option[Boolean] = None
+    Context: Option[String] = None,
+    FilePath: Option[String] = None,
+    Mode: Option[String] = None,
+    Text: Option[String] = None,
+    Wiki: Option[Boolean] = None
 )
 
 object MarkupOption:

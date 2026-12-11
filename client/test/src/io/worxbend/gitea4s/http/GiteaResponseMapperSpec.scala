@@ -53,86 +53,6 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           }
         }
       ),
-      suite("global resource-state failures")(
-        test("maps 405 JSON error bodies to MethodNotAllowed with the decoded Gitea message") {
-          val body = """{"message":"merge method is not allowed"}"""
-          val response = raw(body, StatusCode.MethodNotAllowed)
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.MethodNotAllowed("merge method is not allowed", body)
-          )
-        },
-        test("maps 405 empty bodies to MethodNotAllowed using the HTTP status text") {
-          val response = raw("", StatusCode.MethodNotAllowed)
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.MethodNotAllowed("Method Not Allowed", "")
-          )
-        },
-        test("maps 405 non-JSON bodies to MethodNotAllowed while preserving the raw body") {
-          val body = "method is disabled for this repository"
-          val response = raw(body, StatusCode.MethodNotAllowed)
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.MethodNotAllowed("Method Not Allowed", body)
-          )
-        },
-        test("maps 412 JSON error bodies to PreconditionFailed with the decoded Gitea message") {
-          val body = """{"message":"stale content version"}"""
-          val response = raw(body, StatusCode(412))
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.PreconditionFailed("stale content version", body)
-          )
-        },
-        test("maps 412 empty bodies to PreconditionFailed using the HTTP status text") {
-          val response = raw("", StatusCode(412))
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.PreconditionFailed("Precondition Failed", "")
-          )
-        },
-        test("maps 412 non-JSON bodies to PreconditionFailed while preserving the raw body") {
-          val body = "stale content version"
-          val response = raw(body, StatusCode(412))
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.PreconditionFailed("Precondition Failed", body)
-          )
-        },
-        test("maps 423 JSON error bodies to Locked with the decoded Gitea message") {
-          val body = """{"message":"repository is archived"}"""
-          val response = raw(body, StatusCode.Locked)
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.Locked("repository is archived", body)
-          )
-        },
-        test("maps 423 empty bodies to Locked using the HTTP status text") {
-          val response = raw("", StatusCode.Locked)
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.Locked("Locked", "")
-          )
-        },
-        test("maps 423 non-JSON bodies to Locked while preserving the raw body") {
-          val body = "resource is locked by another operation"
-          val response = raw(body, StatusCode.Locked)
-
-          assertTrue(
-            GiteaResponseMapper.toError(response) ==
-              GiteaError.Locked("Locked", body)
-          )
-        }
-      ),
       suite("pagination signals")(
         test("recognizes next relations in valid Link header forms") {
           val links = Seq(
@@ -333,14 +253,24 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       ),
       suite("status taxonomy")(
-        test("maps each status to its GiteaError, keeping message and body") {
+        test("maps each message-bearing status and body form to its GiteaError") {
+          val cells =
+            for
+              (status, statusText, error) <- messageBearingStatuses
+              (form, body, message) <- List(
+                ("JSON", """{"message":"why"}""", "why"),
+                ("empty", "", statusText),
+                ("non-JSON", "plain text explanation", statusText)
+              )
+            yield (s"$status $form", raw(body, StatusCode(status)), error(message, body))
+          val expected = cells.map((cell, _, error) => cell -> error)
+          val actual = cells.map((cell, response, _) => cell -> GiteaResponseMapper.toError(response))
+
+          assertTrue(actual == expected)
+        },
+        test("maps a status without a dedicated case to ServerError, keeping the body") {
           val body = """{"message":"why"}"""
           val expected = List(
-            400 -> GiteaError.BadRequest("why", body),
-            401 -> GiteaError.Unauthorized("why", body),
-            403 -> GiteaError.Forbidden("why", body),
-            409 -> GiteaError.Conflict("why", body),
-            422 -> GiteaError.UnprocessableEntity("why", body),
             410 -> GiteaError.ServerError(410, body),
             503 -> GiteaError.ServerError(503, body)
           )
@@ -416,6 +346,19 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       )
     )
+
+  /** Every status `toError` gives a message, with the status text the stub supplies and the error it builds. */
+  private val messageBearingStatuses: List[(Int, String, (String, String) => GiteaError)] = List(
+    (400, "Bad Request", GiteaError.BadRequest.apply),
+    (401, "Unauthorized", GiteaError.Unauthorized.apply),
+    (403, "Forbidden", GiteaError.Forbidden.apply),
+    (404, "Not Found", GiteaError.NotFound.apply),
+    (405, "Method Not Allowed", GiteaError.MethodNotAllowed.apply),
+    (409, "Conflict", GiteaError.Conflict.apply),
+    (412, "Precondition Failed", GiteaError.PreconditionFailed.apply),
+    (422, "Unprocessable Entity", GiteaError.UnprocessableEntity.apply),
+    (423, "Locked", GiteaError.Locked.apply)
+  )
 
   private val fixedNow: java.time.Instant = java.time.Instant.parse("2030-01-01T00:00:00Z")
 

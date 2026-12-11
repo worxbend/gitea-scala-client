@@ -8,8 +8,8 @@ import zio.json.*
   * @param status Status indicates how the file was affected (added, modified, deleted)
   */
 final case class CommitAffectedFiles(
-    @jsonField("filename") filename: Option[String] = None,
-    @jsonField("status") status: Option[String] = None
+    filename: Option[String] = None,
+    status: Option[String] = None
 )
 
 object CommitAffectedFiles:

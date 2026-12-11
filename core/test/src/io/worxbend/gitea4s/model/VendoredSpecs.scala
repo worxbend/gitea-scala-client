@@ -11,8 +11,7 @@ import java.nio.file.{Files, Path, Paths}
 private[model] object VendoredSpecs:
   def path(document: String): Path =
     Iterator
-      .iterate(Paths.get("").toAbsolutePath)(_.getParent)
-      .takeWhile(_ != null)
+      .unfold(Option(Paths.get("").toAbsolutePath))(_.map(dir => (dir, Option(dir.getParent))))
       .map(_.resolve(document))
       .find(Files.isRegularFile(_))
       .getOrElse(throw IllegalStateException(s"Cannot find $document"))

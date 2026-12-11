@@ -44,7 +44,7 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           stringBody(request) == """{"new_commit_id":"newsha","old_commit_id":"oldsha","force":false}""",
           !built.retryable,
           updated == Right(()),
-          login.isLeft,
+          login == Left(GiteaError.ServerError(200, "<html>login</html>")),
           conflict == Left(GiteaError.Conflict("conflict", """{"message":"conflict"}"""))
         )
       },
@@ -96,12 +96,12 @@ object BranchAndGitHookSpec extends ZIOSpecDefault:
           editRequest.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/hooks/git/pre-receive",
           stringBody(editRequest) == """{"content":"#!/bin/sh"}""",
           edited.map(_.isActive) == Right(Some(true)),
-          wrongStatus.isLeft,
+          wrongStatus == Left(GiteaError.ServerError(201, """{"content":"script"}""")),
           deleteRequest.method == Method.DELETE,
           deleteRequest.body == NoBody,
           !delete.retryable,
           deleted == Right(()),
-          login.isLeft
+          login == Left(GiteaError.ServerError(200, "<html>login</html>"))
         )
       },
       test("versioned facade reaches the branch and hook methods") {

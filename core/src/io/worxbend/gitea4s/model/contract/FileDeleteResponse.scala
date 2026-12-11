@@ -8,9 +8,9 @@ import zio.json.ast.Json
   * @param content Content is always null for delete operations
   */
 final case class FileDeleteResponse(
-    @jsonField("commit") commit: Option[FileCommitResponse] = None,
-    @jsonField("content") content: Option[Json] = None,
-    @jsonField("verification") verification: Option[PayloadCommitVerification] = None
+    commit: Option[FileCommitResponse] = None,
+    content: Option[Json] = None,
+    verification: Option[PayloadCommitVerification] = None
 )
 
 object FileDeleteResponse:

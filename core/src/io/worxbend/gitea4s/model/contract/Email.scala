@@ -10,11 +10,11 @@ import zio.json.*
   * @param verified Whether the email address has been verified
   */
 final case class Email(
-    @jsonField("email") email: Option[String] = None,
-    @jsonField("primary") primary: Option[Boolean] = None,
+    email: Option[String] = None,
+    primary: Option[Boolean] = None,
     @jsonField("user_id") userId: Option[Long] = None,
-    @jsonField("username") username: Option[String] = None,
-    @jsonField("verified") verified: Option[Boolean] = None
+    username: Option[String] = None,
+    verified: Option[Boolean] = None
 )
 
 object Email:

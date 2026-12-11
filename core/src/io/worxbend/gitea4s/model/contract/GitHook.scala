@@ -11,9 +11,9 @@ import zio.json.*
   * @param name Name is the name of the Git hook
   */
 final case class GitHook(
-    @jsonField("content") content: Option[String] = None,
+    content: Option[String] = None,
     @jsonField("is_active") isActive: Option[Boolean] = None,
-    @jsonField("name") name: Option[String] = None
+    name: Option[String] = None
 )
 
 object GitHook:

@@ -9,7 +9,7 @@ import zio.json.*
   * @param content The reaction content (e.g., emoji or reaction type)
   */
 final case class EditReactionOption(
-    @jsonField("content") content: Option[String] = None
+    content: Option[String] = None
 )
 
 object EditReactionOption:

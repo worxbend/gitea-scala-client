@@ -7,7 +7,7 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.IssueAssigneesOption`.
   */
 final case class IssueAssigneesOption(
-    @jsonField("assignees") assignees: Option[List[String]] = None
+    assignees: Option[List[String]] = None
 )
 
 object IssueAssigneesOption:

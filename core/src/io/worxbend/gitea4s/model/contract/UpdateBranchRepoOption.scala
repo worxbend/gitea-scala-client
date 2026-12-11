@@ -11,7 +11,7 @@ import zio.json.*
   * @param oldCommitId Expected old commit SHA of the branch; if provided it must match the current tip
   */
 final case class UpdateBranchRepoOption(
-    @jsonField("force") force: Option[Boolean] = None,
+    force: Option[Boolean] = None,
     @jsonField("new_commit_id") newCommitId: String,
     @jsonField("old_commit_id") oldCommitId: Option[String] = None
 )

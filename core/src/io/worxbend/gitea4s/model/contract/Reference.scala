@@ -8,9 +8,9 @@ import zio.json.*
   * @param url The URL to access this Git reference
   */
 final case class Reference(
-    @jsonField("object") `object`: Option[GitObject] = None,
-    @jsonField("ref") ref: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    `object`: Option[GitObject] = None,
+    ref: Option[String] = None,
+    url: Option[String] = None
 )
 
 object Reference:

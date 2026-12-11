@@ -17,15 +17,15 @@ import zio.json.*
   * @param status The status of the file change (added, modified, deleted, etc.)
   */
 final case class ChangedFile(
-    @jsonField("additions") additions: Option[Long] = None,
-    @jsonField("changes") changes: Option[Long] = None,
+    additions: Option[Long] = None,
+    changes: Option[Long] = None,
     @jsonField("contents_url") contentsUrl: Option[String] = None,
-    @jsonField("deletions") deletions: Option[Long] = None,
-    @jsonField("filename") filename: Option[String] = None,
+    deletions: Option[Long] = None,
+    filename: Option[String] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
     @jsonField("previous_filename") previousFilename: Option[String] = None,
     @jsonField("raw_url") rawUrl: Option[String] = None,
-    @jsonField("status") status: Option[String] = None
+    status: Option[String] = None
 )
 
 object ChangedFile:

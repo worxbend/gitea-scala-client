@@ -154,15 +154,50 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       } @@ TestAspect.withLiveClock,
       test("maps a non-2xx download response to a typed GiteaError") {
         val errorBody = """{"message":"repository does not exist"}"""
-        val backend = streamStub.thenRespond(ResponseStub.adjust(errorBody, StatusCode.NotFound))
+        val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk.fromArray(errorBody.getBytes))
+        val backend = streamStub.thenRespond(ResponseStub.adjust(body, StatusCode.NotFound))
 
         ZioGiteaDownloads(config, backend)
           .archive("alice", "api", "main.zip")
           .runCollect
           .either
           // A typed error, not a TransportError wrapping a stream failure: the error body
-          // is read as a string before it ever reaches the stream.
+          // is read and mapped before the stream fails.
           .map(result => assertTrue(result == Left(GiteaError.NotFound("repository does not exist", errorBody))))
+      },
+      test("fails a non-2xx response whose error body never ends instead of hanging") {
+        val body: ZStream[Any, Throwable, Byte] =
+          ZStream.fromChunk(Chunk.fromArray("partial".getBytes)) ++ ZStream.fromZIO(ZIO.never)
+        val backend = streamStub.thenRespond(ResponseStub.adjust(body, StatusCode.InternalServerError))
+
+        ZioGiteaDownloads
+          .withStallTimeout(config, backend, 200.millis)
+          .archive("alice", "api", "main.zip")
+          .runCollect
+          .either
+          .map {
+            case Left(GiteaError.TransportError(_: TimeoutException)) => assertCompletes
+            case other => assertNever(s"expected a stall timeout, got $other")
+          }
+      } @@ TestAspect.withLiveClock,
+      test("caps an endless non-2xx error body instead of reading it whole") {
+        val body: ZStream[Any, Throwable, Byte] = ZStream.repeat('x'.toByte)
+        val backend = streamStub.thenRespond(ResponseStub.adjust(body, StatusCode.InternalServerError))
+
+        ZioGiteaDownloads(config, backend)
+          .rawFile("alice", "api", "README.md")
+          .runCollect
+          .either
+          .map(result => assertTrue(result == Left(GiteaError.ServerError(500, "x" * 8192))))
+      },
+      test("sends nothing until the stream runs") {
+        for
+          sent <- Ref.make(Option.empty[GenericRequest[?, ?]])
+          download = ZioGiteaDownloads(config, recordingBackend(sent)).rawFile("alice", "api", "README.md")
+          beforeRun <- sent.get
+          _ <- download.runDrain
+          afterRun <- sent.get
+        yield assertTrue(beforeRun.isEmpty, afterRun.isDefined)
       },
       test("does not follow redirects when a one-time password is set") {
         // sttp strips Authorization on a redirect but forwards X-Gitea-OTP.

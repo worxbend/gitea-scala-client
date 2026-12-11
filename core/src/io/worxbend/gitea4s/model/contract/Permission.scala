@@ -7,9 +7,9 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.Permission`.
   */
 final case class Permission(
-    @jsonField("admin") admin: Option[Boolean] = None,
-    @jsonField("pull") pull: Option[Boolean] = None,
-    @jsonField("push") push: Option[Boolean] = None
+    admin: Option[Boolean] = None,
+    pull: Option[Boolean] = None,
+    push: Option[Boolean] = None
 )
 
 object Permission:

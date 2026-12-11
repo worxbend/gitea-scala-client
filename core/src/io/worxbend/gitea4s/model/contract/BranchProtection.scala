@@ -38,7 +38,7 @@ final case class BranchProtection(
     @jsonField("ignore_stale_approvals") ignoreStaleApprovals: Option[Boolean] = None,
     @jsonField("merge_whitelist_teams") mergeWhitelistTeams: Option[List[String]] = None,
     @jsonField("merge_whitelist_usernames") mergeWhitelistUsernames: Option[List[String]] = None,
-    @jsonField("priority") priority: Option[Long] = None,
+    priority: Option[Long] = None,
     @jsonField("protected_file_patterns") protectedFilePatterns: Option[String] = None,
     @jsonField("push_whitelist_deploy_keys") pushWhitelistDeployKeys: Option[Boolean] = None,
     @jsonField("push_whitelist_teams") pushWhitelistTeams: Option[List[String]] = None,

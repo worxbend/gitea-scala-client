@@ -14,12 +14,12 @@ import zio.json.*
   * @param url URL is the API URL for this tree entry
   */
 final case class GitEntry(
-    @jsonField("mode") mode: Option[String] = None,
-    @jsonField("path") path: Option[String] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("size") size: Option[Long] = None,
-    @jsonField("type") `type`: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    mode: Option[String] = None,
+    path: Option[String] = None,
+    sha: Option[String] = None,
+    size: Option[Long] = None,
+    `type`: Option[String] = None,
+    url: Option[String] = None
 )
 
 object GitEntry:

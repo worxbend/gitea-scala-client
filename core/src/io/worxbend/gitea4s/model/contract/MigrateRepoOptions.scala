@@ -14,22 +14,22 @@ final case class MigrateRepoOptions(
     @jsonField("aws_access_key_id") awsAccessKeyId: Option[String] = None,
     @jsonField("aws_secret_access_key") awsSecretAccessKey: Option[String] = None,
     @jsonField("clone_addr") cloneAddr: String,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("issues") issues: Option[Boolean] = None,
-    @jsonField("labels") labels: Option[Boolean] = None,
-    @jsonField("lfs") lfs: Option[Boolean] = None,
+    description: Option[String] = None,
+    issues: Option[Boolean] = None,
+    labels: Option[Boolean] = None,
+    lfs: Option[Boolean] = None,
     @jsonField("lfs_endpoint") lfsEndpoint: Option[String] = None,
-    @jsonField("milestones") milestones: Option[Boolean] = None,
-    @jsonField("mirror") mirror: Option[Boolean] = None,
+    milestones: Option[Boolean] = None,
+    mirror: Option[Boolean] = None,
     @jsonField("mirror_interval") mirrorInterval: Option[String] = None,
-    @jsonField("private") `private`: Option[Boolean] = None,
+    `private`: Option[Boolean] = None,
     @jsonField("pull_requests") pullRequests: Option[Boolean] = None,
-    @jsonField("releases") releases: Option[Boolean] = None,
+    releases: Option[Boolean] = None,
     @jsonField("repo_name") repoName: String,
     @jsonField("repo_owner") repoOwner: Option[String] = None,
-    @jsonField("service") service: Option[String] = None,
-    @jsonField("uid") uid: Option[Long] = None,
-    @jsonField("wiki") wiki: Option[Boolean] = None
+    service: Option[String] = None,
+    uid: Option[Long] = None,
+    wiki: Option[Boolean] = None
 ):
   override def toString: String = "MigrateRepoOptions(<redacted>)"
 

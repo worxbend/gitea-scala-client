@@ -14,8 +14,8 @@ import zio.json.*
   * @param syncOnCommit Whether to sync on every commit
   */
 final case class PushMirror(
-    @jsonField("created") created: Option[Instant] = None,
-    @jsonField("interval") interval: Option[String] = None,
+    created: Option[Instant] = None,
+    interval: Option[String] = None,
     @jsonField("last_error") lastError: Option[String] = None,
     @jsonField("last_update") lastUpdate: Option[Instant] = None,
     @jsonField("remote_address") remoteAddress: Option[String] = None,

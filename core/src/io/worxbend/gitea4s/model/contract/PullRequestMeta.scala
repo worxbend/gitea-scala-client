@@ -9,9 +9,9 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.PullRequestMeta`.
   */
 final case class PullRequestMeta(
-    @jsonField("draft") draft: Option[Boolean] = None,
+    draft: Option[Boolean] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("merged") merged: Option[Boolean] = None,
+    merged: Option[Boolean] = None,
     @jsonField("merged_at") mergedAt: Option[Instant] = None
 )
 

@@ -8,8 +8,8 @@ import zio.json.*
   * @param description Description of the secret to update
   */
 final case class CreateOrUpdateSecretOption(
-    @jsonField("data") data: String,
-    @jsonField("description") description: Option[String] = None
+    data: String,
+    description: Option[String] = None
 ):
   override def toString: String = "CreateOrUpdateSecretOption(<redacted>)"
 

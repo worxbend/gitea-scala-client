@@ -10,10 +10,10 @@ import zio.json.*
   * @param title Title is the title of the new milestone
   */
 final case class CreateMilestoneOption(
-    @jsonField("description") description: Option[String] = None,
+    description: Option[String] = None,
     @jsonField("due_on") dueOn: Option[Instant] = None,
-    @jsonField("state") state: Option[String] = None,
-    @jsonField("title") title: Option[String] = None
+    state: Option[String] = None,
+    title: Option[String] = None
 )
 
 object CreateMilestoneOption:

@@ -8,9 +8,9 @@ import zio.json.*
   * @param name Name is the person's name
   */
 final case class CommitUser(
-    @jsonField("date") date: Option[String] = None,
-    @jsonField("email") email: Option[String] = None,
-    @jsonField("name") name: Option[String] = None
+    date: Option[String] = None,
+    email: Option[String] = None,
+    name: Option[String] = None
 )
 
 object CommitUser:

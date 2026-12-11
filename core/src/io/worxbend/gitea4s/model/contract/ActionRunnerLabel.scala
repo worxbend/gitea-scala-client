@@ -4,9 +4,9 @@ import zio.json.*
 
 /** ActionRunnerLabel represents a Runner Label */
 final case class ActionRunnerLabel(
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("type") `type`: Option[String] = None
+    id: Option[Long] = None,
+    name: Option[String] = None,
+    `type`: Option[String] = None
 )
 
 object ActionRunnerLabel:

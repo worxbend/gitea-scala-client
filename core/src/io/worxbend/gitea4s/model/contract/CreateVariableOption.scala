@@ -8,8 +8,8 @@ import zio.json.*
   * @param value Value of the variable to create
   */
 final case class CreateVariableOption(
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("value") value: String
+    description: Option[String] = None,
+    value: String
 )
 
 object CreateVariableOption:

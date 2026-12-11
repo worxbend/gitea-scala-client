@@ -9,6 +9,11 @@ import zio.stream.ZStream
 
 /** Release and release-asset operations, reached through `client.releases`.
   *
+  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
+  * non-success status, on a transport failure or timeout, and on a body that does not decode.
+  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`
+  * times; other methods are sent once.
+  *
   * Methods returning `ZStream` page through the collection lazily: one request
   * per page, starting at `params.page` (the first page when absent or when the
   * method takes no params), stopping on an empty page or when the server

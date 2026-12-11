@@ -19,12 +19,12 @@ final case class ActionWorkflow(
     @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("deleted_at") deletedAt: Option[Instant] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("id") id: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("path") path: Option[String] = None,
-    @jsonField("state") state: Option[String] = None,
+    id: Option[String] = None,
+    name: Option[String] = None,
+    path: Option[String] = None,
+    state: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("url") url: Option[String] = None
+    url: Option[String] = None
 )
 
 object ActionWorkflow:

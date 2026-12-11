@@ -15,6 +15,13 @@ import java.time.{Instant, LocalDate, LocalDateTime, ZoneOffset, ZonedDateTime}
 import java.util.Locale
 import scala.util.Try
 
+/** Turns sttp responses into `Either[GiteaError, A]`.
+  *
+  * Each decoder accepts a fixed set of statuses; any other status goes through
+  * [[toError]]. Server-supplied text kept on an error is capped at 8 KiB. A
+  * body that fails to decode on an accepted status becomes a
+  * `GiteaError.DecodeError` carrying the raw body under the same cap.
+  */
 object GiteaResponseMapper:
   /** How much server-supplied text is kept on the returned error.
     *
@@ -35,12 +42,15 @@ object GiteaResponseMapper:
     */
   private val errorBodyLimitBytes: Int = 8 * 1024
 
+  /** Decodes the JSON body of any 2xx response. */
   def decodeJson[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
     if response.isSuccess then
       response.body.fromJson[A].left.map(message => GiteaError.DecodeError(message, truncate(response.body)))
     else Left(toError(response))
 
-  /** A write only succeeds with the status its endpoint promises. */
+  /** Decodes the JSON body only when the status is exactly `status`; a write only succeeds with the status its
+    * endpoint promises.
+    */
   def decodeJsonAt[A: JsonDecoder](response: Response[String], status: StatusCode): Either[GiteaError, A] =
     if response.code == status then decodeJson[A](response) else Left(toError(response))
 
@@ -55,13 +65,15 @@ object GiteaResponseMapper:
   ): Either[GiteaError, A] =
     if response.code == StatusCode.NoContent then Left(noContentError) else decodeJson[A](response)
 
+  /** Discards the body of any 2xx response. */
   def decodeUnit(response: Response[String]): Either[GiteaError, Unit] =
     if response.isSuccess then Right(()) else Left(toError(response))
 
-  /** Destructive endpoints must not accept an unrelated 200 login page as success. */
+  /** Accepts only 204; destructive endpoints must not accept an unrelated 200 login page as success. */
   def decodeNoContent(response: Response[String]): Either[GiteaError, Unit] =
     decodeUnitAt(response, Set(StatusCode.NoContent))
 
+  /** Accepts only 202 or 204, discarding the body. */
   def decodeAcceptedOrNoContent(response: Response[String]): Either[GiteaError, Unit] =
     decodeUnitAt(response, Set(StatusCode.Accepted, StatusCode.NoContent))
 
@@ -73,9 +85,11 @@ object GiteaResponseMapper:
   private[gitea4s] def decodeStringAt(response: Response[String], status: StatusCode): Either[GiteaError, String] =
     if response.code == status then Right(response.body) else Left(toError(response))
 
+  /** The raw body of any 2xx response. */
   def decodeString(response: Response[String]): Either[GiteaError, String] =
     if response.isSuccess then Right(response.body) else Left(toError(response))
 
+  /** The raw bytes of any 2xx response; an error body is decoded as UTF-8 up to the cap. */
   def decodeBytes(response: Response[Array[Byte]]): Either[GiteaError, Chunk[Byte]] =
     if response.isSuccess then Right(Chunk.fromArray(response.body))
     else Left(toError(bytesResponseAsString(response)))
@@ -95,6 +109,7 @@ object GiteaResponseMapper:
       case StatusCode.NotFound => Right(false)
       case _ => Left(toError(response))
 
+  /** Decodes a JSON array from any 2xx response. */
   def decodeChunk[A: JsonDecoder](response: Response[String]): Either[GiteaError, Chunk[A]] =
     // Decoding straight into a Chunk rather than via List: zio-json builds a
     // List through a ListBuffer, and Chunk.fromIterable then walks all n cons
@@ -103,6 +118,7 @@ object GiteaResponseMapper:
     // spans, both going through the same JsonDecoder.builder helper.
     decodeJson[Chunk[A]](response)
 
+  /** Decodes a JSON array from any 2xx response into one `Page`, reading `Link` and `x-total-count`. */
   def decodePage[A: JsonDecoder](
       response: Response[String],
       page: Int,
@@ -110,6 +126,7 @@ object GiteaResponseMapper:
   ): Either[GiteaError, Page[A]] =
     decodeJson[Chunk[A]](response).map(toPage(response, page, pageSize, _))
 
+  /** `decodePage` for the `{"topics": [...]}` envelope; an absent list is an empty page. */
   def decodeTopicNamesPage(
       response: Response[String],
       page: Int,
@@ -119,6 +136,7 @@ object GiteaResponseMapper:
       toPage(response, page, pageSize, Chunk.fromIterable(value.topics.getOrElse(Nil)))
     }
 
+  /** `decodePage` for the `{"data": [...]}` user-search envelope; an absent list is an empty page. */
   def decodeUserSearchPage(
       response: Response[String],
       page: Int,
@@ -149,6 +167,7 @@ object GiteaResponseMapper:
       hasNext = hasNextPage(response, page, values.size, totalCount)
     )
 
+  /** Maps a failed response to its `GiteaError`; a relative `Retry-After` delay is anchored to `Instant.now()`. */
   def toError(response: Response[String]): GiteaError =
     toError(response, Instant.now())
 
@@ -169,7 +188,6 @@ object GiteaResponseMapper:
       case 422 => GiteaError.UnprocessableEntity(message, body)
       case 423 => GiteaError.Locked(message, body)
       case 429 => GiteaError.RateLimited(retryAt(response, now), body)
-      // Every status without a dedicated case maps to ServerError.
       case status => GiteaError.ServerError(status, body)
 
   /** When the server says it will accept another request, if it says at all.

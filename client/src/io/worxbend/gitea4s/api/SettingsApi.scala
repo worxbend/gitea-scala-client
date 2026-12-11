@@ -4,7 +4,13 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{GeneralAPISettings, GeneralAttachmentSettings, GeneralRepoSettings, GeneralUISettings}
 import zio.IO
 
-/** Public instance settings reported by the Gitea server. */
+/** Public instance settings reported by the Gitea server.
+  *
+  * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
+  * non-success status, on a transport failure or timeout, and on a body that does not decode.
+  * A GET or HEAD that fails with a retryable error is retried up to `GiteaConfig.maxRetries`
+  * times; other methods are sent once.
+  */
 trait SettingsApi:
   def api: IO[GiteaError, GeneralAPISettings]
   def attachments: IO[GiteaError, GeneralAttachmentSettings]

@@ -2,8 +2,10 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.http.HttpSpecFixtures.{config, respond}
 import io.worxbend.gitea4s.model.AttachmentUpload
-import io.worxbend.gitea4s.http.HttpSpecFixtures.config
+import io.worxbend.gitea4s.model.contract.{Compare, CompareOutput}
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.{Method, StatusCode}
@@ -12,9 +14,6 @@ import zio.test.*
 
 object ExceptionalContractSpec extends ZIOSpecDefault:
   private val upload = AttachmentUpload("report.txt", Chunk[Byte](1, 2, 3))
-
-  private def respond(body: String, code: StatusCode = StatusCode.Created) =
-    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, code))
 
   private def multipartParts(request: Request[?]): Seq[sttp.model.Part[BasicBodyPart]] =
     request.body match
@@ -37,7 +36,7 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
         val partNames = parts.map(_.name)
         val fileNames = parts.flatMap(_.fileName)
         val bytes = attachmentBytes(request)
-        val decoded = built.decode(request.send(respond("""{"id":15,"name":"report.txt"}""")))
+        val decoded = built.decode(request.send(respond("""{"id":15,"name":"report.txt"}""", StatusCode.Created)))
         val invalid = built.decode(request.send(respond("", StatusCode.PayloadTooLarge)))
 
         assertTrue(
@@ -49,7 +48,7 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
           fileNames == Seq("report.txt"),
           bytes.contains(upload.content),
           decoded.map(_.id) == Right(Some(15L)),
-          invalid.isLeft,
+          invalid == Left(GiteaError.ServerError(413, "")),
           !built.retryable
         )
       },
@@ -58,8 +57,8 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
         val release = GiteaRequests.repoCreateReleaseAttachment(config, "owner", "repo", 9L, upload)
         val commentRequest = comment.request
         val releaseRequest = release.request
-        val createdComment = comment.decode(commentRequest.send(respond("""{"id":8}""")))
-        val createdRelease = release.decode(releaseRequest.send(respond("""{"id":9}""")))
+        val createdComment = comment.decode(commentRequest.send(respond("""{"id":8}""", StatusCode.Created)))
+        val createdRelease = release.decode(releaseRequest.send(respond("""{"id":9}""", StatusCode.Created)))
         val commentNames = multipartParts(commentRequest).flatMap(_.fileName)
         val releaseNames = multipartParts(releaseRequest).flatMap(_.fileName)
 
@@ -87,6 +86,13 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
         val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
 
         assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="a%22; name=%22x%22.txt""""))
+      },
+      test("backslashes in the file name are percent-encoded, so they cannot escape the closing quote") {
+        val hostile = AttachmentUpload("dir\\name\\", Chunk[Byte](1))
+        val request = GiteaRequests.issueCreateIssueAttachment(config, "owner", "repo", 1L, hostile).request
+        val dispositions = multipartParts(request).map(_.contentDispositionHeaderValue)
+
+        assertTrue(dispositions == Seq("""form-data; name="attachment"; filename="dir%5Cname%5C""""))
       },
       test("artifact download preserves binary bytes and does not invent a JSON response") {
         val built = GiteaRequests.downloadArtifact(config, "space owner", "repo", "id/slash")
@@ -127,11 +133,11 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
       test("compare endpoint switches its response format with the output query") {
         val json = GeneratedReposRequests.repoCompareDiff(config, "owner", "repo", "main...head")
         val diff = GeneratedReposRequests.repoCompareDiff(config, "owner", "repo", "main...head",
-          Some(io.worxbend.gitea4s.model.contract.CompareOutput.Diff))
+          Some(CompareOutput.Diff))
         val jsonRequest = json.request
         val diffRequest = diff.request
-        val jsonResult = json.decode(jsonRequest.send(respond("{}", StatusCode.Ok)))
-        val diffResult = diff.decode(diffRequest.send(respond("diff --git a b\n", StatusCode.Ok)))
+        val jsonResult = json.decode(jsonRequest.send(respond("{}")))
+        val diffResult = diff.decode(diffRequest.send(respond("diff --git a b\n")))
         val jsonAccept = jsonRequest.header("Accept")
         val diffAccept = diffRequest.header("Accept")
         val diffQuery = diffRequest.uri.paramsSeq
@@ -140,7 +146,7 @@ object ExceptionalContractSpec extends ZIOSpecDefault:
           jsonAccept.contains("application/json"),
           diffAccept.contains("text/plain"),
           diffQuery == Seq("output" -> "diff"),
-          jsonResult.exists(_.isLeft),
+          jsonResult == Right(Left(Compare())),
           diffResult == Right(Right("diff --git a b\n"))
         )
       }

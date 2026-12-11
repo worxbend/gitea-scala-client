@@ -15,15 +15,15 @@ import zio.json.*
   * @param signoff Add a Signed-off-by trailer by the committer at the end of the commit log message.
   */
 final case class DeleteFileOptions(
-    @jsonField("author") author: Option[Identity] = None,
-    @jsonField("branch") branch: Option[String] = None,
-    @jsonField("committer") committer: Option[Identity] = None,
-    @jsonField("dates") dates: Option[CommitDateOptions] = None,
+    author: Option[Identity] = None,
+    branch: Option[String] = None,
+    committer: Option[Identity] = None,
+    dates: Option[CommitDateOptions] = None,
     @jsonField("force_push") forcePush: Option[Boolean] = None,
-    @jsonField("message") message: Option[String] = None,
+    message: Option[String] = None,
     @jsonField("new_branch") newBranch: Option[String] = None,
-    @jsonField("sha") sha: String,
-    @jsonField("signoff") signoff: Option[Boolean] = None
+    sha: String,
+    signoff: Option[Boolean] = None
 )
 
 object DeleteFileOptions:

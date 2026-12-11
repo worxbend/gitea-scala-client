@@ -14,14 +14,14 @@ import zio.json.*
   */
 final case class Package(
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("creator") creator: Option[User] = None,
+    creator: Option[User] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("owner") owner: Option[User] = None,
-    @jsonField("repository") repository: Option[Repository] = None,
-    @jsonField("type") `type`: Option[String] = None,
-    @jsonField("version") version: Option[String] = None
+    id: Option[Long] = None,
+    name: Option[String] = None,
+    owner: Option[User] = None,
+    repository: Option[Repository] = None,
+    `type`: Option[String] = None,
+    version: Option[String] = None
 )
 
 object Package:

@@ -16,16 +16,16 @@ import zio.json.*
   * @param url The URL to view this commit
   */
 final case class PayloadCommit(
-    @jsonField("added") added: Option[List[String]] = None,
-    @jsonField("author") author: Option[PayloadUser] = None,
-    @jsonField("committer") committer: Option[PayloadUser] = None,
-    @jsonField("id") id: Option[String] = None,
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("modified") modified: Option[List[String]] = None,
-    @jsonField("removed") removed: Option[List[String]] = None,
-    @jsonField("timestamp") timestamp: Option[Instant] = None,
-    @jsonField("url") url: Option[String] = None,
-    @jsonField("verification") verification: Option[PayloadCommitVerification] = None
+    added: Option[List[String]] = None,
+    author: Option[PayloadUser] = None,
+    committer: Option[PayloadUser] = None,
+    id: Option[String] = None,
+    message: Option[String] = None,
+    modified: Option[List[String]] = None,
+    removed: Option[List[String]] = None,
+    timestamp: Option[Instant] = None,
+    url: Option[String] = None,
+    verification: Option[PayloadCommitVerification] = None
 )
 
 object PayloadCommit:

@@ -56,11 +56,12 @@ final case class CreateBranchProtectionOption(
     ).flatten
     Json.Obj(settingsFields ++ nameFields).toJson
 
-  // A derived case-class encoder always yields an object, so the empty fallback is unreachable.
+  // A derived case-class encoder always yields an object, so any other result is a defect.
   private def settingsFields: Chunk[(String, Json)] =
     settings.toJsonAST match
       case Right(Json.Obj(fields)) => fields
-      case _ => Chunk.empty
+      case other =>
+        throw new IllegalStateException(s"BranchProtectionSettings did not encode to a JSON object: $other")
 
 final case class EditBranchProtectionOption(settings: BranchProtectionSettings = BranchProtectionSettings()):
   def toJsonBody: String = settings.toJson

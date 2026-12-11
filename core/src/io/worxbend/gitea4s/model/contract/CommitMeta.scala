@@ -10,9 +10,9 @@ import zio.json.*
   * @param url URL is the API URL for the commit
   */
 final case class CommitMeta(
-    @jsonField("created") created: Option[Instant] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    created: Option[Instant] = None,
+    sha: Option[String] = None,
+    url: Option[String] = None
 )
 
 object CommitMeta:

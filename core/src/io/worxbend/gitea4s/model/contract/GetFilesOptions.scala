@@ -7,7 +7,7 @@ import zio.json.*
   * @param files Files is the list of file paths to retrieve
   */
 final case class GetFilesOptions(
-    @jsonField("files") files: Option[List[String]] = None
+    files: Option[List[String]] = None
 )
 
 object GetFilesOptions:

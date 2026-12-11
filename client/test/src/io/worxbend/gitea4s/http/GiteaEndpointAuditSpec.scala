@@ -1678,8 +1678,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
     private def swaggerPath(): Path =
       Iterator
-        .iterate(Paths.get("").toAbsolutePath)(_.getParent)
-        .takeWhile(_ != null)
+        .unfold(Option(Paths.get("").toAbsolutePath))(_.map(dir => (dir, Option(dir.getParent))))
         .map(_.resolve(document))
         .find(Files.isRegularFile(_))
         .getOrElse(throw IllegalStateException(s"Cannot find $document"))

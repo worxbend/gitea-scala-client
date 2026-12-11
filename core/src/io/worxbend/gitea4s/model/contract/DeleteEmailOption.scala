@@ -7,7 +7,7 @@ import zio.json.*
   * @param emails email addresses to delete
   */
 final case class DeleteEmailOption(
-    @jsonField("emails") emails: Option[List[String]] = None
+    emails: Option[List[String]] = None
 )
 
 object DeleteEmailOption:

@@ -7,7 +7,7 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.NewIssuePinsAllowed`.
   */
 final case class NewIssuePinsAllowed(
-    @jsonField("issues") issues: Option[Boolean] = None,
+    issues: Option[Boolean] = None,
     @jsonField("pull_requests") pullRequests: Option[Boolean] = None
 )
 

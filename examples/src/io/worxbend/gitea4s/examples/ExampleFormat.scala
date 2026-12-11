@@ -52,7 +52,8 @@ private[examples] object ExampleFormat:
         head <- pullRequest.head.flatMap(branch => branch.label.orElse(branch.ref))
         base <- pullRequest.base.flatMap(branch => branch.label.orElse(branch.ref))
       yield s" $head -> $base"
-    s"$number [$state$draft]$branches $title"
+    s"$number [$state$draft]${branches.getOrElse("")} $title"
+
 
   def branchSummary(branch: Branch): String =
     val name = branch.name.getOrElse("<unnamed branch>")

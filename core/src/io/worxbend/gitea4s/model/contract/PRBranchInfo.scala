@@ -12,11 +12,11 @@ import zio.json.*
   * @param sha The commit SHA of the branch head
   */
 final case class PRBranchInfo(
-    @jsonField("label") label: Option[String] = None,
-    @jsonField("ref") ref: Option[String] = None,
-    @jsonField("repo") repo: Option[Repository] = None,
+    label: Option[String] = None,
+    ref: Option[String] = None,
+    repo: Option[Repository] = None,
     @jsonField("repo_id") repoId: Option[Long] = None,
-    @jsonField("sha") sha: Option[String] = None
+    sha: Option[String] = None
 )
 
 object PRBranchInfo:

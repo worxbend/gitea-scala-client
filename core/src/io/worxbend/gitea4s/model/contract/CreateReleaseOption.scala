@@ -12,10 +12,10 @@ import zio.json.*
   * @param targetCommitish The target commitish for the release
   */
 final case class CreateReleaseOption(
-    @jsonField("body") body: Option[String] = None,
-    @jsonField("draft") draft: Option[Boolean] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("prerelease") prerelease: Option[Boolean] = None,
+    body: Option[String] = None,
+    draft: Option[Boolean] = None,
+    name: Option[String] = None,
+    prerelease: Option[Boolean] = None,
     @jsonField("tag_message") tagMessage: Option[String] = None,
     @jsonField("tag_name") tagName: String,
     @jsonField("target_commitish") targetCommitish: Option[String] = None

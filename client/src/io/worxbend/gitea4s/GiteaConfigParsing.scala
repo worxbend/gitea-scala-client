@@ -34,7 +34,7 @@ private[gitea4s] object GiteaConfigParsing:
   /** A credential label for each setting, as the reader names it in errors. */
   final case class CredentialLabels(token: String, username: String, password: String)
 
-  val durationRequirement: String = "must be a positive finite duration such as 30s"
+  val durationRequirement: String = "must be a finite duration between 1ms and 24 days such as 30s"
 
   /** The lower bound an integer setting must meet, and how a reader explains a breach. */
   enum IntRequirement(val isValid: Int => Boolean, val message: String):
@@ -60,9 +60,15 @@ private[gitea4s] object GiteaConfigParsing:
               )
             )
 
+  /** Accepts a timeout both backends can apply, in whole milliseconds.
+    *
+    * The JDK client turns a sub-millisecond timeout into `PT0S` and throws on
+    * every request; OkHttp reads 0 as "no timeout" and throws above
+    * `Int.MaxValue` milliseconds (about 24.8 days).
+    */
   def positiveFinite(duration: Duration, invalid: GiteaConfigError): Either[GiteaConfigError, FiniteDuration] =
     duration match
-      case finite: FiniteDuration if finite > Duration.Zero => Right(finite)
+      case finite: FiniteDuration if finite.toMillis >= 1 && finite.toMillis <= Int.MaxValue => Right(finite)
       case _ => Left(invalid)
 
   def parseBaseUrl(raw: String, invalid: GiteaConfigError): Either[GiteaConfigError, Uri] =

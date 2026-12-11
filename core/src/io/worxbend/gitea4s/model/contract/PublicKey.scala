@@ -17,15 +17,15 @@ import zio.json.*
   */
 final case class PublicKey(
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("fingerprint") fingerprint: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("key") key: Option[String] = None,
+    fingerprint: Option[String] = None,
+    id: Option[Long] = None,
+    key: Option[String] = None,
     @jsonField("key_type") keyType: Option[String] = None,
     @jsonField("last_used_at") lastUsedAt: Option[Instant] = None,
     @jsonField("read_only") readOnly: Option[Boolean] = None,
-    @jsonField("title") title: Option[String] = None,
-    @jsonField("url") url: Option[String] = None,
-    @jsonField("user") user: Option[User] = None
+    title: Option[String] = None,
+    url: Option[String] = None,
+    user: Option[User] = None
 )
 
 object PublicKey:

@@ -9,7 +9,7 @@ import zio.json.*
   * @param new New is the number of unread notifications
   */
 final case class NotificationCount(
-    @jsonField("new") `new`: Option[Long] = None
+    `new`: Option[Long] = None
 )
 
 object NotificationCount:

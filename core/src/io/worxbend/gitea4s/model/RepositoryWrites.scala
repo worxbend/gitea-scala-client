@@ -75,7 +75,10 @@ final case class InternalTracker(
 object InternalTracker:
   given JsonCodec[InternalTracker] = DeriveJsonCodec.gen[InternalTracker]
 
-/** All optional fields in Gitea's EditRepoOption schema. Mirror credentials are redacted from logs. */
+/** All optional fields in Gitea's EditRepoOption schema.
+  *
+  * `toString` prints `EditRepoOption(<redacted>)` and shows no field, because the option can carry mirror credentials.
+  */
 final case class EditRepoOption(
     @jsonField("allow_fast_forward_only_merge") allowFastForwardOnlyMerge: Option[Boolean] = None,
     @jsonField("allow_manual_merge") allowManualMerge: Option[Boolean] = None,

@@ -7,7 +7,7 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.CreatePullReviewCommentReplyOptions`.
   */
 final case class CreatePullReviewCommentReplyOptions(
-    @jsonField("body") body: Option[String] = None
+    body: Option[String] = None
 )
 
 object CreatePullReviewCommentReplyOptions:

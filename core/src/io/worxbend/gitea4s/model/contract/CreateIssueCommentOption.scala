@@ -4,7 +4,7 @@ import zio.json.*
 
 /** CreateIssueCommentOption options for creating a comment on an issue */
 final case class CreateIssueCommentOption(
-    @jsonField("body") body: String
+    body: String
 )
 
 object CreateIssueCommentOption:

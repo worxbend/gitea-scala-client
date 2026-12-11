@@ -13,11 +13,11 @@ import zio.json.*
   * @param updated The date and time when the topic was last updated
   */
 final case class TopicResponse(
-    @jsonField("created") created: Option[Instant] = None,
-    @jsonField("id") id: Option[Long] = None,
+    created: Option[Instant] = None,
+    id: Option[Long] = None,
     @jsonField("repo_count") repoCount: Option[Long] = None,
     @jsonField("topic_name") topicName: Option[String] = None,
-    @jsonField("updated") updated: Option[Instant] = None
+    updated: Option[Instant] = None
 )
 
 object TopicResponse:

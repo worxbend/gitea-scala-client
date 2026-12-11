@@ -2,9 +2,9 @@ package io.worxbend.gitea4s.http
 
 import java.time.Instant
 
-import io.worxbend.gitea4s.{GiteaConfig}
+import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{StatusCode}
+import sttp.model.StatusCode
 import zio.Chunk
 import zio.json.*
 

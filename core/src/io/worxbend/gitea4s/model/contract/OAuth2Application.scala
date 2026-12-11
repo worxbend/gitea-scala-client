@@ -19,9 +19,9 @@ final case class OAuth2Application(
     @jsonField("client_id") clientId: Option[String] = None,
     @jsonField("client_secret") clientSecret: Option[String] = None,
     @jsonField("confidential_client") confidentialClient: Option[Boolean] = None,
-    @jsonField("created") created: Option[Instant] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
+    created: Option[Instant] = None,
+    id: Option[Long] = None,
+    name: Option[String] = None,
     @jsonField("redirect_uris") redirectUris: Option[List[String]] = None,
     @jsonField("skip_secondary_authorization") skipSecondaryAuthorization: Option[Boolean] = None
 ):

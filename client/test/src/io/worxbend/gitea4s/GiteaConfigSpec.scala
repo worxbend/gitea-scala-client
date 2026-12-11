@@ -275,7 +275,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         assertTrue(
           agent == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.userAgent, controlCharacterReason)),
           otp == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.otp, controlCharacterReason)),
-          !failureText(otp).contains("1234")
+          !failureText(otp).contains("12\n34")
         )
       },
       test("builds the basic-auth header the way HTTP specifies") {
@@ -300,7 +300,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
 
         val invalid =
-          Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", "must be a positive finite duration such as 30s"))
+          Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", timeoutReason))
 
         assertTrue(bare == invalid, quoted == invalid)
       },
@@ -320,7 +320,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
       },
       test("rejects a timeout that is not a positive finite duration") {
-        val reason = "must be a positive finite duration such as 30s"
+        val reason = timeoutReason
         val envZero = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "0s"))
         val envNegative = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "-1s"))
         val envInfinite = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "Inf"))
@@ -337,6 +337,25 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           envInfinite == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, reason)),
           hoconZero == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", reason)),
           hoconNegative == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", reason))
+        )
+      },
+      test("rejects a timeout outside the millisecond range both backends apply") {
+        // Below 1ms the JDK client throws on every request; OkHttp reads 0 as
+        // no timeout and throws above Int.MaxValue milliseconds.
+        val envSubMillisecond = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "500us"))
+        val envTooLong = GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.timeout -> "30 days"))
+        val hoconSubMillisecond = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "t", timeout = 500us }"""
+        )
+        val hoconTooLong = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "t", timeout = 30 days }"""
+        )
+
+        assertTrue(
+          envSubMillisecond == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, timeoutReason)),
+          envTooLong == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.timeout, timeoutReason)),
+          hoconSubMillisecond == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", timeoutReason)),
+          hoconTooLong == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", timeoutReason))
         )
       },
       test("rejects a setting spelled the way the environment spells it") {
@@ -432,7 +451,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
         assertTrue(
           result == Left(GiteaConfigError.InvalidConfig("gitea4s.otp", controlCharacterReason)),
-          !failureText(result).contains("1234")
+          !failureText(result).contains("12\r\n34")
         )
       },
       test("trims whitespace around a token read from the environment") {
@@ -483,8 +502,10 @@ object GiteaConfigSpec extends ZIOSpecDefault:
               |""".stripMargin
           )
 
-        val message = failureText(result)
-        assertTrue(result.isLeft, !message.contains("ghp_SUPERSECRET123"), message.contains("HOCON"))
+        assertTrue(
+          result == Left(GiteaConfigError.ConfigUnavailable("could not parse HOCON at String: 5:5")),
+          !failureText(result).contains("ghp_SUPERSECRET123")
+        )
       },
       test("retries idempotent requests by default") {
         val result = GiteaConfig.fromEnv(baseEnv)
@@ -575,6 +596,8 @@ object GiteaConfigSpec extends ZIOSpecDefault:
   private lazy val uri: Uri = uri"https://gitea.example/root"
 
   private val controlCharacterReason = "must not contain control characters"
+
+  private val timeoutReason = "must be a finite duration between 1ms and 24 days such as 30s"
 
   /** The rendered failure, so a test can assert that no secret value leaks into it. */
   private def failureText(result: Either[GiteaConfigError, GiteaConfig]): String =

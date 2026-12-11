@@ -8,6 +8,7 @@ import sttp.client4.*
 import zio.{Chunk, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}
 import zio.stream.ZStream
 
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeoutException
 
 /** Streaming binary downloads, exposed only on `backend-zio`.
@@ -95,7 +96,7 @@ final class ZioGiteaDownloads private (
   ): ZStream[Any, GiteaError, Byte] =
     stream(GiteaRequests.archiveDownload(config, owner, repo, archive, params))
 
-  private type DownloadBody = Either[String, ZStream[Any, Throwable, Byte]]
+  private type ResponseBytes = ZStream[Any, Throwable, Byte]
 
   private def stream(descriptor: GiteaDownloadRequest): ZStream[Any, GiteaError, Byte] =
     // sttp cancels the JDK publisher only when send ends abnormally. unwrap would
@@ -109,13 +110,30 @@ final class ZioGiteaDownloads private (
     }
 
   private def openResponse(
-      response: Response[DownloadBody]
+      response: Response[ResponseBytes]
   ): ZIO[Scope, GiteaError, ZStream[Any, GiteaError, Byte]] =
-    response.body match
-      case Left(errorBody) =>
-        ZIO.succeed(ZStream.fail(GiteaResponseMapper.toError(response.copy(body = errorBody))))
-      case Right(bytes) =>
-        bytes.mapError(GiteaError.TransportError.apply).toPull.flatMap(armPull).map(protectBody)
+    // Both outcomes arm the body the same way, so an error body is released on
+    // the same scope and bounded by the same stall budget as a download.
+    response.body
+      .mapError(GiteaError.TransportError.apply)
+      .toPull
+      .flatMap(armPull)
+      .map(protectBody)
+      .map(body => if response.isSuccess then body else failWithErrorBody(response, body))
+
+  private def failWithErrorBody(
+      response: Response[ResponseBytes],
+      errorBody: ZStream[Any, GiteaError, Byte]
+  ): ZStream[Any, GiteaError, Byte] =
+    ZStream.fromZIO(
+      errorBody
+        .take(ZioGiteaDownloads.errorBodyReadLimitBytes)
+        .runCollect
+        .flatMap { bytes =>
+          val text = String(bytes.toArray, StandardCharsets.UTF_8)
+          ZIO.fail(GiteaResponseMapper.toError(response.copy(body = text)))
+        }
+    )
 
   private def armPull(
       pull: ZIO[Any, Option[GiteaError], Chunk[Byte]]
@@ -151,12 +169,12 @@ final class ZioGiteaDownloads private (
           case Left(None)        => ZIO.succeed(ZStream.empty)
           case Right(other)      => ZIO.failCause(other)
 
-  private def fetch(descriptor: GiteaDownloadRequest): IO[GiteaError, Response[DownloadBody]] =
+  private def fetch(descriptor: GiteaDownloadRequest): IO[GiteaError, Response[ResponseBytes]] =
     // The unsafe response description transfers the open body to the returned stream.
-    // Safe variants close it when their callback returns; non-2xx bodies are still
-    // read fully as strings before the response is returned. Suspended so a
-    // backend whose send throws fails the stream with a TransportError instead
-    // of a defect.
+    // Safe variants close it when their callback returns. The "always" variant hands
+    // over non-2xx bodies too, so openResponse reads them with a cap and a stall
+    // budget instead of sttp buffering them whole. Suspended so a backend whose
+    // send throws fails the stream with a TransportError instead of a defect.
     ZIO
       .suspend(
         GiteaRequests
@@ -164,7 +182,7 @@ final class ZioGiteaDownloads private (
           .get(descriptor.uri)
           .headers(descriptor.headers)
           .readTimeout(descriptor.timeout)
-          .response(asStreamUnsafe(ZioStreams))
+          .response(asStreamAlwaysUnsafe(ZioStreams))
           .send(backend)
       )
       .mapError(GiteaError.TransportError.apply)
@@ -193,6 +211,14 @@ object ZioGiteaDownloads:
       stallTimeout: Duration
   ): ZioGiteaDownloads =
     new ZioGiteaDownloads(config, backend, stallTimeout)
+
+  /** How much of a non-2xx body is read before it is mapped to a `GiteaError`.
+    *
+    * `GiteaResponseMapper` keeps at most 8 KiB chars of an error body. A UTF-8
+    * char takes at most 3 bytes (a 4-byte sequence yields 2 chars), so 32 KiB
+    * covers the kept text even after a cut through the final sequence.
+    */
+  private inline val errorBodyReadLimitBytes = 32 * 1024
 
   private def stalled(after: Duration): GiteaError =
     GiteaError.TransportError(

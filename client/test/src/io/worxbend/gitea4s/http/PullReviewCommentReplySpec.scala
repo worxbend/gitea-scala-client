@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
 import zio.test.*
 
@@ -14,15 +14,8 @@ object PullReviewCommentReplySpec extends ZIOSpecDefault:
       test("posts only a reply body and decodes the created comment") {
         val built = GiteaRequests.repoCreatePullReviewCommentReply(config, "a b", "repo/one", 12, 42, "Looks good")
         val request = built.request
-        val requestBody = request.body match
-          case StringBody(value, _, _) => value
-          case other => other.toString
-        val success = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"id":43,"body":"Looks good"}""", StatusCode.Created)
-        )
-        val invalid = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"message":"invalid reply"}""", StatusCode.UnprocessableEntity)
-        )
+        val success = respond("""{"id":43,"body":"Looks good"}""", StatusCode.Created)
+        val invalid = respond("""{"message":"invalid reply"}""", StatusCode.UnprocessableEntity)
         val created = built.decode(request.send(success))
         val rejected = built.decode(request.send(invalid))
 
@@ -31,7 +24,7 @@ object PullReviewCommentReplySpec extends ZIOSpecDefault:
           request.method == Method.POST,
           request.uri.toString == "https://gitea.example/root/api/v1/repos/a%20b/repo%2Fone/pulls/12/comments/42/replies",
           request.header("Authorization").contains("token secret"),
-          requestBody == """{"body":"Looks good"}""",
+          stringBody(request) == """{"body":"Looks good"}""",
           !built.retryable,
           created.map(_.id) == Right(Some(43L)),
           rejected.isLeft

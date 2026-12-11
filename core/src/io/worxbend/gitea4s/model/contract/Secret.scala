@@ -11,8 +11,8 @@ import zio.json.*
   */
 final case class Secret(
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("name") name: Option[String] = None
+    description: Option[String] = None,
+    name: Option[String] = None
 )
 
 object Secret:

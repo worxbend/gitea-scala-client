@@ -15,7 +15,7 @@ import zio.json.*
   */
 final case class TagProtection(
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("id") id: Option[Long] = None,
+    id: Option[Long] = None,
     @jsonField("name_pattern") namePattern: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
     @jsonField("whitelist_teams") whitelistTeams: Option[List[String]] = None,

@@ -7,7 +7,7 @@ import zio.json.*
   * @param emails email addresses to add
   */
 final case class CreateEmailOption(
-    @jsonField("emails") emails: Option[List[String]] = None
+    emails: Option[List[String]] = None
 )
 
 object CreateEmailOption:

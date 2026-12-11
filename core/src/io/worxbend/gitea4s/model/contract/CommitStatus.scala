@@ -20,15 +20,15 @@ import zio.json.*
   * @param url URL is the API URL for this status
   */
 final case class CommitStatus(
-    @jsonField("context") context: Option[String] = None,
+    context: Option[String] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("creator") creator: Option[User] = None,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("status") status: Option[String] = None,
+    creator: Option[User] = None,
+    description: Option[String] = None,
+    id: Option[Long] = None,
+    status: Option[String] = None,
     @jsonField("target_url") targetUrl: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("url") url: Option[String] = None
+    url: Option[String] = None
 )
 
 object CommitStatus:

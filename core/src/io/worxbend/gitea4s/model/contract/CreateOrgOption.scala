@@ -15,14 +15,14 @@ import zio.json.*
   * @param website The website URL of the organization
   */
 final case class CreateOrgOption(
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("email") email: Option[String] = None,
+    description: Option[String] = None,
+    email: Option[String] = None,
     @jsonField("full_name") fullName: Option[String] = None,
-    @jsonField("location") location: Option[String] = None,
+    location: Option[String] = None,
     @jsonField("repo_admin_change_team_access") repoAdminChangeTeamAccess: Option[Boolean] = None,
-    @jsonField("username") username: String,
-    @jsonField("visibility") visibility: Option[String] = None,
-    @jsonField("website") website: Option[String] = None
+    username: String,
+    visibility: Option[String] = None,
+    website: Option[String] = None
 )
 
 object CreateOrgOption:

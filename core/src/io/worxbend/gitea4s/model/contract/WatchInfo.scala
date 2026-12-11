@@ -18,11 +18,11 @@ import zio.json.ast.Json
   */
 final case class WatchInfo(
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("ignored") ignored: Option[Boolean] = None,
-    @jsonField("reason") reason: Option[Json] = None,
+    ignored: Option[Boolean] = None,
+    reason: Option[Json] = None,
     @jsonField("repository_url") repositoryUrl: Option[String] = None,
-    @jsonField("subscribed") subscribed: Option[Boolean] = None,
-    @jsonField("url") url: Option[String] = None
+    subscribed: Option[Boolean] = None,
+    url: Option[String] = None
 )
 
 object WatchInfo:

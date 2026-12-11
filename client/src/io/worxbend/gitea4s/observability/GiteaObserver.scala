@@ -126,10 +126,15 @@ object GiteaObserver:
     */
   private def describe(error: GiteaError): String =
     error match
-      case GiteaError.TransportError(cause) => s"TransportError(${cause.getClass.getSimpleName})"
+      case GiteaError.TransportError(cause) => s"TransportError(${typeName(cause.getClass)})"
       case GiteaError.ServerError(status, _) => s"ServerError($status)"
       case other: (GiteaError.StatusFailure | GiteaError.RateLimited | GiteaError.DecodeError) =>
-        other.getClass.getSimpleName
+        typeName(other.getClass)
+
+  /** The simple name, or the full name for an anonymous or local class, whose simple name is empty. */
+  private def typeName(cls: Class[?]): String =
+    val simple = cls.getSimpleName
+    if simple.isEmpty then cls.getName else simple
 
   /** Latency buckets, in milliseconds.
     *

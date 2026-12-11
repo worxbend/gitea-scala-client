@@ -8,7 +8,7 @@ import zio.json.*
   */
 final case class MergePullRequestOption(
     @jsonField("delete_branch_after_merge") deleteBranchAfterMerge: Option[Boolean] = None,
-    @jsonField("do") `do`: String,
+    `do`: String,
     @jsonField("force_merge") forceMerge: Option[Boolean] = None,
     @jsonField("head_commit_id") headCommitId: Option[String] = None,
     @jsonField("merge_commit_id") mergeCommitId: Option[String] = None,

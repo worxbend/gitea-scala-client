@@ -7,7 +7,7 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.PullReviewRequestOptions`.
   */
 final case class PullReviewRequestOptions(
-    @jsonField("reviewers") reviewers: Option[List[String]] = None,
+    reviewers: Option[List[String]] = None,
     @jsonField("team_reviewers") teamReviewers: Option[List[String]] = None
 )
 

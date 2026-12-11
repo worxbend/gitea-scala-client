@@ -8,8 +8,8 @@ import zio.json.*
   * @param outbound Outbound lists services this server can deliver content to
   */
 final case class NodeInfoServices(
-    @jsonField("inbound") inbound: Option[List[String]] = None,
-    @jsonField("outbound") outbound: Option[List[String]] = None
+    inbound: Option[List[String]] = None,
+    outbound: Option[List[String]] = None
 )
 
 object NodeInfoServices:

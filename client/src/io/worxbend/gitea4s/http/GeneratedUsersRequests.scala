@@ -4,7 +4,7 @@ import java.time.Instant
 
 import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.model.contract
-import sttp.model.{StatusCode}
+import sttp.model.StatusCode
 import zio.Chunk
 import zio.json.*
 

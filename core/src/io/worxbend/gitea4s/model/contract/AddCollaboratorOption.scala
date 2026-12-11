@@ -8,7 +8,7 @@ import zio.json.*
   *   RepoWritePermissionWrite admin RepoWritePermissionAdmin
   */
 final case class AddCollaboratorOption(
-    @jsonField("permission") permission: Option[String] = None
+    permission: Option[String] = None
 )
 
 object AddCollaboratorOption:

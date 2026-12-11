@@ -8,8 +8,8 @@ import zio.json.*
   * @param ok OK indicates if the search was successful
   */
 final case class SearchResults(
-    @jsonField("data") data: Option[List[Repository]] = None,
-    @jsonField("ok") ok: Option[Boolean] = None
+    data: Option[List[Repository]] = None,
+    ok: Option[Boolean] = None
 )
 
 object SearchResults:

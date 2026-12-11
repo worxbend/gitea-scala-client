@@ -11,9 +11,9 @@ import zio.json.*
   * @param total Total is the total number of lines changed
   */
 final case class CommitStats(
-    @jsonField("additions") additions: Option[Long] = None,
-    @jsonField("deletions") deletions: Option[Long] = None,
-    @jsonField("total") total: Option[Long] = None
+    additions: Option[Long] = None,
+    deletions: Option[Long] = None,
+    total: Option[Long] = None
 )
 
 object CommitStats:

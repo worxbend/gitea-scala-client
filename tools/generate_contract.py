@@ -82,9 +82,14 @@ def identifier(value: str) -> str:
     return f"`{result}`" if result in SCALA_KEYWORDS else result
 
 
+def ref_name(schema: dict) -> str:
+    """The definition name a `$ref` schema points at, e.g. `#/definitions/User` -> `User`."""
+    return schema["$ref"].split("/")[-1]
+
+
 def scala_type(schema: dict) -> str:
     if "$ref" in schema:
-        return schema["$ref"].split("/")[-1]
+        return ref_name(schema)
     kind = schema.get("type")
     if kind == "string":
         return "Instant" if schema.get("format") == "date-time" else "String"
@@ -195,17 +200,28 @@ def model(name: str, schema: dict) -> str:
     return model_doc(name, schema) + model_definition(name, schema)
 
 
+def is_record(schema: dict) -> bool:
+    """Whether a definition becomes a case class of named fields rather than a single-value wrapper."""
+    return schema.get("type") == "object" and bool(schema.get("properties"))
+
+
+def required_fields(schema: dict) -> set[str]:
+    """The properties a definition declares as required on the wire."""
+    return set(schema.get("required", ()))
+
+
 def model_definition(name: str, schema: dict) -> str:
-    if schema.get("type") != "object" or not schema.get("properties"):
+    if not is_record(schema):
         return alias_model(name, schema)
 
-    required = set(schema.get("required", ()))
+    required = required_fields(schema)
     members = []
     for field, definition in schema["properties"].items():
         tpe = scala_type(definition)
         optional = field not in required
-        annotation = f'@jsonField("{field}") '
-        declared = f"{identifier(field)}: {'Option[' + tpe + ']' if optional else tpe}"
+        name_in_scala = identifier(field)
+        annotation = f'@jsonField("{field}") ' if name_in_scala.strip("`") != field else ""
+        declared = f"{name_in_scala}: {'Option[' + tpe + ']' if optional else tpe}"
         members.append(f"    {annotation}{declared}{' = None' if optional else ''}")
     params = ",\n".join(members)
     redaction = redacted_to_string(name) if sensitive_fields(name, schema) else ""
@@ -275,11 +291,15 @@ def generate_query_enums() -> None:
     (MODELS / "QueryEnums.scala").write_text("\n".join(lines))
 
 
+# The timestamp every generated fixture and wire sample uses for a date-time value.
+SAMPLE_INSTANT = "2026-09-29T00:00:00Z"
+
+
 def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
     if schema.get("enum"):
         return schema["enum"][0]
     if "$ref" in schema:
-        name = schema["$ref"].split("/")[-1]
+        name = ref_name(schema)
         if name in visited:
             return {}
         return sample_value(SPEC["definitions"][name], visited | {name})
@@ -293,11 +313,11 @@ def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
         }
     if kind == "array":
         item = schema.get("items", {})
-        if "$ref" in item and item["$ref"].split("/")[-1] in visited:
+        if "$ref" in item and ref_name(item) in visited:
             return []
-        return [sample_value(schema.get("items", {}), visited)]
+        return [sample_value(item, visited)]
     if kind == "string":
-        return "2026-09-29T00:00:00Z" if schema.get("format") == "date-time" else "example"
+        return SAMPLE_INSTANT if schema.get("format") == "date-time" else "example"
     if kind == "integer":
         return 3
     if kind == "number":
@@ -307,61 +327,73 @@ def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
     return None
 
 
+CONTRACT_MODEL_PACKAGE = "io.worxbend.gitea4s.model.contract"
+MODEL_SPEC_IMPORTS = ("zio.json.*", "zio.test.*")
+
+
+def spec_case(name: str, lines: list[str]) -> str:
+    """One `test(name) { ... }` of a generated suite; `lines` may carry already-indented continuations."""
+    body = "".join(f"        {line}\n" for line in lines)
+    return f'      test("{name}") {{\n{body}      }}'
+
+
+@dataclass(frozen=True)
+class SpecFile:
+    """A generated ZIO spec object: package, imports, private helper members and suite label."""
+
+    package: str
+    imports: tuple[str, ...]
+    name: str
+    suite: str
+    members: str = ""
+
+    def source(self, cases: list[str]) -> str:
+        imports = "".join(f"import {name}\n" for name in self.imports)
+        return (
+            f"package {self.package}\n\n{imports}\n"
+            f"object {self.name} extends ZIOSpecDefault:\n{self.members}"
+            "  def spec =\n"
+            f'    suite("{self.suite}")(\n' + ",\n".join(cases) + "\n    )\n"
+        )
+
+
+MODEL_SPEC_DIR = ROOT / "core/test/src/io/worxbend/gitea4s/model/contract"
+GENERATED_MODEL_SPECS = ("GeneratedModelsSpec.scala", "GeneratedRedactionSpec.scala", "GeneratedNullToleranceSpec.scala")
+
+
 def generate_model_tests() -> None:
-    tests = ROOT / "core/test/src/io/worxbend/gitea4s/model/contract"
+    tests = MODEL_SPEC_DIR
     tests.mkdir(parents=True, exist_ok=True)
-    lines = [
-        "package io.worxbend.gitea4s.model.contract",
-        "",
-        "import zio.json.*",
-        "import zio.test.*",
-        "",
-        "object GeneratedModelsSpec extends ZIOSpecDefault:",
-        "  def spec =",
-        '    suite("every current-contract model round-trips all declared fields")(',
-    ]
     cases = []
     for name, schema in SPEC["definitions"].items():
-        fixture = json.dumps(sample_value(schema, frozenset({name})), separators=(",", ":"))
-        literal = json.dumps(fixture)
+        literal = scala_string(sample_value(schema, frozenset({name})))
         assertion = Call("assertTrue", ("decoded.isRight", f"decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded"))
-        cases.append(
-            f'      test("{name}") {{\n'
-            f'        val decoded = {literal}.fromJson[{name}]\n'
-            f'        {render(assertion, 8)}\n'
-            f'      }}'
-        )
-    lines.append(",\n".join(cases))
-    lines.append("    )\n")
-    (tests / "GeneratedModelsSpec.scala").write_text("\n".join(lines))
+        cases.append(spec_case(name, [f"val decoded = {literal}.fromJson[{name}]", render(assertion, 8)]))
+    models_spec = SpecFile(
+        CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedModelsSpec",
+        "every current-contract model round-trips all declared fields",
+    )
+    (tests / "GeneratedModelsSpec.scala").write_text(models_spec.source(cases))
 
     legacy_cases = []
     for name in ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo"):
         schema = SPEC["definitions"][name]
         fixture = scala_string(sample_value(schema, frozenset({name})))
         expected = packed("Set", [json.dumps(field) for field in schema["properties"]], 8)
-        legacy_cases.append(
-            f'      test("{name}") {{\n'
-            f'        val json = {fixture}\n'
-            f'        val expected = {expected}\n'
-            f'        assertTrue(roundTripFields[{name}](json).contains(expected))\n'
-            f'      }}'
-        )
-    legacy_text = (
-        "package io.worxbend.gitea4s.model\n\n"
-        "import zio.json.*\n"
-        "import zio.json.ast.Json\n"
-        "import zio.test.*\n\n"
-        "object ExistingContractModelsSpec extends ZIOSpecDefault:\n"
+        legacy_cases.append(spec_case(name, [
+            f"val json = {fixture}",
+            f"val expected = {expected}",
+            f"assertTrue(roundTripFields[{name}](json).contains(expected))",
+        ]))
+    legacy_spec = SpecFile(
+        "io.worxbend.gitea4s.model", ("zio.json.*", "zio.json.ast.Json", "zio.test.*"), "ExistingContractModelsSpec",
+        "handwritten response models retain every current field",
         "  private def roundTripFields[A: JsonCodec](json: String): Option[Set[String]] =\n"
         "    json.fromJson[A].toOption.flatMap(_.toJson.fromJson[Json].toOption).collect {\n"
         "      case Json.Obj(values) => values.map(_._1).toSet\n"
-        "    }\n\n"
-        "  def spec =\n"
-        '    suite("handwritten response models retain every current field")('\
-        "\n" + ",\n".join(legacy_cases) + "\n    )\n"
+        "    }\n\n",
     )
-    (tests.parent / "ExistingContractModelsSpec.scala").write_text(legacy_text)
+    (tests.parent / "ExistingContractModelsSpec.scala").write_text(legacy_spec.source(legacy_cases))
     generate_redaction_tests(tests)
     generate_null_tolerance_tests(tests)
 
@@ -414,30 +446,26 @@ def redaction_assertion(name: str) -> Call:
 
 def generate_redaction_tests(tests: Path) -> None:
     cases = [
-        f'      test("{name}") {{\n'
-        f'        val rendered = {scala_string(secret_fixture(name, schema))}.fromJson[{name}].map(_.toString)\n'
-        f'        {render(redaction_assertion(name), 8)}\n'
-        f'      }}'
+        spec_case(name, [
+            f"val rendered = {scala_string(secret_fixture(name, schema))}.fromJson[{name}].map(_.toString)",
+            render(redaction_assertion(name), 8),
+        ])
         for name, schema in SPEC["definitions"].items()
         if is_sensitive_model(name, schema)
     ]
-    (tests / "GeneratedRedactionSpec.scala").write_text(
-        "package io.worxbend.gitea4s.model.contract\n\n"
-        "import zio.json.*\n"
-        "import zio.test.*\n\n"
-        "object GeneratedRedactionSpec extends ZIOSpecDefault:\n"
-        "  def spec =\n"
-        '    suite("contract models carrying secrets never render them")(\n'
-        + ",\n".join(cases) + "\n    )\n"
+    redaction_spec = SpecFile(
+        CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedRedactionSpec",
+        "contract models carrying secrets never render them",
     )
+    (tests / "GeneratedRedactionSpec.scala").write_text(redaction_spec.source(cases))
 
 
 def generate_null_tolerance_tests(tests: Path) -> None:
     cases = []
     for name, schema in SPEC["definitions"].items():
-        if schema.get("type") != "object" or not schema.get("properties"):
+        if not is_record(schema):
             continue
-        required = set(schema.get("required", ()))
+        required = required_fields(schema)
         optional = [field for field in schema["properties"] if field not in required]
         if not optional:
             continue
@@ -445,21 +473,12 @@ def generate_null_tolerance_tests(tests: Path) -> None:
         minimal = {field: value for field, value in fixture.items() if field in required}
         nulls = {**minimal, **{field: None for field in optional}, "__unknown": 1}
         assertion = Call("assertTrue", ("decoded.isRight", f"decoded == {scala_string(minimal)}.fromJson[{name}]"))
-        cases.append(
-            f'      test("{name}") {{\n'
-            f'        val decoded = {scala_string(nulls)}.fromJson[{name}]\n'
-            f'        {render(assertion, 8)}\n'
-            f'      }}'
-        )
-    (tests / "GeneratedNullToleranceSpec.scala").write_text(
-        "package io.worxbend.gitea4s.model.contract\n\n"
-        "import zio.json.*\n"
-        "import zio.test.*\n\n"
-        "object GeneratedNullToleranceSpec extends ZIOSpecDefault:\n"
-        "  def spec =\n"
-        '    suite("contract models read null optionals as None and ignore unknown fields")(\n'
-        + ",\n".join(cases) + "\n    )\n"
+        cases.append(spec_case(name, [f"val decoded = {scala_string(nulls)}.fromJson[{name}]", render(assertion, 8)]))
+    null_tolerance_spec = SpecFile(
+        CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedNullToleranceSpec",
+        "contract models read null optionals as None and ignore unknown fields",
     )
+    (tests / "GeneratedNullToleranceSpec.scala").write_text(null_tolerance_spec.source(cases))
 
 
 def spec_operations() -> list[tuple[str, str, dict]]:
@@ -479,11 +498,11 @@ def spec_operation(operation_id: str) -> dict:
 
 
 def handwritten_operation_ids() -> set[str]:
-    """Operation ids declared in GiteaEndpoint.scala, in named-argument (including `copy`) or positional form.
+    """Operation ids declared in GiteaEndpoints.scala, in named-argument (including `copy`) or positional form.
 
     The positional path may be a literal or a reference such as `repoGet.path`.
     """
-    source = (CLIENT / "http/GiteaEndpoint.scala").read_text()
+    source = (CLIENT / "http/GiteaEndpoints.scala").read_text()
     named = re.findall(r'\boperationId = "([^"]+)"', source)
     methods = "|".join(sorted(SUPPORTED_METHODS))
     path = r'(?:"/[^"]*"|[\w.]+)'
@@ -509,14 +528,22 @@ def check_query_collection_format(operation: dict, query: dict) -> None:
 
 
 def check_generated_dirs() -> None:
-    """Fails when a generated directory holds a Scala file this run did not account for."""
+    """Fails when a generated location holds a Scala file this run did not account for; never deletes.
+
+    Directories shared with hand-written sources are checked only for the `Generated*` files the
+    generator owns there.
+    """
+    groups = operation_groups()
     expected = {
-        MODELS: {f"{name}.scala" for name in SPEC["definitions"]} | {"QueryEnums.scala"} | HANDWRITTEN_MODEL_FILES,
-        CLIENT / "api/generated": {f"{group}Operations.scala" for group in operation_groups()},
-        CLIENT / "internal/generated": {f"Live{group}Operations.scala" for group in operation_groups()},
+        (MODELS, "*.scala"): {f"{name}.scala" for name in SPEC["definitions"]} | {"QueryEnums.scala"} | HANDWRITTEN_MODEL_FILES,
+        (CLIENT / "api/generated", "*.scala"): {f"{group}Operations.scala" for group in groups},
+        (CLIENT / "internal/generated", "*.scala"): {f"Live{group}Operations.scala" for group in groups},
+        (CLIENT / "http", "Generated*.scala"): {"GeneratedEndpoints.scala"} | {f"Generated{group}Requests.scala" for group in groups},
+        (WIRE_SPEC_DIR, "Generated*.scala"): {f"{name}.scala" for name, _ in wire_spec_chunks()} | {AUDIT_EXPECTATIONS_FILE},
+        (MODEL_SPEC_DIR, "Generated*.scala"): set(GENERATED_MODEL_SPECS),
     }
-    for directory, allowed in expected.items():
-        unexpected = {path.name for path in directory.glob("*.scala")} - allowed
+    for (directory, pattern), allowed in expected.items():
+        unexpected = {path.name for path in directory.glob(pattern)} - allowed
         assert not unexpected, f"unexpected Scala files in {directory}: {sorted(unexpected)}"
 
 
@@ -614,7 +641,7 @@ def args_for(operation: dict) -> list[Arg]:
 
 def success_schema(response: dict) -> dict | None:
     if "$ref" in response:
-        return SPEC["responses"][response["$ref"].split("/")[-1]].get("schema")
+        return SPEC["responses"][ref_name(response)].get("schema")
     return response.get("schema")
 
 
@@ -904,7 +931,9 @@ def zio_import(source: str) -> str:
 
 def generate_operations() -> None:
     operations = remaining_operations()
-    assert len(operations) == 308, f"expected 308 generated operations, found {len(operations)}"
+    assert len(operations) == EXPECTED_GENERATED_OPERATIONS, (
+        f"expected {EXPECTED_GENERATED_OPERATIONS} generated operations, found {len(operations)}"
+    )
     http = CLIENT / "http"
     metadata = "package io.worxbend.gitea4s.http\n\nobject GeneratedEndpoints:\n"
     metadata += "\n".join(endpoint(p, m, o) for p, m, o in operations)
@@ -922,17 +951,30 @@ def generate_operations() -> None:
         (live_dir / f"Live{group}Operations.scala").write_text(live_trait_source(group, entries))
 
 
+def selector_import(prefix: str, names: list[str]) -> str:
+    """An import line for `names` under `prefix`: nothing when empty, braces only for several names."""
+    if not names:
+        return ""
+    selector = names[0] if len(names) == 1 else f"{{{', '.join(names)}}}"
+    return f"import {prefix}.{selector}\n"
+
+
+def used_names(source: str, candidates: tuple[str, ...]) -> list[str]:
+    """The candidate simple names the source mentions, sorted as import selectors are."""
+    return sorted(name for name in candidates if re.search(rf"\b{name}\b", source))
+
+
 def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     methods = "\n".join(request_method(p, m, o) for p, m, o in entries)
-    gitea = sorted(name for name in ("Accept", "GiteaConfig") if re.search(rf"\b{name}\b", methods))
-    sttp_model = sorted(name for name in ("MediaType", "StatusCode") if re.search(rf"\b{name}\b", methods))
+    gitea = used_names(methods, ("Accept", "GiteaConfig"))
+    sttp_model = used_names(methods, ("MediaType", "StatusCode"))
     chunk = "import zio.Chunk\n" if re.search(r"\bChunk\b", methods) else ""
     return (
         "package io.worxbend.gitea4s.http\n\n"
         f"{java_imports(methods)}"
-        f"import io.worxbend.gitea4s.{{{', '.join(gitea)}}}\n"
+        f"{selector_import('io.worxbend.gitea4s', gitea)}"
         "import io.worxbend.gitea4s.model.contract\n"
-        f"import sttp.model.{{{', '.join(sttp_model)}}}\n"
+        f"{selector_import('sttp.model', sttp_model)}"
         f"{chunk}"
         "import zio.json.*\n"
         f"{type_imports(methods, 'zio.')}\n"
@@ -990,29 +1032,40 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     ) + body
 
 
-def test_argument(parameter: dict, operation_id: str) -> str:
+def sample_argument(operation_id: str, parameter: dict) -> tuple[str, list[str]]:
+    """A path or query parameter's wire-spec sample: the Scala literal passed (before any `Some`) and
+    the values it puts on the wire, in order."""
+    enum_name = QUERY_ENUMS.get((operation_id, parameter["name"]))
+    if enum_name:
+        value = query_enum_values(parameter)[0]
+        case = f"contract.{enum_name}.{enum_case_name(value)}"
+        return (f"List({case})" if parameter.get("type") == "array" else case), [value]
     schema = parameter.get("schema", parameter)
+    kind = schema.get("type")
+    if kind == "array":
+        return 'List("one", "two")', ["one", "two"]
+    if kind == "boolean":
+        return "true", ["true"]
+    if kind == "integer":
+        return ("11L" if schema.get("format") in ("int64", "uint64") else "11"), ["11"]
+    if schema.get("format") == "date-time":
+        return f'java.time.Instant.parse("{SAMPLE_INSTANT}")', [SAMPLE_INSTANT]
+    if parameter["in"] == "path":
+        return '"space name"', ["space name"]
+    return '"example"', ["example"]
+
+
+def test_argument(parameter: dict, operation_id: str) -> str:
     if parameter["in"] == "body":
-        value = sample_value(schema)
+        value = sample_value(parameter.get("schema", parameter))
         tpe = argument_type(parameter)
         if tpe == "String":
             return json.dumps(value)
         return f"fixture[{tpe}]({scala_string(value)})"
-    enum_name = QUERY_ENUMS.get((operation_id, parameter["name"]))
-    if enum_name:
-        value = f"contract.{enum_name}.{enum_case_name(query_enum_values(parameter)[0])}"
-        return f"Some(List({value}))" if parameter.get("type") == "array" else f"Some({value})"
-    if schema.get("type") == "array":
-        value = "List(\"one\", \"two\")"
-    elif schema.get("type") == "boolean":
-        value = "true"
-    elif schema.get("type") == "integer":
-        value = "11L" if schema.get("format") in ("int64", "uint64") else "11"
-    elif schema.get("format") == "date-time":
-        value = 'java.time.Instant.parse("2026-09-29T00:00:00Z")'
-    else:
-        value = '"space name"' if parameter["in"] == "path" else '"example"'
-    return value if parameter.get("required") else f"Some({value})"
+    literal, _ = sample_argument(operation_id, parameter)
+    # Mirrors query_arg: enum query arguments are always optional, others only when not required.
+    optional = (operation_id, parameter["name"]) in QUERY_ENUMS or not parameter.get("required")
+    return f"Some({literal})" if optional else literal
 
 
 def success_fixture(op: dict, responses: list[tuple[int, dict]]) -> tuple[int, str]:
@@ -1030,22 +1083,9 @@ def success_fixture(op: dict, responses: list[tuple[int, dict]]) -> tuple[int, s
 def expected_query(op: dict) -> list[tuple[str, str]]:
     expected = []
     for query in parameters(op)[1]:
-        key = query["name"]
-        schema = query.get("schema", query)
-        is_enum = (op["operationId"], key) in QUERY_ENUMS
-        if schema.get("type") == "array":
-            check_query_collection_format(op, query)
-            expected.extend([(key, query_enum_values(query)[0])] if is_enum else [(key, "one"), (key, "two")])
-        elif schema.get("type") == "boolean":
-            expected.append((key, "true"))
-        elif schema.get("type") == "integer":
-            expected.append((key, "11"))
-        elif schema.get("format") == "date-time":
-            expected.append((key, "2026-09-29T00:00:00Z"))
-        elif is_enum:
-            expected.append((key, query_enum_values(query)[0]))
-        else:
-            expected.append((key, "example"))
+        check_query_collection_format(op, query)
+        _, values = sample_argument(op["operationId"], query)
+        expected.extend((query["name"], value) for value in values)
     return expected
 
 
@@ -1062,25 +1102,19 @@ def wire_case(path: str, method: str, op: dict) -> str:
         path,
     )
     expected_uri = f"https://gitea.example/root/api/v1{expected_path}"
-    build = f'        val built = Generated{group}Requests.{name}(config{", " if args_text else ""}{args_text})\n'
+    build = f'val built = Generated{group}Requests.{name}(config{", " if args_text else ""}{args_text})'
     responses = sorted((int(code), r) for code, r in op["responses"].items() if code.startswith("2"))
     code, fixture = success_fixture(op, responses)
     if override(op, "binary"):
-        return (
-            f'      test("{op["operationId"]}") {{\n'
-            + build +
-            f'        val request = built.request\n'
-            '        val bytes = Array[Byte](0, 1, -1, 80)\n'
-            '        val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(bytes))\n'
-            '        val decoded = built.decode(request.send(backend))\n'
-            f'        assertTrue(request.method == sttp.model.Method.GET, request.uri.toString == "{expected_uri}",\n'
-            '          request.header("Accept").contains("application/octet-stream"), decoded == Right(Chunk.fromArray(bytes)), built.retryable)\n'
-            '      }'
-        )
-    vals = [
-        f'        val body = {json.dumps(fixture)}\n',
-        f'        val decoded = decodeAt(built, body, StatusCode({code}))\n',
-    ]
+        return spec_case(op["operationId"], [
+            build,
+            "val request = built.request",
+            "val bytes = Array[Byte](0, 1, -1, 80)",
+            "val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(bytes))",
+            "val decoded = built.decode(request.send(backend))",
+            f'assertTrue(request.method == sttp.model.Method.GET, request.uri.toString == "{expected_uri}",',
+            '  request.header("Accept").contains("application/octet-stream"), decoded == Right(Chunk.fromArray(bytes)), built.retryable)',
+        ])
     success_schemas = dict((status, success_schema(response)) for status, response in responses)
     failures = [int(status) for status in op["responses"] if not status.startswith("2") and int(status) != 404]
     assertions = [
@@ -1118,14 +1152,13 @@ def wire_case(path: str, method: str, op: dict) -> str:
             assertions.append(f"stringBody(request).fromJson[zio.json.ast.Json] == {json.dumps(body_value)}.fromJson[zio.json.ast.Json]")
     else:
         assertions.append('request.body == NoBody')
-    return (
-        f'      test("{op["operationId"]}") {{\n'
-        + build +
-        '        val request = built.request\n'
-        + "".join(vals) +
-        f'        {render(Call("assertTrue", tuple(assertions)), 8)}\n'
-        f'      }}'
-    )
+    return spec_case(op["operationId"], [
+        build,
+        "val request = built.request",
+        f"val body = {json.dumps(fixture)}",
+        f"val decoded = decodeAt(built, body, StatusCode({code}))",
+        render(Call("assertTrue", tuple(assertions)), 8),
+    ])
 
 
 def expected_decoded(op: dict, schema: dict | None, body: str) -> str:
@@ -1143,34 +1176,45 @@ def expected_decoded(op: dict, schema: dict | None, body: str) -> str:
     return f"Right(fixture[{result_type}]({body}))"
 
 
-def generate_wire_tests() -> None:
-    tests = ROOT / "client/test/src/io/worxbend/gitea4s/http/contract"
-    tests.mkdir(parents=True, exist_ok=True)
+# Operations per generated wire spec file, keeping each file small enough to compile and review quickly.
+WIRE_CASES_PER_SPEC = 30
+# Spec operations minus the hand-written ones; a change means the spec or the hand-written catalog moved.
+EXPECTED_GENERATED_OPERATIONS = 308
+WIRE_SPEC_DIR = ROOT / "client/test/src/io/worxbend/gitea4s/http/contract"
+
+
+def wire_spec_chunks() -> list[tuple[str, list[tuple[str, str, dict]]]]:
+    """Generated operations split into wire spec files, each paired with its spec object name."""
     entries = remaining_operations()
-    for index in range(0, len(entries), 30):
-        chunk = entries[index:index + 30]
-        name = f"GeneratedWire{index // 30:02d}Spec"
-        cases = ",\n".join(wire_case(p, m, o) for p, m, o in chunk)
+    chunks = [entries[start:start + WIRE_CASES_PER_SPEC] for start in range(0, len(entries), WIRE_CASES_PER_SPEC)]
+    return [(f"GeneratedWire{number:02d}Spec", chunk) for number, chunk in enumerate(chunks)]
+
+
+def generate_wire_tests() -> None:
+    WIRE_SPEC_DIR.mkdir(parents=True, exist_ok=True)
+    for name, chunk in wire_spec_chunks():
+        cases = [wire_case(p, m, o) for p, m, o in chunk]
+        joined = ",\n".join(cases)
         fixture_helper = (
             "  private def fixture[A: JsonDecoder](json: String): A =\n"
             '    json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)\n\n'
-            if "fixture[" in cases else ""
+            if "fixture[" in joined else ""
         )
-        chunk_import = "import zio.Chunk\n" if re.search(r"\bChunk\b", cases) else ""
-        header = (
-            "package io.worxbend.gitea4s.http.contract\n\n"
-            "import io.worxbend.gitea4s.GiteaConfig\n"
-            "import io.worxbend.gitea4s.error.GiteaError\n"
-            "import io.worxbend.gitea4s.http.*\n"
-            "import io.worxbend.gitea4s.model.Auth\n"
-            "import io.worxbend.gitea4s.model.contract\n"
-            "import sttp.client4.*\n"
-            "import sttp.client4.testing.{BackendStub, ResponseStub}\n"
-            "import sttp.model.StatusCode\n"
-            f"{chunk_import}"
-            "import zio.json.*\n"
-            "import zio.test.*\n\n"
-            f"object {name} extends ZIOSpecDefault:\n"
+        chunk_import = ("zio.Chunk",) if re.search(r"\bChunk\b", joined) else ()
+        imports = (
+            "io.worxbend.gitea4s.GiteaConfig",
+            "io.worxbend.gitea4s.error.GiteaError",
+            "io.worxbend.gitea4s.http.*",
+            "io.worxbend.gitea4s.model.Auth",
+            "io.worxbend.gitea4s.model.contract",
+            "sttp.client4.*",
+            "sttp.client4.testing.{BackendStub, ResponseStub}",
+            "sttp.model.StatusCode",
+            *chunk_import,
+            "zio.json.*",
+            "zio.test.*",
+        )
+        members = (
             '  private val config = GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))\n'
             "  private def respond(body: String, status: StatusCode) =\n"
             "    BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(body, status))\n\n"
@@ -1184,13 +1228,10 @@ def generate_wire_tests() -> None:
             '    val response = built.request.send(respond("", status))\n'
             "    // The body type is abstract here; restating the empty body gives toError its Response[String].\n"
             '    built.decode(response) == Left(GiteaResponseMapper.toError(response.copy(body = "")))\n\n'
-            + fixture_helper +
-            "  def spec =\n"
-            '    suite("generated contract wire requests")('
-            "\n"
+            + fixture_helper
         )
-        text = header + cases + "\n    )\n"
-        (tests / f"{name}.scala").write_text(text)
+        wire_spec = SpecFile("io.worxbend.gitea4s.http.contract", imports, name, "generated contract wire requests", members)
+        (WIRE_SPEC_DIR / f"{name}.scala").write_text(wire_spec.source(cases))
 
 
 def response_label(response: dict) -> str:
@@ -1202,6 +1243,9 @@ def response_label(response: dict) -> str:
     if "$ref" in schema:
         return schema["$ref"]
     return "description: " + next(iter(response.get("description", "").splitlines()), "")
+
+
+AUDIT_EXPECTATIONS_FILE = "GeneratedAuditExpectations.scala"
 
 
 def generate_audit_expectations() -> None:
@@ -1219,13 +1263,12 @@ def generate_audit_expectations() -> None:
         "  val responseLabels: Map[String, List[(String, String)]] = Map(\n"
         + ",\n".join(entries) + "\n  )\n"
     )
-    out = ROOT / "client/test/src/io/worxbend/gitea4s/http/contract/GeneratedAuditExpectations.scala"
-    out.write_text(source)
+    (WIRE_SPEC_DIR / AUDIT_EXPECTATIONS_FILE).write_text(source)
 
 
 def render_type(schema: dict) -> str:
     if "$ref" in schema:
-        return "`contract." + schema["$ref"].split("/")[-1] + "`"
+        return "`contract." + ref_name(schema) + "`"
     if schema.get("type") == "array":
         return "list of " + render_type(schema.get("items", {}))
     if schema.get("type") == "object" and schema.get("additionalProperties"):
@@ -1289,7 +1332,7 @@ def generate_docs() -> None:
     model_lines = [
         "# Gitea 1.27.3 wire models", "",
         "Generated Scala models for every schema definition in `gitea-v1.27.3.yaml`.",
-        "Wire names are preserved with `@jsonField`; absent optional fields remain `None`.",
+        "Fields whose Scala name differs from the wire name carry `@jsonField`; absent optional fields remain `None`.",
         "Schema fields without a declared type use `zio.json.ast.Json` rather than guessing a shape.",
         "",
     ]
@@ -1298,7 +1341,7 @@ def generate_docs() -> None:
         if not definition.get("properties"):
             model_lines.extend([f"Value: {render_type(definition)}.", ""])
             continue
-        required = set(definition.get("required", ()))
+        required = required_fields(definition)
         for field, shape in definition["properties"].items():
             optional = "required" if field in required else "optional"
             model_lines.append(f"- `{field}` — {render_type(shape)} ({optional})")

@@ -33,7 +33,7 @@ object TagProtectionWritesSpec extends ZIOSpecDefault:
           !built.retryable,
           created.map(_.id) == Right(Some(12L)),
           invalid == Left(GiteaError.UnprocessableEntity("invalid", """{"message":"invalid"}""")),
-          login.isLeft
+          login == Left(GiteaError.ServerError(200, """{"id":12}"""))
         )
       },
       test("edits an existing protection and keeps explicitly empty allowlists") {
@@ -66,7 +66,7 @@ object TagProtectionWritesSpec extends ZIOSpecDefault:
           request.body == NoBody,
           !built.retryable,
           deleted == Right(()),
-          login.isLeft,
+          login == Left(GiteaError.ServerError(200, "<html>login</html>")),
           missing == Left(GiteaError.NotFound("Not Found", ""))
         )
       },

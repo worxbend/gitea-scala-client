@@ -1,12 +1,10 @@
 package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
-import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.{
   AddTimeOption,
-  Auth,
   BranchProtection,
   CommitDiffType,
   CreateIssue,
@@ -54,16 +52,11 @@ import zio.test.*
 import java.time.Instant
 
 object GiteaRequestsSpec extends ZIOSpecDefault:
-  private val config =
-    GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret"))
-      .copy(pageSize = 25, userAgent = Some("gitea4s-test"), otp = Some("123456"))
+  private val otpConfig = HttpSpecFixtures.config.copy(otp = Some("123456"))
 
+  private val noOtpConfig = HttpSpecFixtures.config.copy(otp = None)
 
-  private val otpConfig =
-    GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret")).copy(otp = Some("123456"))
-
-  private val noOtpConfig =
-    GiteaConfig.default(uri"https://gitea.example/root", Auth.Token("secret")).copy(otp = None)
+  private val config = otpConfig.copy(pageSize = 25, userAgent = Some("gitea4s-test"))
 
   def spec =
     suite("Gitea request layer")(
@@ -119,8 +112,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.orgListMembers,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/orgs/space%20org%2Fslash/members?"),
-          request.uri.paramsMap.get("page").contains("2"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "2", "limit" -> "25")
         )
       },
       test("builds schema-traceable paginated organization public members request") {
@@ -132,8 +124,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.orgListPublicMembers,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/orgs/space%20org%2Fslash/public_members?"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "25")
         )
       },
       test("builds schema-traceable paginated organization repository list request") {
@@ -146,8 +137,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.orgListRepos,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/orgs/space%20org%2Fslash/repos?"),
-          request.uri.paramsMap.get("page").contains("4"),
-          request.uri.paramsMap.get("limit").contains("15")
+          request.uri.paramsMap == Map("page" -> "4", "limit" -> "15")
         )
       },
       test("builds schema-traceable paginated user repository list request") {
@@ -160,8 +150,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.userListRepos,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/users/space%20user%2Fslash/repos?"),
-          request.uri.paramsMap.get("page").contains("2"),
-          request.uri.paramsMap.get("limit").contains("15")
+          request.uri.paramsMap == Map("page" -> "2", "limit" -> "15")
         )
       },
       test("builds schema-traceable paginated repository topics request") {
@@ -173,8 +162,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.repoListTopics,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/topics?"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "25")
         )
       },
       test("builds schema-traceable repository new pin allowed request") {
@@ -272,8 +260,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/stargazers?"),
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "stargazers"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("25"),
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "25"),
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
           request.header("User-Agent").contains("gitea4s-test"),
@@ -293,9 +280,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         val withoutUid = GiteaRequests.userSearch(config, UserSearchParams(q = Some("ali"))).request
 
         assertTrue(
-          withUid.uri.paramsMap.get("uid").contains("42"),
-          withUid.uri.paramsMap.get("q").contains("ali"),
-          withoutUid.uri.paramsMap.get("uid").isEmpty
+          withUid.uri.paramsMap == Map("q" -> "ali", "uid" -> "42", "page" -> "1", "limit" -> "25"),
+          withoutUid.uri.paramsMap == Map("q" -> "ali", "page" -> "1", "limit" -> "25")
         )
       },
       test("stops following redirects when a one-time password is configured") {
@@ -328,8 +314,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/subscribers?"),
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "subscribers"),
-          request.uri.paramsMap.get("page").contains("4"),
-          request.uri.paramsMap.get("limit").contains("25"),
+          request.uri.paramsMap == Map("page" -> "4", "limit" -> "25"),
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
           request.header("User-Agent").contains("gitea4s-test"),
@@ -379,9 +364,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.repoListBranches,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/branches?"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("25"),
-          request.uri.paramsMap.get("q").isEmpty
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "25")
         )
       },
       test("sends the v1.27.3 branch-search query without changing the original builder") {
@@ -389,9 +372,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
 
         assertTrue(
           request.method == Method.GET,
-          request.uri.paramsMap.get("q").contains("release/next"),
-          request.uri.paramsMap.get("page").contains("4"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("q" -> "release/next", "page" -> "4", "limit" -> "25")
         )
       },
       test("builds schema-traceable paginated repository tags request") {
@@ -403,8 +384,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.repoListTags,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/tags?"),
-          request.uri.paramsMap.get("page").contains("4"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "4", "limit" -> "25")
         )
       },
       test("builds and decodes schema-traceable repository languages request") {
@@ -675,8 +655,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint.method == "GET",
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/collaborators?"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("25"),
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "25"),
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
           request.header("User-Agent").contains("gitea4s-test"),
@@ -782,8 +761,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint.method == "GET",
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/teams?"),
-          request.uri.paramsMap.get("page").contains("4"),
-          request.uri.paramsMap.get("limit").contains("25"),
+          request.uri.paramsMap == Map("page" -> "4", "limit" -> "25"),
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
           request.header("User-Agent").contains("gitea4s-test"),
@@ -853,8 +831,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.repoListReleases,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/releases?"),
-          request.uri.paramsMap.get("page").contains("5"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "5", "limit" -> "25")
         )
       },
       test("forwards release-list filters and custom pagination query parameters") {
@@ -874,14 +851,18 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           ).request
 
         assertTrue(
-          draftPreRelease.uri.paramsMap.get("draft").contains("true"),
-          draftPreRelease.uri.paramsMap.get("pre-release").contains("true"),
-          draftPreRelease.uri.paramsMap.get("page").contains("2"),
-          draftPreRelease.uri.paramsMap.get("limit").contains("10"),
-          publishedStable.uri.paramsMap.get("draft").contains("false"),
-          publishedStable.uri.paramsMap.get("pre-release").contains("false"),
-          publishedStable.uri.paramsMap.get("page").contains("3"),
-          publishedStable.uri.paramsMap.get("limit").contains("11")
+          draftPreRelease.uri.paramsMap == Map(
+            "draft" -> "true",
+            "pre-release" -> "true",
+            "page" -> "2",
+            "limit" -> "10"
+          ),
+          publishedStable.uri.paramsMap == Map(
+            "draft" -> "false",
+            "pre-release" -> "false",
+            "page" -> "3",
+            "limit" -> "11"
+          )
         )
       },
       test("omits optional release-list filters by default") {
@@ -889,10 +870,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           GiteaRequests.repoReleases(config, "worx bend", "gitea/scala", ReleaseListParams.default).request
 
         assertTrue(
-          !request.uri.paramsMap.contains("draft"),
-          !request.uri.paramsMap.contains("pre-release"),
-          request.uri.paramsMap.get("page").contains("1"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "1", "limit" -> "25")
         )
       },
       test("builds schema-traceable get repository release request") {
@@ -1074,8 +1052,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           request.uri.toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/commits/feature%2Fslash/status?"
           ),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("11"),
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "11"),
           request.header("Accept").contains("application/json"),
           request.header("Content-Type").isEmpty,
           built.retryable == true,
@@ -1089,8 +1066,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           .request
 
         assertTrue(
-          request.uri.paramsMap.get("page").contains("1"),
-          request.uri.paramsMap.get("limit").contains("25")
+          request.uri.paramsMap == Map("page" -> "1", "limit" -> "25")
         )
       },
       test("builds and decodes schema-traceable commit status list requests") {
@@ -1122,10 +1098,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(byRef).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/commits/main%20branch/statuses?"
           ),
-          uriOf(byRef).paramsMap.get("sort").contains("highestindex"),
-          uriOf(byRef).paramsMap.get("state").contains("success"),
-          uriOf(byRef).paramsMap.get("page").contains("4"),
-          uriOf(byRef).paramsMap.get("limit").contains("9"),
+          uriOf(byRef).paramsMap == Map("sort" -> "highestindex", "state" -> "success", "page" -> "4", "limit" -> "9"),
           headerOf(byRef, "Content-Type").isEmpty,
           byRef.retryable == true,
           bySha.endpoint == GiteaEndpoints.repoListStatuses,
@@ -1136,8 +1109,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           bySha.endpoint.response == "#/responses/CommitStatusList",
           methodOf(bySha) == Method.GET,
           uriOf(bySha).toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/statuses/abc%2F123?"),
-          uriOf(bySha).paramsMap.get("sort").contains("highestindex"),
-          uriOf(bySha).paramsMap.get("state").contains("success"),
+          uriOf(bySha).paramsMap == Map("sort" -> "highestindex", "state" -> "success", "page" -> "4", "limit" -> "9"),
           headerOf(bySha, "Content-Type").isEmpty,
           bySha.retryable == true,
           decodeWith(byRef, backend).map(_.data.headOption.flatMap(_.state)) ==
@@ -1264,12 +1236,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
 
         assertTrue(
           uriOf(allTrue).toString.contains("/api/v1/repos/owner/repo/git/commits/abc123?"),
-          uriOf(allTrue).paramsMap.get("stat").contains("true"),
-          uriOf(allTrue).paramsMap.get("verification").contains("true"),
-          uriOf(allTrue).paramsMap.get("files").contains("true"),
-          uriOf(allFalse).paramsMap.get("stat").contains("false"),
-          uriOf(allFalse).paramsMap.get("verification").contains("false"),
-          uriOf(allFalse).paramsMap.get("files").contains("false")
+          uriOf(allTrue).paramsMap == Map("stat" -> "true", "verification" -> "true", "files" -> "true"),
+          uriOf(allFalse).paramsMap == Map("stat" -> "false", "verification" -> "false", "files" -> "false")
         )
       },
       test("builds and decodes schema-traceable commit diff or patch request") {
@@ -1334,8 +1302,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/git/notes/feature%2Fcommit%20abc?verification=false&files=true",
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "git", "notes", "feature/commit abc"),
-          request.uri.paramsMap.get("verification").contains("false"),
-          request.uri.paramsMap.get("files").contains("true"),
+          request.uri.paramsMap == Map("verification" -> "false", "files" -> "true"),
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
           request.header("User-Agent").contains("gitea4s-test"),
@@ -1374,10 +1341,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(default).toString == "https://gitea.example/root/api/v1/repos/owner/repo/git/notes/abc123",
           uriOf(default).paramsMap.isEmpty,
           uriOf(allTrue).toString.contains("/api/v1/repos/owner/repo/git/notes/abc123?"),
-          uriOf(allTrue).paramsMap.get("verification").contains("true"),
-          uriOf(allTrue).paramsMap.get("files").contains("true"),
-          uriOf(allFalse).paramsMap.get("verification").contains("false"),
-          uriOf(allFalse).paramsMap.get("files").contains("false")
+          uriOf(allTrue).paramsMap == Map("verification" -> "true", "files" -> "true"),
+          uriOf(allFalse).paramsMap == Map("verification" -> "false", "files" -> "false")
         )
       },
       test("builds and decodes schema-traceable Git tree lookup") {
@@ -1406,9 +1371,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/git/trees/feature%2Ftree%20abc?recursive=true&page=2&per_page=50",
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "git", "trees", "feature/tree abc"),
-          request.uri.paramsMap.get("recursive").contains("true"),
-          request.uri.paramsMap.get("page").contains("2"),
-          request.uri.paramsMap.get("per_page").contains("50"),
+          request.uri.paramsMap == Map("recursive" -> "true", "page" -> "2", "per_page" -> "50"),
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
           request.header("User-Agent").contains("gitea4s-test"),
@@ -1441,9 +1404,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(default).toString == "https://gitea.example/root/api/v1/repos/owner/repo/git/trees/abc123",
           uriOf(default).paramsMap.isEmpty,
           uriOf(explicit).toString.contains("/api/v1/repos/owner/repo/git/trees/abc123?"),
-          uriOf(explicit).paramsMap.get("recursive").contains("false"),
-          uriOf(explicit).paramsMap.get("page").contains("3"),
-          uriOf(explicit).paramsMap.get("per_page").contains("20")
+          uriOf(explicit).paramsMap == Map("recursive" -> "false", "page" -> "3", "per_page" -> "20")
         )
       },
       test("builds and decodes schema-traceable Git blob lookup") {
@@ -1648,7 +1609,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           ),
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "contents", "docs/readme.md"),
-          request.uri.paramsMap.get("ref").contains("release/1.0"),
+          request.uri.paramsMap == Map("ref" -> "release/1.0"),
           request.body == NoBody,
           request.header("Accept").contains("application/json"),
           request.header("Authorization").contains("token secret"),
@@ -1698,7 +1659,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           ),
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "raw", "docs/readme.md"),
-          request.uri.paramsMap.get("ref").contains("release/1.0"),
+          request.uri.paramsMap == Map("ref" -> "release/1.0"),
           request.body == NoBody,
           request.header("Accept").contains("application/octet-stream"),
           request.header("Authorization").contains("token secret"),
@@ -1733,7 +1694,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           ),
           request.uri.path ==
             List("root", "api", "v1", "repos", "worx bend", "gitea/scala", "media", "docs/readme.md"),
-          request.uri.paramsMap.get("ref").contains("release/1.0"),
+          request.uri.paramsMap == Map("ref" -> "release/1.0"),
           request.body == NoBody,
           request.header("Accept").contains("application/octet-stream"),
           request.header("Content-Type").isEmpty,
@@ -1903,15 +1864,17 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.repoListPullRequests,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/pulls?"),
-          request.uri.paramsMap.get("base_branch").contains("main"),
-          request.uri.paramsMap.get("state").contains("all"),
-          request.uri.paramsMap.get("sort").contains("recentupdate"),
-          request.uri.paramsMap.get("milestone").contains("12"),
-          request.uri.toString.contains("labels=4"),
-          request.uri.toString.contains("labels=5"),
-          request.uri.paramsMap.get("poster").contains("alice"),
-          request.uri.paramsMap.get("page").contains("6"),
-          request.uri.paramsMap.get("limit").contains("11")
+          request.uri.paramsSeq == Seq(
+            "base_branch" -> "main",
+            "state" -> "all",
+            "sort" -> "recentupdate",
+            "milestone" -> "12",
+            "poster" -> "alice",
+            "page" -> "6",
+            "limit" -> "11",
+            "labels" -> "4",
+            "labels" -> "5"
+          )
         )
       },
       test("builds and decodes schema-traceable pull request create and edit requests") {
@@ -2185,7 +2148,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(update).toString.contains(
             "https://gitea.example/root/api/v1/repos/worx%20bend/gitea%2Fscala/pulls/88/update?"
           ),
-          uriOf(update).paramsMap.get("style").contains("rebase"),
+          uriOf(update).paramsMap == Map("style" -> "rebase"),
           headerOf(update, "Accept").contains("application/json"),
           headerOf(update, "Content-Type").isEmpty,
           bodyOf(update) == NoBody,
@@ -2368,8 +2331,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint.method == "GET",
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/pulls/88/reviews?"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("25"),
+          request.uri.paramsMap == Map("page" -> "3", "limit" -> "25"),
           built.retryable == true
         )
       },
@@ -2532,7 +2494,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint.method == "GET",
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/pulls/88.patch?"),
-          request.uri.paramsMap.get("binary").contains("true"),
+          request.uri.paramsMap == Map("binary" -> "true"),
           request.header("Accept").contains("text/plain"),
           built.retryable == true
         )
@@ -2553,10 +2515,12 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint.method == "GET",
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/pulls/88/files?"),
-          request.uri.paramsMap.get("skip-to").contains("src/Main.scala"),
-          request.uri.paramsMap.get("whitespace").contains("ignore-eol"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("9"),
+          request.uri.paramsMap == Map(
+            "skip-to" -> "src/Main.scala",
+            "whitespace" -> "ignore-eol",
+            "page" -> "3",
+            "limit" -> "9"
+          ),
           built.retryable == true
         )
       },
@@ -2576,10 +2540,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint.method == "GET",
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/pulls/88/commits?"),
-          request.uri.paramsMap.get("page").contains("4"),
-          request.uri.paramsMap.get("limit").contains("8"),
-          request.uri.paramsMap.get("verification").contains("false"),
-          request.uri.paramsMap.get("files").contains("true"),
+          request.uri.paramsMap == Map("page" -> "4", "limit" -> "8", "verification" -> "false", "files" -> "true"),
           built.retryable == true
         )
       },
@@ -2599,14 +2560,16 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
 
         assertTrue(
           request.uri.toString.contains("/api/v1/repos/owner/repo/issues?"),
-          request.uri.paramsMap.get("state").contains("open"),
-          request.uri.paramsMap.get("labels").contains("bug,api"),
-          request.uri.paramsMap.get("q").contains("json codec"),
-          request.uri.paramsMap.get("type").contains("issues"),
-          request.uri.paramsMap.get("milestones").contains("v1,2"),
-          request.uri.paramsMap.get("created_by").contains("alice"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("10")
+          request.uri.paramsMap == Map(
+            "state" -> "open",
+            "labels" -> "bug,api",
+            "q" -> "json codec",
+            "type" -> "issues",
+            "milestones" -> "v1,2",
+            "created_by" -> "alice",
+            "page" -> "3",
+            "limit" -> "10"
+          )
         )
       },
       test("builds schema-traceable get issue request") {
@@ -2783,8 +2746,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(issueComments).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/comments?"
           ),
-          uriOf(issueComments).paramsMap.get("since").contains("2026-06-01T00:00:00Z"),
-          uriOf(issueComments).paramsMap.get("before").contains("2026-06-18T00:00:00Z"),
+          uriOf(issueComments).paramsMap == Map("since" -> "2026-06-01T00:00:00Z", "before" -> "2026-06-18T00:00:00Z"),
           issueComments.retryable == true,
           repoComments.endpoint == GiteaEndpoints.issueGetRepoComments,
           repoComments.endpoint.method == "GET",
@@ -2794,8 +2756,12 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           repoComments.endpoint.response == "#/responses/CommentList",
           methodOf(repoComments) == Method.GET,
           uriOf(repoComments).toString.contains("/api/v1/repos/worx%20bend/gitea%2Fscala/issues/comments?"),
-          uriOf(repoComments).paramsMap.get("page").contains("2"),
-          uriOf(repoComments).paramsMap.get("limit").contains("9"),
+          uriOf(repoComments).paramsMap == Map(
+            "since" -> "2026-06-01T00:00:00Z",
+            "before" -> "2026-06-18T00:00:00Z",
+            "page" -> "2",
+            "limit" -> "9"
+          ),
           repoComments.retryable == true,
           getComment.endpoint == GiteaEndpoints.issueGetComment,
           getComment.endpoint.method == "GET",
@@ -3010,8 +2976,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(blocks).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/blocks?"
           ),
-          uriOf(blocks).paramsMap.get("page").contains("2"),
-          uriOf(blocks).paramsMap.get("limit").contains("25"),
+          uriOf(blocks).paramsMap == Map("page" -> "2", "limit" -> "25"),
           blocks.retryable == true,
           block.endpoint == GiteaEndpoints.issueCreateIssueBlocking,
           block.endpoint.method == "POST",
@@ -3047,7 +3012,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(dependencies).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/dependencies?"
           ),
-          uriOf(dependencies).paramsMap.get("page").contains("3"),
+          uriOf(dependencies).paramsMap == Map("page" -> "3", "limit" -> "25"),
           dependencies.retryable == true,
           addDependency.endpoint == GiteaEndpoints.issueCreateIssueDependencies,
           addDependency.endpoint.operationId == "issueCreateIssueDependencies",
@@ -3080,8 +3045,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(list).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/reactions?"
           ),
-          uriOf(list).paramsMap.get("page").contains("4"),
-          uriOf(list).paramsMap.get("limit").contains("25"),
+          uriOf(list).paramsMap == Map("page" -> "4", "limit" -> "25"),
           list.retryable == true,
           add.endpoint == GiteaEndpoints.issuePostIssueReaction,
           add.endpoint.method == "POST",
@@ -3123,8 +3087,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(list).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/subscriptions?"
           ),
-          uriOf(list).paramsMap.get("page").contains("5"),
-          uriOf(list).paramsMap.get("limit").contains("25"),
+          uriOf(list).paramsMap == Map("page" -> "5", "limit" -> "25"),
           list.retryable == true,
           check.endpoint == GiteaEndpoints.issueCheckSubscription,
           check.endpoint.method == "GET",
@@ -3196,11 +3159,13 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(list).toString.contains(
             "/api/v1/repos/worx%20bend/gitea%2Fscala/issues/99/times?"
           ),
-          uriOf(list).paramsMap.get("user").contains("octo"),
-          uriOf(list).paramsMap.get("since").contains("2026-06-01T00:00:00Z"),
-          uriOf(list).paramsMap.get("before").contains("2026-06-18T00:00:00Z"),
-          uriOf(list).paramsMap.get("page").contains("6"),
-          uriOf(list).paramsMap.get("limit").contains("7"),
+          uriOf(list).paramsMap == Map(
+            "user" -> "octo",
+            "since" -> "2026-06-01T00:00:00Z",
+            "before" -> "2026-06-18T00:00:00Z",
+            "page" -> "6",
+            "limit" -> "7"
+          ),
           list.retryable == true,
           add.endpoint == GiteaEndpoints.issueAddTime,
           add.endpoint.method == "POST",
@@ -3281,8 +3246,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           built.endpoint.method == "GET",
           methodOf(built) == Method.GET,
           uriOf(built).toString.contains("/api/v1/user/stopwatches?"),
-          uriOf(built).paramsMap.get("page").contains("4"),
-          uriOf(built).paramsMap.get("limit").contains("25"),
+          uriOf(built).paramsMap == Map("page" -> "4", "limit" -> "25"),
           built.retryable == true
         )
       },
@@ -3294,13 +3258,11 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           followers.endpoint == GiteaEndpoints.userListFollowers,
           followers.endpoint.operationId == "userListFollowers",
           uriOf(followers).toString.contains("/api/v1/users/space%20user%2Fslash/followers?"),
-          uriOf(followers).paramsMap.get("page").contains("2"),
-          uriOf(followers).paramsMap.get("limit").contains("25"),
+          uriOf(followers).paramsMap == Map("page" -> "2", "limit" -> "25"),
           following.endpoint == GiteaEndpoints.userListFollowing,
           following.endpoint.operationId == "userListFollowing",
           uriOf(following).toString.contains("/api/v1/users/space%20user%2Fslash/following?"),
-          uriOf(following).paramsMap.get("page").contains("3"),
-          uriOf(following).paramsMap.get("limit").contains("25")
+          uriOf(following).paramsMap == Map("page" -> "3", "limit" -> "25")
         )
       },
       test("builds schema-traceable user search request") {
@@ -3313,9 +3275,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.userSearch,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/users/search?"),
-          request.uri.paramsMap.get("q").contains("space user"),
-          request.uri.paramsMap.get("page").contains("2"),
-          request.uri.paramsMap.get("limit").contains("5")
+          request.uri.paramsMap == Map("q" -> "space user", "page" -> "2", "limit" -> "5")
         )
       },
       test("builds schema-traceable notification list request with filters") {
@@ -3336,15 +3296,17 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           endpoint == GiteaEndpoints.notifyGetList,
           request.method == Method.GET,
           request.uri.toString.contains("/api/v1/notifications?"),
-          request.uri.paramsMap.get("all").contains("true"),
-          request.uri.toString.contains("status-types=unread"),
-          request.uri.toString.contains("status-types=pinned"),
-          request.uri.toString.contains("subject-type=issue"),
-          request.uri.toString.contains("subject-type=repository"),
-          request.uri.paramsMap.get("since").contains("2026-06-01T00:00:00Z"),
-          request.uri.paramsMap.get("before").contains("2026-06-18T00:00:00Z"),
-          request.uri.paramsMap.get("page").contains("3"),
-          request.uri.paramsMap.get("limit").contains("9")
+          request.uri.paramsSeq == Seq(
+            "all" -> "true",
+            "since" -> "2026-06-01T00:00:00Z",
+            "before" -> "2026-06-18T00:00:00Z",
+            "page" -> "3",
+            "limit" -> "9",
+            "status-types" -> "unread",
+            "status-types" -> "pinned",
+            "subject-type" -> "issue",
+            "subject-type" -> "repository"
+          )
         )
       },
       test("builds schema-traceable notification count and thread requests") {
@@ -3933,8 +3895,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           decodeWith(undismissPullReview, backend).map(_.dismissed) == Right(Some(false)),
           decodeWith(pullReviewComments, backend).map(_.map(_.path)) ==
             Right(Chunk(Some("README.md"))),
-          decodeWith(pullReviewComments, backend).map(_.head.position) ==
-            Right(Some(7L)),
+          decodeWith(pullReviewComments, backend).map(_.map(_.position)) ==
+            Right(Chunk(Some(7L))),
           decodeWith(pullRequestDiff, backend) ==
             Right("diff --git a/README.md b/README.md"),
           decodeWith(pullRequestFiles, backend).map(_.data.map(_.filename)) ==
@@ -3942,8 +3904,8 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           decodeWith(pullRequestFiles, backend).map(_.totalCount) == Right(Some(1L)),
           decodeWith(pullRequestCommits, backend).map(_.data.map(_.sha)) ==
             Right(Chunk(Some("abc123"))),
-          decodeWith(pullRequestCommits, backend).map(_.data.head.commit.flatMap(_.message)) ==
-            Right(Some("Implement commits"))
+          decodeWith(pullRequestCommits, backend).map(_.data.map(_.commit.flatMap(_.message))) ==
+            Right(Chunk(Some("Implement commits")))
         )
       },
       test("decodes notification count, list, and thread responses") {

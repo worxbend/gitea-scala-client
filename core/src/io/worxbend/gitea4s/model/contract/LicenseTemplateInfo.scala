@@ -11,11 +11,11 @@ import zio.json.*
   * @param url URL is the reference URL for the license
   */
 final case class LicenseTemplateInfo(
-    @jsonField("body") body: Option[String] = None,
-    @jsonField("implementation") implementation: Option[String] = None,
-    @jsonField("key") key: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    body: Option[String] = None,
+    implementation: Option[String] = None,
+    key: Option[String] = None,
+    name: Option[String] = None,
+    url: Option[String] = None
 )
 
 object LicenseTemplateInfo:

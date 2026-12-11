@@ -11,9 +11,9 @@ import zio.json.*
   * @param self Self is the API URL for this file
   */
 final case class FileLinksResponse(
-    @jsonField("git") git: Option[String] = None,
-    @jsonField("html") html: Option[String] = None,
-    @jsonField("self") self: Option[String] = None
+    git: Option[String] = None,
+    html: Option[String] = None,
+    self: Option[String] = None
 )
 
 object FileLinksResponse:

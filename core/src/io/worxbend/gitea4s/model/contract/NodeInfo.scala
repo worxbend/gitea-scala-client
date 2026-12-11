@@ -12,13 +12,13 @@ import zio.json.ast.Json
   * @param version Version specifies the schema version
   */
 final case class NodeInfo(
-    @jsonField("metadata") metadata: Option[Json] = None,
-    @jsonField("openRegistrations") openRegistrations: Option[Boolean] = None,
-    @jsonField("protocols") protocols: Option[List[String]] = None,
-    @jsonField("services") services: Option[NodeInfoServices] = None,
-    @jsonField("software") software: Option[NodeInfoSoftware] = None,
-    @jsonField("usage") usage: Option[NodeInfoUsage] = None,
-    @jsonField("version") version: Option[String] = None
+    metadata: Option[Json] = None,
+    openRegistrations: Option[Boolean] = None,
+    protocols: Option[List[String]] = None,
+    services: Option[NodeInfoServices] = None,
+    software: Option[NodeInfoSoftware] = None,
+    usage: Option[NodeInfoUsage] = None,
+    version: Option[String] = None
 )
 
 object NodeInfo:

@@ -16,9 +16,9 @@ import zio.json.*
   * @param targetUrl TargetURL is the URL to link to for more details
   */
 final case class CreateStatusOption(
-    @jsonField("context") context: Option[String] = None,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("state") state: Option[String] = None,
+    context: Option[String] = None,
+    description: Option[String] = None,
+    state: Option[String] = None,
     @jsonField("target_url") targetUrl: Option[String] = None
 )
 

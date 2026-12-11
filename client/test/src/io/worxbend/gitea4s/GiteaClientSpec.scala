@@ -183,9 +183,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "git", "commits", "abc123")) &&
-              request.uri.paramsMap.get("stat").contains("true") &&
-              request.uri.paramsMap.get("verification").contains("false") &&
-              request.uri.paramsMap.get("files").contains("true")
+              request.uri.paramsMap == Map("stat" -> "true", "verification" -> "false", "files" -> "true")
           }.thenRespond(ResponseStub.adjust("""{"sha":"abc123","files":[{"filename":"README.md","status":"modified"}]}"""))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -339,8 +337,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 "notes",
                 "abc/def 123"
               ) &&
-              request.uri.paramsMap.get("verification").contains("false") &&
-              request.uri.paramsMap.get("files").contains("true") &&
+              request.uri.paramsMap == Map("verification" -> "false", "files" -> "true") &&
               request.header("Accept").contains("application/json") &&
               request.header("Authorization").contains("token secret") &&
               request.header("User-Agent").contains("gitea4s-test") &&
@@ -413,9 +410,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 "trees",
                 "abc/def 123"
               ) &&
-              request.uri.paramsMap.get("recursive").contains("true") &&
-              request.uri.paramsMap.get("page").contains("2") &&
-              request.uri.paramsMap.get("per_page").contains("50") &&
+              request.uri.paramsMap == Map("recursive" -> "true", "page" -> "2", "per_page" -> "50") &&
               request.header("Accept").contains("application/json") &&
               request.header("Authorization").contains("token secret") &&
               request.header("User-Agent").contains("gitea4s-test") &&
@@ -911,13 +906,13 @@ object GiteaClientSpec extends ZIOSpecDefault:
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "contents")) &&
-              request.uri.paramsMap.get("ref").contains("release/1.0")
+              request.uri.paramsMap == Map("ref" -> "release/1.0")
           }.thenRespond(ResponseStub.adjust("""[{"name":"docs","path":"docs","type":"dir"}]"""))
         val fileBackend =
           taskStub.whenRequestMatches { request =>
             request.method == Method.GET &&
               request.uri.path.endsWith(List("repos", "alice", "api", "contents", "docs/readme.md")) &&
-              request.uri.paramsMap.get("ref").contains("release/1.0")
+              request.uri.paramsMap == Map("ref" -> "release/1.0")
           }.thenRespond(ResponseStub.adjust("""{"name":"readme.md","path":"docs/readme.md","type":"file"}"""))
         val listClient = GiteaClient.fromBackend(config, listBackend)
         val fileClient = GiteaClient.fromBackend(config, fileBackend)
@@ -995,7 +990,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 "https://gitea.example/api/v1/repos/space%20owner/repo%2Fslash/raw/docs%2Freadme.md?ref=release/1.0" &&
               request.uri.path ==
                 List("api", "v1", "repos", "space owner", "repo/slash", "raw", "docs/readme.md") &&
-              request.uri.paramsMap.get("ref").contains("release/1.0") &&
+              request.uri.paramsMap == Map("ref" -> "release/1.0") &&
               request.header("Accept").contains("application/octet-stream") &&
               request.header("Authorization").contains("token secret") &&
               request.header("User-Agent").contains("gitea4s-test") &&
@@ -1010,7 +1005,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 "https://gitea.example/api/v1/repos/space%20owner/repo%2Fslash/media/docs%2Freadme.md?ref=release/1.0" &&
               request.uri.path ==
                 List("api", "v1", "repos", "space owner", "repo/slash", "media", "docs/readme.md") &&
-              request.uri.paramsMap.get("ref").contains("release/1.0") &&
+              request.uri.paramsMap == Map("ref" -> "release/1.0") &&
               request.header("Accept").contains("application/octet-stream") &&
               request.header("Authorization").contains("token secret") &&
               request.header("User-Agent").contains("gitea4s-test") &&
@@ -1325,7 +1320,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.GET &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "comments")) &&
-                request.uri.paramsMap.get("since").contains("2026-06-01T00:00:00Z")
+                request.uri.paramsMap == Map("since" -> "2026-06-01T00:00:00Z")
             }
             .thenRespond(ResponseStub.adjust("""[{"id":30,"body":"First"}]"""))
             .whenRequestMatches { request =>
@@ -1498,7 +1493,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.GET &&
                 request.uri.path.endsWith(List("repos", "owner", "repo", "issues", "8", "times")) &&
-                request.uri.paramsMap.get("user").contains("octo")
+                request.uri.paramsMap.removed("page") == Map("user" -> "octo", "limit" -> "1")
             }
             .thenRespondCyclic(
               ResponseStub.adjust("""[{"id":44,"time":3600,"user_name":"octo"}]""", StatusCode.Ok, headers),
@@ -1805,14 +1800,47 @@ object GiteaClientSpec extends ZIOSpecDefault:
           assertTrue(repos.map(_.name) == Chunk(Some("api"), Some("client")))
         }
       },
+      test("sends nothing until the returned effect runs") {
+        for
+          responses <- scriptedResponses(stringResponse("""{"id":42,"login":"octo"}"""))
+          sent <- Ref.make(0)
+          client = GiteaClient.fromBackend(config, ScriptedBackend(responses, _ => sent.update(_ + 1)))
+          me = client.users.me
+          sentBeforeRun <- sent.get
+          _ <- me
+          sentAfterRun <- sent.get
+        yield assertTrue(sentBeforeRun == 0, sentAfterRun == 1)
+      },
+      test("fetches only the pages a stream consumer pulls") {
+        val nextPage = Header("Link", """<https://gitea.example/api/v1/users/u/followers?page=2>; rel="next"""")
+        for
+          responses <- scriptedResponses(
+            stringResponse("""[{"id":1,"login":"alice"},{"id":2,"login":"bob"}]""", headers = List(nextPage))
+          )
+          seenQueries <- Ref.make(Vector.empty[Map[String, String]])
+          client = GiteaClient.fromBackend(
+            config,
+            ScriptedBackend(responses, recordGetQueries(List("users", "u", "followers"), seenQueries))
+          )
+          first <- client.users.followers("u").take(1).runCollect
+          queries <- seenQueries.get
+        yield assertTrue(
+          first.map(_.login) == Chunk(Some("alice")),
+          queries == Vector(Map("page" -> "1", "limit" -> "1"))
+        )
+      },
       test("returns decode failures as GiteaError") {
         val backend =
           taskStub.whenAnyRequest.thenRespond(ResponseStub.adjust("""{"id":"not-a-number"}"""))
         val client = GiteaClient.fromBackend(config, backend)
 
-        assertZIO(client.users.me.either)(
-          Assertion.isLeft(Assertion.isSubtype[GiteaError.DecodeError](Assertion.anything))
-        )
+        client.users.me.either.map { result =>
+          val keptBody = result.left.map {
+            case GiteaError.DecodeError(_, body) => body
+            case other => other.toString
+          }
+          assertTrue(keptBody == Left("""{"id":"not-a-number"}"""))
+        }
       },
       test("maps backend failures to transport errors") {
         val failure = RuntimeException("connection refused")
@@ -1985,13 +2013,11 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val backend =
           taskStub.whenRequestMatches { request =>
             request.uri.path.endsWith(List("repos", "alice", "api", "branches")) &&
-              request.uri.paramsMap.get("q").contains("release/") &&
-              request.uri.paramsMap.get("page").contains("1")
+              request.uri.paramsMap == Map("q" -> "release/", "page" -> "1", "limit" -> "1")
           }.thenRespond(ResponseStub.adjust("""[{"name":"release/1"}]""", StatusCode.Ok, twoPageHeaders))
             .whenRequestMatches { request =>
               request.uri.path.endsWith(List("repos", "alice", "api", "branches")) &&
-                request.uri.paramsMap.get("q").contains("release/") &&
-                request.uri.paramsMap.get("page").contains("2")
+                request.uri.paramsMap == Map("q" -> "release/", "page" -> "2", "limit" -> "1")
             }.thenRespond(ResponseStub.adjust("""[{"name":"release/2"}]""", StatusCode.Ok, twoPageHeaders))
         val client = GiteaClient.fromBackend(config, backend)
 
@@ -2665,8 +2691,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.GET &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "commits", "main", "status")) &&
-                request.uri.paramsMap.get("page").contains("1") &&
-                request.uri.paramsMap.get("limit").contains("1")
+                request.uri.paramsMap == Map("page" -> "1", "limit" -> "1")
             }
             .thenRespond(
               ResponseStub.adjust(
@@ -2676,8 +2701,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.GET &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "commits", "main", "statuses")) &&
-                request.uri.paramsMap.get("sort").contains("highestindex") &&
-                request.uri.paramsMap.get("state").contains("success")
+                request.uri.paramsMap.removed("page") == Map("sort" -> "highestindex", "state" -> "success", "limit" -> "1")
             }
             .thenRespondCyclic(
               ResponseStub.adjust("""[{"context":"ci","status":"success"}]""", StatusCode.Ok, twoPageHeaders),
@@ -2686,8 +2710,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.GET &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "statuses", "abc123")) &&
-                request.uri.paramsMap.get("sort").contains("highestindex") &&
-                request.uri.paramsMap.get("state").contains("success")
+                request.uri.paramsMap.removed("page") == Map("sort" -> "highestindex", "state" -> "success", "limit" -> "1")
             }
             .thenRespondCyclic(
               ResponseStub.adjust("""[{"context":"build","status":"success"}]""", StatusCode.Ok, twoPageHeaders),
@@ -2739,8 +2762,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.GET &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "commits", "main", "status")) &&
-                request.uri.paramsMap.get("page").contains("3") &&
-                request.uri.paramsMap.get("limit").contains("7")
+                request.uri.paramsMap == Map("page" -> "3", "limit" -> "7")
             }
             .thenRespond(
               ResponseStub.adjust(
@@ -3419,14 +3441,14 @@ object GiteaClientSpec extends ZIOSpecDefault:
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls", "2", "update")) &&
-                request.uri.paramsMap.get("style").contains("merge") &&
+                request.uri.paramsMap == Map("style" -> "merge") &&
                 request.body == NoBody
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.Ok))
             .whenRequestMatches { request =>
               request.method == Method.POST &&
                 request.uri.path.endsWith(List("repos", "alice", "api", "pulls", "2", "update")) &&
-                request.uri.paramsMap.get("style").contains("rebase") &&
+                request.uri.paramsMap == Map("style" -> "rebase") &&
                 request.body == NoBody
             }
             .thenRespond(ResponseStub.adjust("", StatusCode.Ok))

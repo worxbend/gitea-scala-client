@@ -5,7 +5,7 @@ import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.model.IssueAssigneesOption
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
 import zio.Chunk
 import zio.test.*
@@ -20,18 +20,10 @@ object IssueAssigneesSpec extends ZIOSpecDefault:
         val removed = GiteaRequests.issueRemoveAssignees(config, "a b", "repo/one", 12, assignees)
         val addRequest = added.request
         val removeRequest = removed.request
-        val addBody = addRequest.body match
-          case StringBody(value, _, _) => value
-          case other => other.toString
-        val removeBody = removeRequest.body match
-          case StringBody(value, _, _) => value
-          case other => other.toString
-        val success = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"number":12,"assignees":[{"login":"alice"}]}""", StatusCode.Created)
-        )
-        val removedResponse = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"number":12,"assignees":[]}""", StatusCode.Ok)
-        )
+        val addBody = stringBody(addRequest)
+        val removeBody = stringBody(removeRequest)
+        val success = respond("""{"number":12,"assignees":[{"login":"alice"}]}""", StatusCode.Created)
+        val removedResponse = respond("""{"number":12,"assignees":[]}""", StatusCode.Ok)
         val addedResult = added.decode(addRequest.send(success))
         val removedResult = removed.decode(removeRequest.send(removedResponse))
 
@@ -53,9 +45,9 @@ object IssueAssigneesSpec extends ZIOSpecDefault:
       test("only 204 confirms issue assignee membership") {
         val built = GiteaRequests.issueCheckAssignee(config, "owner", "repo", 12, "a/b")
         val request = built.request
-        val found = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
-        val missing = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NotFound))
-        val unexpected = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("<html>login</html>"))
+        val found = respond("", StatusCode.NoContent)
+        val missing = respond("", StatusCode.NotFound)
+        val unexpected = respond("<html>login</html>")
         val foundResult = built.decode(request.send(found))
         val missingResult = built.decode(request.send(missing))
         val unexpectedResult = built.decode(request.send(unexpected))
@@ -72,9 +64,9 @@ object IssueAssigneesSpec extends ZIOSpecDefault:
       test("checks repository assignee membership with escaped path and exact statuses") {
         val built = GiteaRequests.repoCheckAssignee(config, "owner", "repo", "a/b")
         val request = built.request
-        val found = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NoContent))
-        val missing = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("", StatusCode.NotFound))
-        val unexpected = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust("<html>login</html>"))
+        val found = respond("", StatusCode.NoContent)
+        val missing = respond("", StatusCode.NotFound)
+        val unexpected = respond("<html>login</html>")
         val foundResult = built.decode(request.send(found))
         val missingResult = built.decode(request.send(missing))
         val unexpectedResult = built.decode(request.send(unexpected))

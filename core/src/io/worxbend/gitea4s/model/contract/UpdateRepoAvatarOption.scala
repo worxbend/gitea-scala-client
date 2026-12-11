@@ -7,7 +7,7 @@ import zio.json.*
   * @param image image must be base64 encoded
   */
 final case class UpdateRepoAvatarOption(
-    @jsonField("image") image: Option[String] = None
+    image: Option[String] = None
 )
 
 object UpdateRepoAvatarOption:

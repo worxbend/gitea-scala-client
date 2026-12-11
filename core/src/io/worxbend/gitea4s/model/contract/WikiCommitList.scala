@@ -8,8 +8,8 @@ import zio.json.*
   * @param count The total count of commits
   */
 final case class WikiCommitList(
-    @jsonField("commits") commits: Option[List[WikiCommit]] = None,
-    @jsonField("count") count: Option[Long] = None
+    commits: Option[List[WikiCommit]] = None,
+    count: Option[Long] = None
 )
 
 object WikiCommitList:

@@ -20,15 +20,24 @@ final class GiteaRequestExecutor(
 ):
   private val retryBudget: Int = math.max(0, maxRetries)
 
-  def send[A](request: GiteaRequest[A]): IO[GiteaError, A] =
-    if observer eq GiteaObserver.noop then
-      sendWithRetryPolicy(request, GiteaRequestExecutor.AttemptRecorder.discarding)
-    else
-      // The telemetry holder is allocated only when somebody is listening, so
-      // the default configuration keeps the zero-overhead path it documents.
-      ZIO.succeed(new GiteaRequestExecutor.Telemetry).flatMap { telemetry =>
-        observed(request, telemetry, sendWithRetryPolicy(request, telemetry))
-      }
+  /** Runs `request`, retrying where its policy allows.
+    *
+    * By-name so the request — a multipart copy, a JSON encoding — is built
+    * when the returned effect runs, not when the API method is called, and
+    * once per run.
+    */
+  def send[A](request: => GiteaRequest[A]): IO[GiteaError, A] =
+    ZIO.suspendSucceed {
+      val built = request
+      if observer eq GiteaObserver.noop then
+        sendWithRetryPolicy(built, GiteaRequestExecutor.AttemptRecorder.discarding)
+      else
+        // The telemetry holder is allocated only when somebody is listening, so
+        // the default configuration keeps the zero-overhead path it documents.
+        ZIO.succeed(new GiteaRequestExecutor.Telemetry).flatMap { telemetry =>
+          observed(built, telemetry, sendWithRetryPolicy(built, telemetry))
+        }
+    }
 
   /** Streams every item of a paginated listing, one lazy request per page.
     *
@@ -156,10 +165,10 @@ final class GiteaRequestExecutor(
   /** How long to wait before retrying a rate-limited request.
     *
     * Clamped at both ends. The lower clamp keeps an already-elapsed reset time
-    * from producing a negative sleep; the upper one keeps a remote header from
-    * silently overriding the caller's own timeout. Even a well-formed
-    * hour-long reset window would otherwise block a client configured with a
-    * 30-second timeout for an hour.
+    * from producing a negative sleep. The upper one caps a remote reset time at
+    * `maxRateLimitWait` (60 s) per retry, whatever `GiteaConfig.timeout` says,
+    * so a well-formed hour-long reset window cannot block a call for an hour.
+    * A caller that needs an overall deadline wraps the call in ZIO's `.timeout`.
     */
   private def boundedDelay(now: Instant, retryAt: Instant): Duration =
     val delay = Duration.between(now, retryAt)

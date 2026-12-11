@@ -9,9 +9,9 @@ import zio.json.*
   * @param value Value of the variable to update
   */
 final case class UpdateVariableOption(
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("value") value: String
+    description: Option[String] = None,
+    name: Option[String] = None,
+    value: String
 )
 
 object UpdateVariableOption:

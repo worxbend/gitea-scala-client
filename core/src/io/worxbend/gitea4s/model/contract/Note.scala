@@ -9,8 +9,8 @@ import zio.json.*
   * @param message The content message of the git note
   */
 final case class Note(
-    @jsonField("commit") commit: Option[Commit] = None,
-    @jsonField("message") message: Option[String] = None
+    commit: Option[Commit] = None,
+    message: Option[String] = None
 )
 
 object Note:

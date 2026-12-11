@@ -4,9 +4,9 @@ import zio.json.*
 
 /** Hand-written counterpart: `io.worxbend.gitea4s.model.PullRequestMinimalHeadRepo`. */
 final case class PullRequestMinimalHeadRepo(
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    id: Option[Long] = None,
+    name: Option[String] = None,
+    url: Option[String] = None
 )
 
 object PullRequestMinimalHeadRepo:

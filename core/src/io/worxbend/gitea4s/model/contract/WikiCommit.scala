@@ -8,10 +8,10 @@ import zio.json.*
   * @param sha The commit SHA hash
   */
 final case class WikiCommit(
-    @jsonField("author") author: Option[CommitUser] = None,
-    @jsonField("commiter") commiter: Option[CommitUser] = None,
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("sha") sha: Option[String] = None
+    author: Option[CommitUser] = None,
+    commiter: Option[CommitUser] = None,
+    message: Option[String] = None,
+    sha: Option[String] = None
 )
 
 object WikiCommit:

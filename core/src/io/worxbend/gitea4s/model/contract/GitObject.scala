@@ -9,9 +9,9 @@ import zio.json.*
   * @param url The URL to access this Git object
   */
 final case class GitObject(
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("type") `type`: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    sha: Option[String] = None,
+    `type`: Option[String] = None,
+    url: Option[String] = None
 )
 
 object GitObject:

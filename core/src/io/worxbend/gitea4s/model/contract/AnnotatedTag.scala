@@ -12,13 +12,13 @@ import zio.json.*
   * @param url The URL to access the annotated tag
   */
 final case class AnnotatedTag(
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("object") `object`: Option[AnnotatedTagObject] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("tag") tag: Option[String] = None,
-    @jsonField("tagger") tagger: Option[CommitUser] = None,
-    @jsonField("url") url: Option[String] = None,
-    @jsonField("verification") verification: Option[PayloadCommitVerification] = None
+    message: Option[String] = None,
+    `object`: Option[AnnotatedTagObject] = None,
+    sha: Option[String] = None,
+    tag: Option[String] = None,
+    tagger: Option[CommitUser] = None,
+    url: Option[String] = None,
+    verification: Option[PayloadCommitVerification] = None
 )
 
 object AnnotatedTag:

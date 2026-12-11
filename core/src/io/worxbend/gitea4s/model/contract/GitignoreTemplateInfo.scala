@@ -8,8 +8,8 @@ import zio.json.*
   * @param source Source contains the content of the gitignore template
   */
 final case class GitignoreTemplateInfo(
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("source") source: Option[String] = None
+    name: Option[String] = None,
+    source: Option[String] = None
 )
 
 object GitignoreTemplateInfo:

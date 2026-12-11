@@ -13,16 +13,16 @@ import zio.json.*
   * @param url URL is the API URL for the commit
   */
 final case class Commit(
-    @jsonField("author") author: Option[User] = None,
-    @jsonField("commit") commit: Option[RepoCommit] = None,
-    @jsonField("committer") committer: Option[User] = None,
-    @jsonField("created") created: Option[Instant] = None,
-    @jsonField("files") files: Option[List[CommitAffectedFiles]] = None,
+    author: Option[User] = None,
+    commit: Option[RepoCommit] = None,
+    committer: Option[User] = None,
+    created: Option[Instant] = None,
+    files: Option[List[CommitAffectedFiles]] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("parents") parents: Option[List[CommitMeta]] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("stats") stats: Option[CommitStats] = None,
-    @jsonField("url") url: Option[String] = None
+    parents: Option[List[CommitMeta]] = None,
+    sha: Option[String] = None,
+    stats: Option[CommitStats] = None,
+    url: Option[String] = None
 )
 
 object Commit:

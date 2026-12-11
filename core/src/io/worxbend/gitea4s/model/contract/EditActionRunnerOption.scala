@@ -3,7 +3,7 @@ package io.worxbend.gitea4s.model.contract
 import zio.json.*
 
 final case class EditActionRunnerOption(
-    @jsonField("disabled") disabled: Boolean
+    disabled: Boolean
 )
 
 object EditActionRunnerOption:

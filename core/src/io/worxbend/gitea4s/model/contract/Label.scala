@@ -12,13 +12,13 @@ import zio.json.*
   * @param url URL is the API endpoint for accessing this label
   */
 final case class Label(
-    @jsonField("color") color: Option[String] = None,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("exclusive") exclusive: Option[Boolean] = None,
-    @jsonField("id") id: Option[Long] = None,
+    color: Option[String] = None,
+    description: Option[String] = None,
+    exclusive: Option[Boolean] = None,
+    id: Option[Long] = None,
     @jsonField("is_archived") isArchived: Option[Boolean] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    name: Option[String] = None,
+    url: Option[String] = None
 )
 
 object Label:

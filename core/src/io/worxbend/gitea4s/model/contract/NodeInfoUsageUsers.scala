@@ -9,9 +9,9 @@ import zio.json.*
   * @param total Total is the total amount of users on this server
   */
 final case class NodeInfoUsageUsers(
-    @jsonField("activeHalfyear") activeHalfyear: Option[Long] = None,
-    @jsonField("activeMonth") activeMonth: Option[Long] = None,
-    @jsonField("total") total: Option[Long] = None
+    activeHalfyear: Option[Long] = None,
+    activeMonth: Option[Long] = None,
+    total: Option[Long] = None
 )
 
 object NodeInfoUsageUsers:

@@ -15,13 +15,13 @@ import zio.json.*
   * @param url URL is the API URL for this notification thread
   */
 final case class NotificationThread(
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("pinned") pinned: Option[Boolean] = None,
-    @jsonField("repository") repository: Option[Repository] = None,
-    @jsonField("subject") subject: Option[NotificationSubject] = None,
-    @jsonField("unread") unread: Option[Boolean] = None,
+    id: Option[Long] = None,
+    pinned: Option[Boolean] = None,
+    repository: Option[Repository] = None,
+    subject: Option[NotificationSubject] = None,
+    unread: Option[Boolean] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("url") url: Option[String] = None
+    url: Option[String] = None
 )
 
 object NotificationThread:

@@ -8,9 +8,9 @@ import zio.json.*
   * @param localPosts LocalPosts is the total amount of posts made by users local to this server
   */
 final case class NodeInfoUsage(
-    @jsonField("localComments") localComments: Option[Long] = None,
-    @jsonField("localPosts") localPosts: Option[Long] = None,
-    @jsonField("users") users: Option[NodeInfoUsageUsers] = None
+    localComments: Option[Long] = None,
+    localPosts: Option[Long] = None,
+    users: Option[NodeInfoUsageUsers] = None
 )
 
 object NodeInfoUsage:

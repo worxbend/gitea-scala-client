@@ -13,11 +13,11 @@ import zio.json.*
   * @param sha the blob ID (SHA) for the file that already exists, required for changing existing files
   */
 final case class ChangeFileOperation(
-    @jsonField("content") content: Option[String] = None,
+    content: Option[String] = None,
     @jsonField("from_path") fromPath: Option[String] = None,
-    @jsonField("operation") operation: String,
-    @jsonField("path") path: String,
-    @jsonField("sha") sha: Option[String] = None
+    operation: String,
+    path: String,
+    sha: Option[String] = None
 )
 
 object ChangeFileOperation:

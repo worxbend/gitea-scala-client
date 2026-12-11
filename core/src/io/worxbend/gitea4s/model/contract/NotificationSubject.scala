@@ -22,10 +22,10 @@ final case class NotificationSubject(
     @jsonField("html_url") htmlUrl: Option[String] = None,
     @jsonField("latest_comment_html_url") latestCommentHtmlUrl: Option[String] = None,
     @jsonField("latest_comment_url") latestCommentUrl: Option[String] = None,
-    @jsonField("state") state: Option[String] = None,
-    @jsonField("title") title: Option[String] = None,
-    @jsonField("type") `type`: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    state: Option[String] = None,
+    title: Option[String] = None,
+    `type`: Option[String] = None,
+    url: Option[String] = None
 )
 
 object NotificationSubject:

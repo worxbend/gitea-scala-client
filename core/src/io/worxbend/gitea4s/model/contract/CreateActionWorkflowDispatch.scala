@@ -4,8 +4,8 @@ import zio.json.*
 
 /** CreateActionWorkflowDispatch represents the payload for triggering a workflow dispatch event */
 final case class CreateActionWorkflowDispatch(
-    @jsonField("inputs") inputs: Option[Map[String, String]] = None,
-    @jsonField("ref") ref: String
+    inputs: Option[Map[String, String]] = None,
+    ref: String
 )
 
 object CreateActionWorkflowDispatch:

@@ -18,6 +18,9 @@ release; version 2.0.0 communicates this breaking change. The
 - `GiteaConfig.toString` and `GiteaDownloadRequest.toString` omit userinfo (`user:password@`) from the base URL and request URI; the values sent on the wire are unchanged. The HOCON near-miss key guard lowercases with `Locale.ROOT`. Internal `GiteaConfigParsing.IntRequirement` and `GiteaConfigParsing.stripUserInfo` (object is `private[gitea4s]`) back both config readers.
 - `GiteaError` messages fall back to `HTTP <code>` when the body, `message` header, and status text are all blank; `Retry-After` also accepts the rfc850 and asctime HTTP-date forms; attachment file names percent-encode control characters; `GiteaRequest.isReadOnly` returns `false` instead of throwing for a malformed verb.
 - Attachment file names also percent-encode double quotes, so a name cannot close `filename="..."` early. Endpoint verbs are trimmed the same way for request building and `isReadOnly`. A malformed trailing Link value no longer hides an earlier `rel="next"`.
+- `OkHttpGiteaBackend.usingClient` turns OkHttp's own redirect following off on the derived client, so sttp's redirect handling (and the OTP redirect policy) decides every 3xx; the caller's client is not mutated. An out-of-range timeout on a borrowed client now surfaces as a layer defect. The proxy authenticator gives up on a second 407 instead of resending rejected credentials; internal `OkHttpGiteaBackend.proxyAuthenticator` is `private[okhttp]`. Backend factories document client ownership.
+- `GITEA_TIMEOUT` and HOCON `gitea4s.timeout` must lie between 1ms and `Int.MaxValue` milliseconds (about 24 days); values outside that range, which the JDK and OkHttp backends cannot apply, are rejected at load time with the usual config error.
+- Attachment file names also percent-encode backslashes (`%5C`), so a trailing `\` cannot escape the closing quote of `filename="..."`.
 
 ## 2.0.0 — 2026-10-15
 

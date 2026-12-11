@@ -21,9 +21,9 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
         withLiveClient { client =>
           for
             user <- client.users.me
-            username <- ZIO.fromOption(user.login).orElseFail("GET /user response did not include login")
+            username <- ZIO.fromOption(user.login).orElseFail(IllegalStateException("GET /user response did not include login"))
             repos <- client.repos.list(username, RepoListParams(limit = Some(1))).take(1).runCollect
-          yield assertTrue(repos.forall(_.owner.flatMap(_.login).contains(username)))
+          yield assertTrue(repos.nonEmpty, repos.forall(_.owner.flatMap(_.login).contains(username)))
         }
       },
       test("loads a slash-containing Git ref through the live backend") {
@@ -110,7 +110,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             assets <- client.releases.assets(repository.owner, repository.name, releaseId)
           yield expectedAssetId match
             case Some(assetId) => assertTrue(assets.exists(_.id.contains(assetId)))
-            case None          => assertTrue(assets.forall(_.id.forall(_ > 0L)))
+            case None          => assertTrue(assets.forall(_.id.exists(_ > 0L)))
         }
       } @@ requiresRepositoryEnv(Env.releaseId),
       test("loads configured release asset metadata through the live backend") {
@@ -138,23 +138,32 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
       // unconfigured run reports every test as *ignored* instead. Failing here
       // guards against those aspects being dropped, because a green "passed"
       // that ran no live call is the one outcome this suite must never produce.
-      case Right(None) =>
-        ZIO.fail(
-          s"${Env.optIn}, ${GiteaConfig.Env.url} and credentials must be set to run a live test"
-        )
-      case Left(error) => ZIO.fail(error.message)
+      case Right(None)  => ZIO.fail(LiveSettingError.Unconfigured)
+      case Left(error)  => ZIO.fail(error)
       case Right(Some(config)) =>
         ZIO.serviceWithZIO[GiteaClient](run).provideLayer(ZioGiteaBackend.configured(config))
 
-  /** A missing or malformed live setting, a Gitea call failure, or backend start-up failure. */
-  private type LiveFailure = String | GiteaError | Throwable
+  /** A missing or malformed live setting, invalid live config, a Gitea call failure, or an unexpected defect. */
+  private type LiveFailure = LiveSettingError | GiteaConfigError | GiteaError | Throwable
+
+  /** Why a live setting cannot be used; `toString` is the message a failed test prints. */
+  private enum LiveSettingError(message: String):
+    case Unconfigured
+        extends LiveSettingError(s"${Env.optIn}, ${GiteaConfig.Env.url} and credentials must be set to run a live test")
+    case Missing(name: String) extends LiveSettingError(s"$name must be configured for this live test")
+    case NotWholeNumber(name: String) extends LiveSettingError(s"$name must be a whole number for this live test")
+
+    override def toString: String = message
 
   /** The process environment, read once; it does not change while the suite runs. */
   private val environment: Map[String, String] = sys.env.toMap
 
   private def liveConfig: Either[GiteaConfigError, Option[GiteaConfig]] =
-    if nonBlank(environment, Env.optIn).isEmpty || nonBlank(environment, GiteaConfig.Env.url).isEmpty then Right(None)
-    else if !credentialsConfigured(environment) then Right(None)
+    val configured =
+      nonBlank(environment, Env.optIn).nonEmpty &&
+        nonBlank(environment, GiteaConfig.Env.url).nonEmpty &&
+        credentialsConfigured(environment)
+    if !configured then Right(None)
     else GiteaConfig.fromEnv(environment).map(Some(_))
 
   /** Runs the suite only when some credential path is configured.
@@ -170,19 +179,17 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     nonBlank(env, GiteaConfig.Env.token).nonEmpty ||
       (nonBlank(env, GiteaConfig.Env.username).nonEmpty && nonBlank(env, GiteaConfig.Env.password).nonEmpty)
 
-  private def liveEnv(name: String): ZIO[Any, String, String] =
-    ZIO.fromOption(nonBlank(environment, name)).orElseFail(s"$name must be configured for this live test")
+  private def liveEnv(name: String): ZIO[Any, LiveSettingError, String] =
+    ZIO.fromOption(nonBlank(environment, name)).orElseFail(LiveSettingError.Missing(name))
 
-  private def liveEnvLong(name: String): ZIO[Any, String, Long] =
-    liveEnv(name).flatMap { value =>
-      ZIO.fromOption(value.toLongOption).orElseFail(s"$name must be a whole number for this live test")
-    }
+  private def liveEnvLong(name: String): ZIO[Any, LiveSettingError, Long] =
+    liveEnv(name).flatMap(parseLong(name, _))
 
-  private def optionalLiveEnvLong(name: String): ZIO[Any, String, Option[Long]] =
-    nonBlank(environment, name) match
-      case Some(value) =>
-        ZIO.fromOption(value.toLongOption).map(Some(_)).orElseFail(s"$name must be a whole number for this live test")
-      case None => ZIO.succeed(None)
+  private def optionalLiveEnvLong(name: String): ZIO[Any, LiveSettingError, Option[Long]] =
+    ZIO.foreach(nonBlank(environment, name))(parseLong(name, _))
+
+  private def parseLong(name: String, value: String): ZIO[Any, LiveSettingError, Long] =
+    ZIO.fromOption(value.toLongOption).orElseFail(LiveSettingError.NotWholeNumber(name))
 
   private def nonBlank(env: Map[String, String], name: String): Option[String] =
     env.get(name).map(_.trim).filter(_.nonEmpty)
@@ -197,7 +204,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
 
   private final case class LiveRepository(owner: String, name: String)
 
-  private def liveRepository: ZIO[Any, String, LiveRepository] =
+  private def liveRepository: ZIO[Any, LiveSettingError, LiveRepository] =
     liveEnv(Env.owner).zipWith(liveEnv(Env.repo))(LiveRepository.apply)
 
   private def contentsParams(refEnv: String): ContentsParams =

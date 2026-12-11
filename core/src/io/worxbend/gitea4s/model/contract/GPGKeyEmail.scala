@@ -8,8 +8,8 @@ import zio.json.*
   * @param verified Whether the email address has been verified
   */
 final case class GPGKeyEmail(
-    @jsonField("email") email: Option[String] = None,
-    @jsonField("verified") verified: Option[Boolean] = None
+    email: Option[String] = None,
+    verified: Option[Boolean] = None
 )
 
 object GPGKeyEmail:

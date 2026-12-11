@@ -4,7 +4,7 @@ import zio.json.*
 
 /** ActionRunnersResponse returns Runners */
 final case class ActionRunnersResponse(
-    @jsonField("runners") runners: Option[List[ActionRunner]] = None,
+    runners: Option[List[ActionRunner]] = None,
     @jsonField("total_count") totalCount: Option[Long] = None
 )
 

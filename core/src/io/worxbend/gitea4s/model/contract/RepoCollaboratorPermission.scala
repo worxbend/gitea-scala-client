@@ -11,9 +11,9 @@ import zio.json.*
   * @param roleName RoleName is the name of the permission role
   */
 final case class RepoCollaboratorPermission(
-    @jsonField("permission") permission: Option[String] = None,
+    permission: Option[String] = None,
     @jsonField("role_name") roleName: Option[String] = None,
-    @jsonField("user") user: Option[User] = None
+    user: Option[User] = None
 )
 
 object RepoCollaboratorPermission:

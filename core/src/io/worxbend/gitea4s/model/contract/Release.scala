@@ -23,21 +23,21 @@ import zio.json.*
   * @param zipballUrl The URL to download the zip archive
   */
 final case class Release(
-    @jsonField("assets") assets: Option[List[Attachment]] = None,
-    @jsonField("author") author: Option[User] = None,
-    @jsonField("body") body: Option[String] = None,
+    assets: Option[List[Attachment]] = None,
+    author: Option[User] = None,
+    body: Option[String] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("draft") draft: Option[Boolean] = None,
+    draft: Option[Boolean] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("prerelease") prerelease: Option[Boolean] = None,
+    id: Option[Long] = None,
+    name: Option[String] = None,
+    prerelease: Option[Boolean] = None,
     @jsonField("published_at") publishedAt: Option[Instant] = None,
     @jsonField("tag_name") tagName: Option[String] = None,
     @jsonField("tarball_url") tarballUrl: Option[String] = None,
     @jsonField("target_commitish") targetCommitish: Option[String] = None,
     @jsonField("upload_url") uploadUrl: Option[String] = None,
-    @jsonField("url") url: Option[String] = None,
+    url: Option[String] = None,
     @jsonField("zipball_url") zipballUrl: Option[String] = None
 )
 

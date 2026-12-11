@@ -14,11 +14,11 @@ import zio.json.*
   */
 final case class CurrentAccessToken(
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("id") id: Option[Long] = None,
+    id: Option[Long] = None,
     @jsonField("last_used_at") lastUsedAt: Option[Instant] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("scopes") scopes: Option[List[String]] = None,
-    @jsonField("user") user: Option[UserMeta] = None
+    name: Option[String] = None,
+    scopes: Option[List[String]] = None,
+    user: Option[UserMeta] = None
 )
 
 object CurrentAccessToken:

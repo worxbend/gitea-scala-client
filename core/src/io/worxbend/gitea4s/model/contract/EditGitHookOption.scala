@@ -9,7 +9,7 @@ import zio.json.*
   * @param content Content is the new script content for the hook
   */
 final case class EditGitHookOption(
-    @jsonField("content") content: Option[String] = None
+    content: Option[String] = None
 )
 
 object EditGitHookOption:

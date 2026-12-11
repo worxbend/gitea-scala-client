@@ -1,0 +1,47 @@
+package io.worxbend.gitea4s.examples
+
+import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.model.{Branch, PRBranchInfo, PayloadCommit, PullRequest, Release, Repository}
+import zio.test.*
+
+object ExampleFormatSpec extends ZIOSpecDefault:
+  def spec: Spec[Any, Nothing] =
+    suite("ExampleFormat and ExampleSupport rendering")(
+      test("a repository with only an id renders as repository#id") {
+        assertTrue(ExampleFormat.repositoryName(Repository(id = Some(7L))) == "repository#7")
+      },
+      test("a release named like its tag omits the tag") {
+        val release = Release(name = Some("v1.0"), tagName = Some("v1.0"))
+        assertTrue(ExampleFormat.releaseSummary(release) == "v1.0 [published]")
+      },
+      test("a draft release reports draft over prerelease") {
+        val release = Release(name = Some("Beta"), tagName = Some("v2"), draft = Some(true), prerelease = Some(true))
+        assertTrue(ExampleFormat.releaseSummary(release) == "Beta (v2) [draft]")
+      },
+      test("a pull request without a base shows no branch arrow") {
+        val pullRequest = PullRequest(number = Some(3L), title = Some("Fix"), head = Some(PRBranchInfo(ref = Some("topic"))))
+        val summary = ExampleFormat.pullRequestSummary(pullRequest)
+        assertTrue(!summary.contains("->"), summary == "#3 [unknown] Fix")
+      },
+      test("a pull request with head and base shows the branch arrow") {
+        val pullRequest = PullRequest(
+          number = Some(4L),
+          title = Some("Feature"),
+          head = Some(PRBranchInfo(ref = Some("topic"))),
+          base = Some(PRBranchInfo(label = Some("main")))
+        )
+        assertTrue(ExampleFormat.pullRequestSummary(pullRequest) == "#4 [unknown] topic -> main Feature")
+      },
+      test("a branch commit sha is shortened to 12 characters") {
+        val branch = Branch(name = Some("main"), commit = Some(PayloadCommit(id = Some("0123456789abcdef0123"))))
+        assertTrue(ExampleFormat.branchSummary(branch) == "main @ 0123456789ab")
+      },
+      test("listing prints a counted heading and one bullet per item") {
+        assertTrue(ExampleSupport.listing("Items", Seq(1, 2))(_.toString) == Seq("Items: 2", "- 1", "- 2"))
+      },
+      test("a server error description carries at most 200 body characters") {
+        val error = GiteaError.ServerError(500, "x" * 300)
+        val described = ExampleSupport.describeFailure(error)
+        assertTrue(described == s"${error.message}: ${"x" * 200}")
+      }
+    )

@@ -4,10 +4,10 @@ import zio.json.*
 
 /** Badge represents a user badge */
 final case class Badge(
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
+    description: Option[String] = None,
+    id: Option[Long] = None,
     @jsonField("image_url") imageUrl: Option[String] = None,
-    @jsonField("slug") slug: Option[String] = None
+    slug: Option[String] = None
 )
 
 object Badge:

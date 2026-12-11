@@ -54,7 +54,7 @@ object GiteaObserverSpec extends ZIOSpecDefault:
             .either
           events <- ref.get
         yield assertTrue(
-          result.isLeft,
+          result == Left(GiteaError.NotFound("missing", body)),
           events.map(_.outcome) == Chunk(RequestOutcome.Failure(GiteaError.NotFound("missing", body)))
         )
       },
@@ -71,6 +71,19 @@ object GiteaObserverSpec extends ZIOSpecDefault:
         yield assertTrue(
           warnings.size == 1,
           warnings.forall(line => line.contains("ServerError(502)") && line.contains("status=502"))
+        )
+      },
+      test("the logging observer names an anonymous transport cause by its full class name") {
+        // An anonymous class has an empty simple name, which would log as a bare `TransportError()`.
+        val anonymousCause = new java.io.IOException("socket closed") {}
+        val failure = retriedSuccess.copy(outcome = RequestOutcome.Failure(GiteaError.TransportError(anonymousCause)))
+
+        for
+          _ <- GiteaObserver.logging.onComplete(failure)
+          warnings <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Warning).map(_.message()))
+        yield assertTrue(
+          warnings.size == 1,
+          warnings.forall(_.contains(s"TransportError(${anonymousCause.getClass.getName})"))
         )
       },
       test("the logging observer reports a retried success at debug level") {

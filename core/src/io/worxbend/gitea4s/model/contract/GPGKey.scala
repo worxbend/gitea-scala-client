@@ -24,14 +24,14 @@ final case class GPGKey(
     @jsonField("can_encrypt_storage") canEncryptStorage: Option[Boolean] = None,
     @jsonField("can_sign") canSign: Option[Boolean] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("emails") emails: Option[List[GPGKeyEmail]] = None,
+    emails: Option[List[GPGKeyEmail]] = None,
     @jsonField("expires_at") expiresAt: Option[Instant] = None,
-    @jsonField("id") id: Option[Long] = None,
+    id: Option[Long] = None,
     @jsonField("key_id") keyId: Option[String] = None,
     @jsonField("primary_key_id") primaryKeyId: Option[String] = None,
     @jsonField("public_key") publicKey: Option[String] = None,
-    @jsonField("subkeys") subkeys: Option[List[GPGKey]] = None,
-    @jsonField("verified") verified: Option[Boolean] = None
+    subkeys: Option[List[GPGKey]] = None,
+    verified: Option[Boolean] = None
 )
 
 object GPGKey:

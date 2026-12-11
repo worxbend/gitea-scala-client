@@ -7,8 +7,8 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.DismissPullReviewOptions`.
   */
 final case class DismissPullReviewOptions(
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("priors") priors: Option[Boolean] = None
+    message: Option[String] = None,
+    priors: Option[Boolean] = None
 )
 
 object DismissPullReviewOptions:

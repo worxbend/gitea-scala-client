@@ -5,7 +5,7 @@ import io.worxbend.gitea4s.GiteaClient
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.client4.testing.ResponseStub
 import sttp.model.{Method, StatusCode}
 import zio.test.*
 
@@ -20,10 +20,12 @@ object ActionsSpec extends ZIOSpecDefault:
         )
         val built = GiteaRequests.actionsListWorkflowRuns(config, "a b", "repo/one", "ci.yml", params)
         val request = built.request
-        val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(
+        val backend = respond(
           """{"total_count":3,"workflow_runs":[{"id":17,"run_attempt":2,"previous_attempt_url":"/attempts/1","pull_requests":[{"number":4,"head":{"ref":"feature","repo":{"id":42}}}]}]}"""
-        ))
+        )
         val result = built.decode(request.send(backend))
+        val firstPullRequest = result.toOption.flatMap(_.workflowRuns).flatMap(_.headOption)
+          .flatMap(_.pullRequests).flatMap(_.headOption)
 
         assertTrue(
           request.method == Method.GET,
@@ -36,16 +38,13 @@ object ActionsSpec extends ZIOSpecDefault:
           request.header("Authorization").contains("token secret"),
           built.retryable,
           result.map(_.totalCount) == Right(Some(3L)),
-          result.toOption.flatMap(_.workflowRuns).flatMap(_.headOption).flatMap(_.pullRequests)
-            .flatMap(_.headOption).flatMap(_.head).flatMap(_.repo).flatMap(_.id) == Some(42L)
+          firstPullRequest.flatMap(_.head).flatMap(_.repo).flatMap(_.id) == Some(42L)
         )
       },
       test("fetches a specific attempt and preserves run metadata") {
         val built = GiteaRequests.getWorkflowRunAttempt(config, "owner", "repo", 17, 2)
         val request = built.request
-        val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(
-          ResponseStub.adjust("""{"id":17,"run_attempt":2,"status":"completed","head_repository":{"name":"repo"}}""")
-        )
+        val backend = respond("""{"id":17,"run_attempt":2,"status":"completed","head_repository":{"name":"repo"}}""")
         val result = built.decode(request.send(backend))
 
         assertTrue(
@@ -59,9 +58,9 @@ object ActionsSpec extends ZIOSpecDefault:
           config, "owner", "repo", 17, 2, WorkflowAttemptJobsParams(Some("completed"), Some(3), Some(5))
         )
         val request = built.request
-        val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(
+        val backend = respond(
           """{"total_count":12,"jobs":[{"id":7,"run_attempt":2,"labels":["linux"],"steps":[{"name":"compile","number":1}]}]}"""
-        ))
+        )
         val result = built.decode(request.send(backend))
 
         assertTrue(

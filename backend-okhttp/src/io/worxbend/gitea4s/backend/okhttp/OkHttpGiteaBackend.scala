@@ -50,9 +50,14 @@ import scala.concurrent.{ExecutionContext, Future}
   * ZIO backend and cancels the request when the fiber is interrupted.
   */
 object OkHttpGiteaBackend:
+
+  /** A [[GiteaClient]] over an `OkHttpClient` this layer builds, owns and shuts
+    * down when its scope closes. Building the layer sends no request.
+    */
   val live: ZLayer[GiteaConfig, Throwable, GiteaClient] =
     clientLayer(scopedOwnedClient)
 
+  /** [[live]] with the configuration supplied directly; the client is owned the same way. */
   def configured(config: GiteaConfig): ZLayer[Any, Throwable, GiteaClient] =
     ZLayer.succeed(config) >>> live
 
@@ -65,9 +70,22 @@ object OkHttpGiteaBackend:
   def anonymous(baseUrl: Uri): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.anonymous(baseUrl))
 
+  /** A [[GiteaClient]] over a caller-owned `OkHttpClient`, which gitea4s borrows
+    * and never shuts down; the caller closes it after the layer's scope ends.
+    * Building the layer sends no request.
+    *
+    * gitea4s derives a client that shares the caller's dispatcher, connection
+    * pool and TLS setup, but overrides the read timeout (set to
+    * `GiteaConfig.timeout`), fills in a call timeout when the caller left it
+    * unset, and turns OkHttp's own redirect following off — see
+    * `withRequestReadTimeout`. The caller's instance is not mutated.
+    */
   def usingClient(okHttpClient: OkHttpClient): ZLayer[GiteaConfig, Nothing, GiteaClient] =
-    clientLayer(config => ZIO.succeed(withRequestReadTimeout(okHttpClient, config)))
+    // The public layer type fixes the error to Nothing, so a timeout OkHttp
+    // rejects on a borrowed client is a configuration defect.
+    clientLayer(config => ZIO.attempt(withRequestReadTimeout(okHttpClient, config)).orDie)
 
+  /** `usingClient(okHttpClient)` with the configuration supplied directly; the client stays borrowed. */
   def usingClient(config: GiteaConfig, okHttpClient: OkHttpClient): ZLayer[Any, Nothing, GiteaClient] =
     ZLayer.succeed(config) >>> usingClient(okHttpClient)
 
@@ -145,19 +163,42 @@ object OkHttpGiteaBackend:
 
     withProxy.build()
 
-  private def proxyAuthenticator(auth: BackendOptions.ProxyAuth): Authenticator =
-    new Authenticator:
-      override def authenticate(route: Route, response: OkHttpResponse): OkHttpRequest =
-        response
-          .request()
-          .newBuilder()
-          .header("Proxy-Authorization", Credentials.basic(auth.username, auth.password))
-          .build()
-
-  /** Gives a caller-supplied client the read timeout gitea4s requests carry.
+  /** Answers a proxy's 407 with Basic credentials, once.
     *
-    * This exists for the same reason as the read timeout in [[ownedClient]]:
-    * without it sttp rebuilds the caller's client once per request. Ownership
+    * Package-private rather than private so the spec can exercise the retry
+    * guard; it is not part of the published Scala API.
+    */
+  private[okhttp] def proxyAuthenticator(auth: BackendOptions.ProxyAuth): Authenticator =
+    new Authenticator:
+      private val ProxyAuthorizationHeader = "Proxy-Authorization"
+
+      override def authenticate(route: Route, response: OkHttpResponse): OkHttpRequest =
+        val request = response.request()
+        val alreadyRejected = Option(request.header(ProxyAuthorizationHeader)).isDefined
+        // OkHttp's Authenticator contract: null means give up. Re-sending
+        // credentials the proxy already rejected would only loop to OkHttp's
+        // follow-up cap.
+        if alreadyRejected then null
+        else
+          request
+            .newBuilder()
+            .header(ProxyAuthorizationHeader, Credentials.basic(auth.username, auth.password))
+            .build()
+
+  /** Gives a caller-supplied client the settings gitea4s relies on.
+    *
+    * Three settings are overridden on the derived client:
+    *
+    *  - the read timeout, for the same reason as in [[ownedClient]]: without
+    *    it sttp rebuilds the caller's client once per request;
+    *  - the call timeout, only when the caller left it unset (see
+    *    `callTimeoutMillis`);
+    *  - redirects, which OkHttp must not follow itself. sttp's
+    *    `FollowRedirectsBackend` and gitea4s' `redirectPolicy` decide which
+    *    redirects are followed; an OkHttp that follows a 3xx on its own would
+    *    forward `X-Gitea-OTP` to any `Location` before they see it.
+    *
+    * Ownership
     * does not change. `newBuilder` copies the dispatcher, the connection pool,
     * the interceptors and the TLS configuration by reference, so the derived
     * client is the caller's client in every respect that matters — including
@@ -173,10 +214,15 @@ object OkHttpGiteaBackend:
     // Only when the caller left it at OkHttp's default of 0, which means "no
     // limit". A caller who chose their own call timeout keeps it.
     val needsCallTimeout = client.callTimeoutMillis() == 0
+    val followsRedirects = client.followRedirects() || client.followSslRedirects()
 
-    if readTimeoutMatches && !needsCallTimeout then client
+    if readTimeoutMatches && !needsCallTimeout && !followsRedirects then client
     else
-      val builder = client.newBuilder().readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
+      val builder = client
+        .newBuilder()
+        .readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
       (if needsCallTimeout then builder.callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS) else builder).build()
 
   /** A ceiling on one whole OkHttp call, which OkHttp does not set by default.

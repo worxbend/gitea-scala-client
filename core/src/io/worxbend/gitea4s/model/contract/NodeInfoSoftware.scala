@@ -10,10 +10,10 @@ import zio.json.*
   * @param version Version is the version of this server software
   */
 final case class NodeInfoSoftware(
-    @jsonField("homepage") homepage: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("repository") repository: Option[String] = None,
-    @jsonField("version") version: Option[String] = None
+    homepage: Option[String] = None,
+    name: Option[String] = None,
+    repository: Option[String] = None,
+    version: Option[String] = None
 )
 
 object NodeInfoSoftware:

@@ -11,9 +11,9 @@ import zio.json.*
   * @param content The reaction content (e.g., emoji or reaction type)
   */
 final case class Reaction(
-    @jsonField("content") content: Option[String] = None,
+    content: Option[String] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("user") user: Option[User] = None
+    user: Option[User] = None
 )
 
 object Reaction:

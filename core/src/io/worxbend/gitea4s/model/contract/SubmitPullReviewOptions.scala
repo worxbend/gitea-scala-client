@@ -7,8 +7,8 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.SubmitPullReviewOptions`.
   */
 final case class SubmitPullReviewOptions(
-    @jsonField("body") body: Option[String] = None,
-    @jsonField("event") event: Option[String] = None
+    body: Option[String] = None,
+    event: Option[String] = None
 )
 
 object SubmitPullReviewOptions:

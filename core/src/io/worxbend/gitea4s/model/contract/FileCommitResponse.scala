@@ -13,15 +13,15 @@ import zio.json.*
   * @param url URL is the API URL for the commit
   */
 final case class FileCommitResponse(
-    @jsonField("author") author: Option[CommitUser] = None,
-    @jsonField("committer") committer: Option[CommitUser] = None,
-    @jsonField("created") created: Option[Instant] = None,
+    author: Option[CommitUser] = None,
+    committer: Option[CommitUser] = None,
+    created: Option[Instant] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("parents") parents: Option[List[CommitMeta]] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("tree") tree: Option[CommitMeta] = None,
-    @jsonField("url") url: Option[String] = None
+    message: Option[String] = None,
+    parents: Option[List[CommitMeta]] = None,
+    sha: Option[String] = None,
+    tree: Option[CommitMeta] = None,
+    url: Option[String] = None
 )
 
 object FileCommitResponse:

@@ -10,9 +10,9 @@ import zio.json.*
   * @param username username of the user
   */
 final case class PayloadUser(
-    @jsonField("email") email: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("username") username: Option[String] = None
+    email: Option[String] = None,
+    name: Option[String] = None,
+    username: Option[String] = None
 )
 
 object PayloadUser:

@@ -11,16 +11,16 @@ import zio.json.*
   * @param projects list of project ids to set (replaces existing projects)
   */
 final case class EditIssueOption(
-    @jsonField("assignee") assignee: Option[String] = None,
-    @jsonField("assignees") assignees: Option[List[String]] = None,
-    @jsonField("body") body: Option[String] = None,
+    assignee: Option[String] = None,
+    assignees: Option[List[String]] = None,
+    body: Option[String] = None,
     @jsonField("content_version") contentVersion: Option[Long] = None,
     @jsonField("due_date") dueDate: Option[Instant] = None,
-    @jsonField("milestone") milestone: Option[Long] = None,
-    @jsonField("projects") projects: Option[List[Long]] = None,
-    @jsonField("ref") ref: Option[String] = None,
-    @jsonField("state") state: Option[String] = None,
-    @jsonField("title") title: Option[String] = None,
+    milestone: Option[Long] = None,
+    projects: Option[List[Long]] = None,
+    ref: Option[String] = None,
+    state: Option[String] = None,
+    title: Option[String] = None,
     @jsonField("unset_due_date") unsetDueDate: Option[Boolean] = None
 )
 

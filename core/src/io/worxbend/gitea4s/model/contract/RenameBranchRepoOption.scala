@@ -9,7 +9,7 @@ import zio.json.*
   * @param name New branch name
   */
 final case class RenameBranchRepoOption(
-    @jsonField("name") name: String
+    name: String
 )
 
 object RenameBranchRepoOption:

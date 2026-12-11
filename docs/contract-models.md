@@ -1,7 +1,7 @@
 # Gitea 1.27.3 wire models
 
 Generated Scala models for every schema definition in `gitea-v1.27.3.yaml`.
-Wire names are preserved with `@jsonField`; absent optional fields remain `None`.
+Fields whose Scala name differs from the wire name carry `@jsonField`; absent optional fields remain `None`.
 Schema fields without a declared type use `zio.json.ast.Json` rather than guessing a shape.
 
 ## `APIError`

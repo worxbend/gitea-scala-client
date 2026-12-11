@@ -5,7 +5,7 @@ import zio.json.*
 /** ActionWorkflowResponse returns a ActionWorkflow */
 final case class ActionWorkflowResponse(
     @jsonField("total_count") totalCount: Option[Long] = None,
-    @jsonField("workflows") workflows: Option[List[ActionWorkflow]] = None
+    workflows: Option[List[ActionWorkflow]] = None
 )
 
 object ActionWorkflowResponse:

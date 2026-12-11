@@ -86,12 +86,25 @@ import io.worxbend.gitea4s.model.{
   User,
   WatchInfo
 }
+import io.worxbend.gitea4s.model.contract.Attachment
 import sttp.client4.*
 import sttp.model.{MediaType, StatusCode, Uri}
 import zio.Chunk
 import zio.json.*
 
-
+/** Pure builders of [[GiteaRequest]] values: nothing here touches the network.
+  *
+  * A built request is sent by a
+  * [[io.worxbend.gitea4s.internal.GiteaRequestExecutor GiteaRequestExecutor]],
+  * which is what every [[io.worxbend.gitea4s.GiteaClient GiteaClient]] facade uses.
+  *
+  *  - Retries: a request is retryable by default exactly when its endpoint's
+  *    verb is GET or HEAD.
+  *  - Paging: a missing page means page 1 and a missing limit means
+  *    `GiteaConfig.pageSize`.
+  *  - Body size: buffered JSON (and diff/patch) responses are capped at
+  *    32 MiB on the wire, while binary downloads are deliberately uncapped.
+  */
 object GiteaRequests:
   private[http] def binaryFromContract(
       config: GiteaConfig,
@@ -111,41 +124,42 @@ object GiteaRequests:
       path: List[String],
       name: Option[String],
       upload: AttachmentUpload
-  ): GiteaRequest[io.worxbend.gitea4s.model.contract.Attachment] =
+  ): GiteaRequest[Attachment] =
     val query = name.toList.map("name" -> _)
     val request = jsonRequest(config)
       .post(apiUri(config.baseUrl, path, query))
       .multipartBody(multipart("attachment", upload.content.toArray).fileName(dispositionSafeFileName(upload.fileName)))
     jsonCall(config, endpoint, request, response =>
-      GiteaResponseMapper.decodeJsonAt[io.worxbend.gitea4s.model.contract.Attachment](response, StatusCode.Created))
+      GiteaResponseMapper.decodeJsonAt[Attachment](response, StatusCode.Created))
 
-  /** Percent-encodes control characters and double quotes, as OkHttp and browsers do.
+  /** Percent-encodes control characters, double quotes and backslashes, as OkHttp and browsers do.
     *
     * sttp writes the file name into `Content-Disposition` verbatim, so a CR or
-    * LF in it would start a new part header and a double quote would end the
-    * quoted `filename` value early.
+    * LF in it would start a new part header, a double quote would end the
+    * quoted `filename` value early, and a backslash would escape the closing
+    * quote for an RFC quoted-string parser.
     */
   private def dispositionSafeFileName(fileName: String): String =
     fileName.flatMap { character =>
-      if Character.isISOControl(character) || character == '"' then f"%%${character.toInt}%02X"
+      if Character.isISOControl(character) || character == '"' || character == '\\' then f"%%${character.toInt}%02X"
       else character.toString
     }
 
   def issueCreateIssueCommentAttachment(
       config: GiteaConfig, owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None
-  ): GiteaRequest[io.worxbend.gitea4s.model.contract.Attachment] =
+  ): GiteaRequest[Attachment] =
     uploadAttachment(config, GiteaEndpoints.issueCreateIssueCommentAttachment,
       List("repos", owner, repo, "issues", "comments", id.toString, "assets"), name, upload)
 
   def issueCreateIssueAttachment(
       config: GiteaConfig, owner: String, repo: String, index: Long, upload: AttachmentUpload, name: Option[String] = None
-  ): GiteaRequest[io.worxbend.gitea4s.model.contract.Attachment] =
+  ): GiteaRequest[Attachment] =
     uploadAttachment(config, GiteaEndpoints.issueCreateIssueAttachment,
       List("repos", owner, repo, "issues", index.toString, "assets"), name, upload)
 
   def repoCreateReleaseAttachment(
       config: GiteaConfig, owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None
-  ): GiteaRequest[io.worxbend.gitea4s.model.contract.Attachment] =
+  ): GiteaRequest[Attachment] =
     uploadAttachment(config, GiteaEndpoints.repoCreateReleaseAttachment,
       List("repos", owner, repo, "releases", id.toString, "assets"), name, upload)
 

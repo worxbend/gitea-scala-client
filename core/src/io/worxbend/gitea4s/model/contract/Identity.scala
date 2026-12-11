@@ -7,8 +7,8 @@ import zio.json.*
   * @param name Name is the person's name
   */
 final case class Identity(
-    @jsonField("email") email: Option[String] = None,
-    @jsonField("name") name: Option[String] = None
+    email: Option[String] = None,
+    name: Option[String] = None
 )
 
 object Identity:

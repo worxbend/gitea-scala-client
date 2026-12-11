@@ -20,12 +20,12 @@ final case class Milestone(
     @jsonField("closed_at") closedAt: Option[Instant] = None,
     @jsonField("closed_issues") closedIssues: Option[Long] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
-    @jsonField("description") description: Option[String] = None,
+    description: Option[String] = None,
     @jsonField("due_on") dueOn: Option[Instant] = None,
-    @jsonField("id") id: Option[Long] = None,
+    id: Option[Long] = None,
     @jsonField("open_issues") openIssues: Option[Long] = None,
-    @jsonField("state") state: Option[String] = None,
-    @jsonField("title") title: Option[String] = None,
+    state: Option[String] = None,
+    title: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None
 )
 

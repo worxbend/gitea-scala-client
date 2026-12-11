@@ -14,12 +14,12 @@ import zio.json.*
   * @param url URL is the API URL for this tree
   */
 final case class GitTreeResponse(
-    @jsonField("page") page: Option[Long] = None,
-    @jsonField("sha") sha: Option[String] = None,
+    page: Option[Long] = None,
+    sha: Option[String] = None,
     @jsonField("total_count") totalCount: Option[Long] = None,
-    @jsonField("tree") tree: Option[List[GitEntry]] = None,
-    @jsonField("truncated") truncated: Option[Boolean] = None,
-    @jsonField("url") url: Option[String] = None
+    tree: Option[List[GitEntry]] = None,
+    truncated: Option[Boolean] = None,
+    url: Option[String] = None
 )
 
 object GitTreeResponse:

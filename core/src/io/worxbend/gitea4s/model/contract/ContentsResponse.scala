@@ -28,9 +28,9 @@ import zio.json.*
   */
 final case class ContentsResponse(
     @jsonField("_links") Links: Option[FileLinksResponse] = None,
-    @jsonField("content") content: Option[String] = None,
+    content: Option[String] = None,
     @jsonField("download_url") downloadUrl: Option[String] = None,
-    @jsonField("encoding") encoding: Option[String] = None,
+    encoding: Option[String] = None,
     @jsonField("git_url") gitUrl: Option[String] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
     @jsonField("last_author_date") lastAuthorDate: Option[Instant] = None,
@@ -39,14 +39,14 @@ final case class ContentsResponse(
     @jsonField("last_committer_date") lastCommitterDate: Option[Instant] = None,
     @jsonField("lfs_oid") lfsOid: Option[String] = None,
     @jsonField("lfs_size") lfsSize: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("path") path: Option[String] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("size") size: Option[Long] = None,
+    name: Option[String] = None,
+    path: Option[String] = None,
+    sha: Option[String] = None,
+    size: Option[Long] = None,
     @jsonField("submodule_git_url") submoduleGitUrl: Option[String] = None,
-    @jsonField("target") target: Option[String] = None,
-    @jsonField("type") `type`: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    target: Option[String] = None,
+    `type`: Option[String] = None,
+    url: Option[String] = None
 )
 
 object ContentsResponse:

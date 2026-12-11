@@ -20,16 +20,16 @@ import zio.json.*
 final case class ActionTask(
     @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("display_title") displayTitle: Option[String] = None,
-    @jsonField("event") event: Option[String] = None,
+    event: Option[String] = None,
     @jsonField("head_branch") headBranch: Option[String] = None,
     @jsonField("head_sha") headSha: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
+    id: Option[Long] = None,
+    name: Option[String] = None,
     @jsonField("run_number") runNumber: Option[Long] = None,
     @jsonField("run_started_at") runStartedAt: Option[Instant] = None,
-    @jsonField("status") status: Option[String] = None,
+    status: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("url") url: Option[String] = None,
+    url: Option[String] = None,
     @jsonField("workflow_id") workflowId: Option[String] = None
 )
 

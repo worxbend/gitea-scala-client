@@ -14,10 +14,10 @@ import zio.json.*
   */
 final case class Cron(
     @jsonField("exec_times") execTimes: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("next") next: Option[Instant] = None,
-    @jsonField("prev") prev: Option[Instant] = None,
-    @jsonField("schedule") schedule: Option[String] = None
+    name: Option[String] = None,
+    next: Option[Instant] = None,
+    prev: Option[Instant] = None,
+    schedule: Option[String] = None
 )
 
 object Cron:

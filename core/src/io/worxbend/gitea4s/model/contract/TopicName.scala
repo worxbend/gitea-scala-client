@@ -7,7 +7,7 @@ import zio.json.*
   * @param topics List of topic names
   */
 final case class TopicName(
-    @jsonField("topics") topics: Option[List[String]] = None
+    topics: Option[List[String]] = None
 )
 
 object TopicName:

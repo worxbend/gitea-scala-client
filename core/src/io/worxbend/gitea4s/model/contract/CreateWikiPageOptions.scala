@@ -10,8 +10,8 @@ import zio.json.*
   */
 final case class CreateWikiPageOptions(
     @jsonField("content_base64") contentBase64: Option[String] = None,
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("title") title: Option[String] = None
+    message: Option[String] = None,
+    title: Option[String] = None
 )
 
 object CreateWikiPageOptions:

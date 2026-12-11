@@ -12,16 +12,16 @@ import zio.json.*
   * @param projects list of project ids
   */
 final case class CreateIssueOption(
-    @jsonField("assignee") assignee: Option[String] = None,
-    @jsonField("assignees") assignees: Option[List[String]] = None,
-    @jsonField("body") body: Option[String] = None,
-    @jsonField("closed") closed: Option[Boolean] = None,
+    assignee: Option[String] = None,
+    assignees: Option[List[String]] = None,
+    body: Option[String] = None,
+    closed: Option[Boolean] = None,
     @jsonField("due_date") dueDate: Option[Instant] = None,
-    @jsonField("labels") labels: Option[List[Long]] = None,
-    @jsonField("milestone") milestone: Option[Long] = None,
-    @jsonField("projects") projects: Option[List[Long]] = None,
-    @jsonField("ref") ref: Option[String] = None,
-    @jsonField("title") title: String
+    labels: Option[List[Long]] = None,
+    milestone: Option[Long] = None,
+    projects: Option[List[Long]] = None,
+    ref: Option[String] = None,
+    title: String
 )
 
 object CreateIssueOption:

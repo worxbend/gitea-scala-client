@@ -10,8 +10,8 @@ import zio.json.*
   * @param organization organization name, if forking into an organization
   */
 final case class CreateForkOption(
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("organization") organization: Option[String] = None
+    name: Option[String] = None,
+    organization: Option[String] = None
 )
 
 object CreateForkOption:

@@ -7,7 +7,7 @@ import zio.json.*
   * @param version Version is the server version string
   */
 final case class ServerVersion(
-    @jsonField("version") version: Option[String] = None
+    version: Option[String] = None
 )
 
 object ServerVersion:

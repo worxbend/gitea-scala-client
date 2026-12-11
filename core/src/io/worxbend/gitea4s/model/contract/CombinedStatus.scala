@@ -19,12 +19,12 @@ import zio.json.*
   */
 final case class CombinedStatus(
     @jsonField("commit_url") commitUrl: Option[String] = None,
-    @jsonField("repository") repository: Option[Repository] = None,
-    @jsonField("sha") sha: Option[String] = None,
-    @jsonField("state") state: Option[String] = None,
-    @jsonField("statuses") statuses: Option[List[CommitStatus]] = None,
+    repository: Option[Repository] = None,
+    sha: Option[String] = None,
+    state: Option[String] = None,
+    statuses: Option[List[CommitStatus]] = None,
     @jsonField("total_count") totalCount: Option[Long] = None,
-    @jsonField("url") url: Option[String] = None
+    url: Option[String] = None
 )
 
 object CombinedStatus:

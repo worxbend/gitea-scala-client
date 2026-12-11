@@ -23,17 +23,17 @@ import zio.json.*
   */
 final case class CreatePullRequestOption(
     @jsonField("allow_maintainer_edit") allowMaintainerEdit: Option[Boolean] = None,
-    @jsonField("assignee") assignee: Option[String] = None,
-    @jsonField("assignees") assignees: Option[List[String]] = None,
-    @jsonField("base") base: Option[String] = None,
-    @jsonField("body") body: Option[String] = None,
+    assignee: Option[String] = None,
+    assignees: Option[List[String]] = None,
+    base: Option[String] = None,
+    body: Option[String] = None,
     @jsonField("due_date") dueDate: Option[Instant] = None,
-    @jsonField("head") head: Option[String] = None,
-    @jsonField("labels") labels: Option[List[Long]] = None,
-    @jsonField("milestone") milestone: Option[Long] = None,
-    @jsonField("reviewers") reviewers: Option[List[String]] = None,
+    head: Option[String] = None,
+    labels: Option[List[Long]] = None,
+    milestone: Option[Long] = None,
+    reviewers: Option[List[String]] = None,
     @jsonField("team_reviewers") teamReviewers: Option[List[String]] = None,
-    @jsonField("title") title: Option[String] = None
+    title: Option[String] = None
 )
 
 object CreatePullRequestOption:

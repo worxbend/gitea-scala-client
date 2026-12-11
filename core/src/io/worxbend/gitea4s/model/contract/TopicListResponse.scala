@@ -4,7 +4,7 @@ import zio.json.*
 
 /** TopicListResponse returns a list of TopicResponse */
 final case class TopicListResponse(
-    @jsonField("topics") topics: Option[List[TopicResponse]] = None
+    topics: Option[List[TopicResponse]] = None
 )
 
 object TopicListResponse:

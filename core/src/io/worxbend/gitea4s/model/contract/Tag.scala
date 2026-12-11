@@ -13,10 +13,10 @@ import zio.json.*
   * @param zipballUrl The URL to download the zipball archive
   */
 final case class Tag(
-    @jsonField("commit") commit: Option[CommitMeta] = None,
-    @jsonField("id") id: Option[String] = None,
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
+    commit: Option[CommitMeta] = None,
+    id: Option[String] = None,
+    message: Option[String] = None,
+    name: Option[String] = None,
     @jsonField("tarball_url") tarballUrl: Option[String] = None,
     @jsonField("zipball_url") zipballUrl: Option[String] = None
 )

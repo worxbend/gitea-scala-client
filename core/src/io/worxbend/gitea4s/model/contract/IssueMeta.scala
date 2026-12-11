@@ -9,9 +9,9 @@ import zio.json.*
   * @param owner owner of the issue's repo
   */
 final case class IssueMeta(
-    @jsonField("index") index: Option[Long] = None,
-    @jsonField("owner") owner: Option[String] = None,
-    @jsonField("repo") repo: Option[String] = None
+    index: Option[Long] = None,
+    owner: Option[String] = None,
+    repo: Option[String] = None
 )
 
 object IssueMeta:

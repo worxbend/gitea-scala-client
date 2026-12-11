@@ -11,9 +11,9 @@ import zio.json.*
   * @param repoId the repository to which the variable belongs
   */
 final case class ActionVariable(
-    @jsonField("data") data: Option[String] = None,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
+    data: Option[String] = None,
+    description: Option[String] = None,
+    name: Option[String] = None,
     @jsonField("owner_id") ownerId: Option[Long] = None,
     @jsonField("repo_id") repoId: Option[Long] = None
 )

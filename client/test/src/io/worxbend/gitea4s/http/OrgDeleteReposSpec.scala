@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.GiteaClient
+import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.*
 import sttp.client4.*
 import sttp.client4.testing.ResponseStub
@@ -32,8 +33,8 @@ object OrgDeleteReposSpec extends ZIOSpecDefault:
           !built.retryable,
           acceptedResult == Right(()),
           noContentResult == Right(()),
-          loginResult.isLeft,
-          deniedResult.isLeft
+          loginResult == Left(GiteaError.ServerError(200, "<html>login</html>")),
+          deniedResult == Left(GiteaError.Forbidden("Forbidden", ""))
         )
       },
       test("the versioned facade exposes explicit bulk deletion") {

@@ -8,12 +8,12 @@ import zio.json.*
   * @param url URL is the API URL for the commit
   */
 final case class RepoCommit(
-    @jsonField("author") author: Option[CommitUser] = None,
-    @jsonField("committer") committer: Option[CommitUser] = None,
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("tree") tree: Option[CommitMeta] = None,
-    @jsonField("url") url: Option[String] = None,
-    @jsonField("verification") verification: Option[PayloadCommitVerification] = None
+    author: Option[CommitUser] = None,
+    committer: Option[CommitUser] = None,
+    message: Option[String] = None,
+    tree: Option[CommitMeta] = None,
+    url: Option[String] = None,
+    verification: Option[PayloadCommitVerification] = None
 )
 
 object RepoCommit:

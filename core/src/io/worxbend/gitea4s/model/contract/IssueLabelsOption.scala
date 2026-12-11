@@ -10,7 +10,7 @@ import zio.json.ast.Json
   * @param labels Labels can be a list of integers representing label IDs or a list of strings representing label names
   */
 final case class IssueLabelsOption(
-    @jsonField("labels") labels: Option[List[Json]] = None
+    labels: Option[List[Json]] = None
 )
 
 object IssueLabelsOption:

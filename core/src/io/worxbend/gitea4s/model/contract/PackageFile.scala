@@ -13,13 +13,13 @@ import zio.json.*
   * @param size The size of the package file in bytes
   */
 final case class PackageFile(
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("md5") md5: Option[String] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("sha1") sha1: Option[String] = None,
-    @jsonField("sha256") sha256: Option[String] = None,
-    @jsonField("sha512") sha512: Option[String] = None,
-    @jsonField("size") size: Option[Long] = None
+    id: Option[Long] = None,
+    md5: Option[String] = None,
+    name: Option[String] = None,
+    sha1: Option[String] = None,
+    sha256: Option[String] = None,
+    sha512: Option[String] = None,
+    size: Option[Long] = None
 )
 
 object PackageFile:

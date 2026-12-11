@@ -7,9 +7,9 @@ import zio.json.*
   * @param files Files contains the list of file contents and metadata
   */
 final case class FilesResponse(
-    @jsonField("commit") commit: Option[FileCommitResponse] = None,
-    @jsonField("files") files: Option[List[ContentsResponse]] = None,
-    @jsonField("verification") verification: Option[PayloadCommitVerification] = None
+    commit: Option[FileCommitResponse] = None,
+    files: Option[List[ContentsResponse]] = None,
+    verification: Option[PayloadCommitVerification] = None
 )
 
 object FilesResponse:

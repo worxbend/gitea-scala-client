@@ -18,17 +18,17 @@ import zio.json.*
   * @param pullRequestUrl PRURL is the API URL for the pull request (if applicable)
   */
 final case class Comment(
-    @jsonField("assets") assets: Option[List[Attachment]] = None,
-    @jsonField("body") body: Option[String] = None,
+    assets: Option[List[Attachment]] = None,
+    body: Option[String] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
+    id: Option[Long] = None,
     @jsonField("issue_url") issueUrl: Option[String] = None,
     @jsonField("original_author") originalAuthor: Option[String] = None,
     @jsonField("original_author_id") originalAuthorId: Option[Long] = None,
     @jsonField("pull_request_url") pullRequestUrl: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("user") user: Option[User] = None
+    user: Option[User] = None
 )
 
 object Comment:

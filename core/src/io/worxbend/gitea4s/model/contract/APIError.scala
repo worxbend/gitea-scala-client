@@ -8,8 +8,8 @@ import zio.json.*
   * @param url URL contains the documentation URL for this error
   */
 final case class APIError(
-    @jsonField("message") message: Option[String] = None,
-    @jsonField("url") url: Option[String] = None
+    message: Option[String] = None,
+    url: Option[String] = None
 )
 
 object APIError:

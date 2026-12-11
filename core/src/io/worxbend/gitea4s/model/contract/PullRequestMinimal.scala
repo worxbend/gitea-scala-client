@@ -8,11 +8,11 @@ import zio.json.*
   * Hand-written counterpart: `io.worxbend.gitea4s.model.PullRequestMinimal`.
   */
 final case class PullRequestMinimal(
-    @jsonField("base") base: Option[PullRequestMinimalHead] = None,
-    @jsonField("head") head: Option[PullRequestMinimalHead] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("number") number: Option[Long] = None,
-    @jsonField("url") url: Option[String] = None
+    base: Option[PullRequestMinimalHead] = None,
+    head: Option[PullRequestMinimalHead] = None,
+    id: Option[Long] = None,
+    number: Option[Long] = None,
+    url: Option[String] = None
 )
 
 object PullRequestMinimal:

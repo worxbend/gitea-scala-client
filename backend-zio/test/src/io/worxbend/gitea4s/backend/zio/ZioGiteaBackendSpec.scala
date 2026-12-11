@@ -9,13 +9,16 @@ import zio.{IO, UIO, ZIO, ZLayer}
 import zio.test.*
 
 import java.net.InetSocketAddress
-import java.net.http.HttpClient
+import java.net.URI
+import java.net.http.HttpResponse.BodyHandlers
+import java.net.http.{HttpClient, HttpRequest}
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
 
 object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private val expectedUser = User(id = Some(42L), login = Some("octo"))
+  private val UserRequestLine = ("GET", "/api/v1/user")
 
   def spec =
     suite("ZioGiteaBackend")(
@@ -24,15 +27,27 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
           for
             user <- currentUser(ZioGiteaBackend.configured(GiteaConfig.default(server.url, Auth.Anonymous)))
             authorization <- server.authorization
-          yield assertTrue(user == expectedUser, authorization.isEmpty)
+            requestLine <- server.methodAndPath
+          yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), authorization.isEmpty)
         }
       },
-      test("serves a request through a caller-owned Java HttpClient") {
+      test("serves a request through a caller-owned Java HttpClient and leaves it usable") {
         withLocalServer { server =>
           val config = GiteaConfig.default(server.url, Auth.Anonymous)
+          val httpClient = HttpClient.newHttpClient()
 
-          currentUser(ZioGiteaBackend.usingClient(config, HttpClient.newHttpClient()))
-            .map(user => assertTrue(user == expectedUser))
+          for
+            user <- currentUser(ZioGiteaBackend.usingClient(config, httpClient))
+            requestLine <- server.methodAndPath
+            statusAfterLayerClosed <- ZIO.attemptBlocking(
+              httpClient
+                .send(HttpRequest.newBuilder(URI.create(server.url.toString)).build(), BodyHandlers.discarding())
+            )
+          yield assertTrue(
+            user == expectedUser,
+            requestLine.contains(UserRequestLine),
+            statusAfterLayerClosed.statusCode == 200
+          )
         }
       },
       test("sends the token credential from the token convenience layer") {
@@ -40,7 +55,12 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
           for
             user <- currentUser(ZioGiteaBackend.withToken(server.url, "secret"))
             authorization <- server.authorization
-          yield assertTrue(user == expectedUser, authorization.contains("token secret"))
+            requestLine <- server.methodAndPath
+          yield assertTrue(
+            user == expectedUser,
+            requestLine.contains(UserRequestLine),
+            authorization.contains("token secret")
+          )
         }
       },
       test("sends the basic credential from the basic convenience layer") {
@@ -49,7 +69,12 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
           for
             user <- currentUser(ZioGiteaBackend.withBasic(server.url, "alice", "pw"))
             authorization <- server.authorization
-          yield assertTrue(user == expectedUser, authorization.contains(s"Basic $encoded"))
+            requestLine <- server.methodAndPath
+          yield assertTrue(
+            user == expectedUser,
+            requestLine.contains(UserRequestLine),
+            authorization.contains(s"Basic $encoded")
+          )
         }
       },
       test("sends no credential from the anonymous convenience layer") {
@@ -57,7 +82,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
           for
             user <- currentUser(ZioGiteaBackend.anonymous(server.url))
             authorization <- server.authorization
-          yield assertTrue(user == expectedUser, authorization.isEmpty)
+            requestLine <- server.methodAndPath
+          yield assertTrue(user == expectedUser, requestLine.contains(UserRequestLine), authorization.isEmpty)
         }
       }
     )
@@ -65,19 +91,30 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private def currentUser(layer: ZLayer[Any, Throwable, GiteaClient]): IO[GiteaError | Throwable, User] =
     ZIO.serviceWithZIO[GiteaClient](_.users.me).provideLayer(layer)
 
-  /** A loopback server that answers every path with one user and remembers the last `Authorization`. */
-  private final class LocalServer(val url: Uri, lastAuthorization: AtomicReference[Option[String]]):
-    def authorization: UIO[Option[String]] = ZIO.succeed(lastAuthorization.get)
+  private final case class RecordedRequest(method: String, path: String, authorization: Option[String])
+
+  /** A loopback server that answers every path with one user and remembers the last request it saw. */
+  private final class LocalServer(val url: Uri, lastRequest: AtomicReference[Option[RecordedRequest]]):
+    def authorization: UIO[Option[String]] = ZIO.succeed(lastRequest.get.flatMap(_.authorization))
+    def methodAndPath: UIO[Option[(String, String)]] = ZIO.succeed(lastRequest.get.map(r => (r.method, r.path)))
 
   private def withLocalServer[E, A](use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
-    val lastAuthorization = AtomicReference(Option.empty[String])
+    val lastRequest = AtomicReference(Option.empty[RecordedRequest])
     ZIO.acquireReleaseWith(
       ZIO.attempt {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val _ = server.createContext(
           "/",
           exchange =>
-            lastAuthorization.set(Option(exchange.getRequestHeaders.getFirst("Authorization")))
+            lastRequest.set(
+              Some(
+                RecordedRequest(
+                  exchange.getRequestMethod,
+                  exchange.getRequestURI.getPath,
+                  Option(exchange.getRequestHeaders.getFirst("Authorization"))
+                )
+              )
+            )
             val body = """{"id":42,"login":"octo"}""".getBytes(StandardCharsets.UTF_8)
             exchange.sendResponseHeaders(200, body.length.toLong)
             val out = exchange.getResponseBody
@@ -87,6 +124,6 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         server.start()
         server
       }
-    )(server => ZIO.succeed(server.stop(0)))(server =>
-      use(LocalServer(Uri.unsafeParse(s"http://127.0.0.1:${server.getAddress.getPort}/"), lastAuthorization))
+    )(server => ZIO.attemptBlocking(server.stop(0)).orDie)(server =>
+      use(LocalServer(Uri.unsafeParse(s"http://127.0.0.1:${server.getAddress.getPort}/"), lastRequest))
     )

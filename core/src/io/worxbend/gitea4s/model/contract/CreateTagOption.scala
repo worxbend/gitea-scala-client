@@ -8,9 +8,9 @@ import zio.json.*
   * @param target The target commit SHA or branch name for the tag
   */
 final case class CreateTagOption(
-    @jsonField("message") message: Option[String] = None,
+    message: Option[String] = None,
     @jsonField("tag_name") tagName: String,
-    @jsonField("target") target: Option[String] = None
+    target: Option[String] = None
 )
 
 object CreateTagOption:

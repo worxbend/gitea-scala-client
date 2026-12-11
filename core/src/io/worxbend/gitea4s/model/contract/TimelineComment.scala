@@ -16,16 +16,16 @@ import zio.json.*
   * @param type Type indicates the type of timeline event
   */
 final case class TimelineComment(
-    @jsonField("assignee") assignee: Option[User] = None,
+    assignee: Option[User] = None,
     @jsonField("assignee_team") assigneeTeam: Option[Team] = None,
-    @jsonField("body") body: Option[String] = None,
+    body: Option[String] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("dependent_issue") dependentIssue: Option[Issue] = None,
     @jsonField("html_url") htmlUrl: Option[String] = None,
-    @jsonField("id") id: Option[Long] = None,
+    id: Option[Long] = None,
     @jsonField("issue_url") issueUrl: Option[String] = None,
-    @jsonField("label") label: Option[Label] = None,
-    @jsonField("milestone") milestone: Option[Milestone] = None,
+    label: Option[Label] = None,
+    milestone: Option[Milestone] = None,
     @jsonField("new_ref") newRef: Option[String] = None,
     @jsonField("new_title") newTitle: Option[String] = None,
     @jsonField("old_milestone") oldMilestone: Option[Milestone] = None,
@@ -42,9 +42,9 @@ final case class TimelineComment(
     @jsonField("resolve_doer") resolveDoer: Option[User] = None,
     @jsonField("review_id") reviewId: Option[Long] = None,
     @jsonField("tracked_time") trackedTime: Option[TrackedTime] = None,
-    @jsonField("type") `type`: Option[String] = None,
+    `type`: Option[String] = None,
     @jsonField("updated_at") updatedAt: Option[Instant] = None,
-    @jsonField("user") user: Option[User] = None
+    user: Option[User] = None
 )
 
 object TimelineComment:

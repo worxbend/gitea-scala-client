@@ -6,8 +6,8 @@ import zio.json.*
 
 /** CommitDateOptions store dates for GIT_AUTHOR_DATE and GIT_COMMITTER_DATE */
 final case class CommitDateOptions(
-    @jsonField("author") author: Option[Instant] = None,
-    @jsonField("committer") committer: Option[Instant] = None
+    author: Option[Instant] = None,
+    committer: Option[Instant] = None
 )
 
 object CommitDateOptions:

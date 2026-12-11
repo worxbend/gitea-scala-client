@@ -8,8 +8,8 @@ import zio.json.*
   * @param login The username of the user
   */
 final case class UserMeta(
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("login") login: Option[String] = None
+    id: Option[Long] = None,
+    login: Option[String] = None
 )
 
 object UserMeta:

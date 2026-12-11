@@ -17,10 +17,10 @@ final case class Attachment(
     @jsonField("browser_download_url") browserDownloadUrl: Option[String] = None,
     @jsonField("created_at") createdAt: Option[Instant] = None,
     @jsonField("download_count") downloadCount: Option[Long] = None,
-    @jsonField("id") id: Option[Long] = None,
-    @jsonField("name") name: Option[String] = None,
-    @jsonField("size") size: Option[Long] = None,
-    @jsonField("uuid") uuid: Option[String] = None
+    id: Option[Long] = None,
+    name: Option[String] = None,
+    size: Option[Long] = None,
+    uuid: Option[String] = None
 )
 
 object Attachment:

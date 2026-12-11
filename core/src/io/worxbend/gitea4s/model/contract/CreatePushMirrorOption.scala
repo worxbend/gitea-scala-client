@@ -11,7 +11,7 @@ import zio.json.*
   * @param syncOnCommit Whether to sync on every commit
   */
 final case class CreatePushMirrorOption(
-    @jsonField("interval") interval: Option[String] = None,
+    interval: Option[String] = None,
     @jsonField("remote_address") remoteAddress: Option[String] = None,
     @jsonField("remote_password") remotePassword: Option[String] = None,
     @jsonField("remote_username") remoteUsername: Option[String] = None,

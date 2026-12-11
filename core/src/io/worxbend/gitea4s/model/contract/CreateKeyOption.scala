@@ -9,9 +9,9 @@ import zio.json.*
   * @param title Title of the key to add
   */
 final case class CreateKeyOption(
-    @jsonField("key") key: String,
+    key: String,
     @jsonField("read_only") readOnly: Option[Boolean] = None,
-    @jsonField("title") title: String
+    title: String
 )
 
 object CreateKeyOption:

@@ -33,7 +33,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
           stringBody(request) == """{"bypass_allowlist_teams":[],"enable_bypass_allowlist":false,"branch_name":"release/*","rule_name":"release"}""",
           created.map(_.bypassAllowlistTeams) == Right(Some(Nil)),
           created.map(_.enableBypassAllowlist) == Right(Some(false)),
-          login.isLeft,
+          login == Left(GiteaError.ServerError(200, "<html>login</html>")),
           !built.retryable
         )
       },
@@ -53,7 +53,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
           request.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/branch_protections/release%2F*",
           stringBody(request) == """{"enable_bypass_allowlist":true,"required_approvals":2}""",
           edited.map(_.requiredApprovals) == Right(Some(2L)),
-          wrongStatus.isLeft,
+          wrongStatus == Left(GiteaError.ServerError(201, "{}")),
           archived == Left(GiteaError.Locked("archived", """{"message":"archived"}""")),
           !built.retryable
         )
@@ -73,7 +73,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
           priorityRequest.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/branch_protections/priority",
           stringBody(priorityRequest) == """{"ids":[3,1]}""",
           updated == Right(()),
-          wrongStatus.isLeft,
+          wrongStatus == Left(GiteaError.ServerError(200, "<html>login</html>")),
           !priority.retryable,
           deleteRequest.method == Method.DELETE,
           deleteRequest.body == NoBody,
@@ -93,7 +93,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
         assertTrue(
           listRequest.method == Method.GET,
           getRequest.uri.toString == "https://gitea.example/root/api/v1/repos/owner/repo/branch_protections/release%2F*",
-          listed.map(_.head.enableBypassAllowlist) == Right(Some(true)),
+          listed.map(_.map(_.enableBypassAllowlist)) == Right(List(Some(true))),
           found.map(_.bypassAllowlistUsernames) == Right(Some(List("alice")))
         )
       },
@@ -120,7 +120,7 @@ object BranchProtectionSpec extends ZIOSpecDefault:
           rules <- client.repos.branchProtections("owner", "repo")
           rule <- client.repos.branchProtection("owner", "repo", "release")
         yield assertTrue(
-          rules.head.enableBypassAllowlist.contains(false),
+          rules.map(_.enableBypassAllowlist) == List(Some(false)),
           rule.bypassAllowlistUsernames.contains(List("alice"))
         )
       }

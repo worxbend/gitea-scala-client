@@ -5,6 +5,11 @@ import java.math.BigDecimal
 import zio.json.*
 import zio.json.ast.Json
 
+/** Bytes of code per language in a repository.
+  *
+  * The wire value is a flat JSON object mapping each language name to its byte count. Decoding fails when a count
+  * is not an integer or does not fit in a `Long`.
+  */
 final case class LanguageStatistics(bytesByLanguage: Map[String, Long] = Map.empty)
 
 object LanguageStatistics:

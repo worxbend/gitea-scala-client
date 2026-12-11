@@ -7,11 +7,11 @@ import zio.json.*
   * @param description Description provides additional context about the label's purpose
   */
 final case class CreateLabelOption(
-    @jsonField("color") color: String,
-    @jsonField("description") description: Option[String] = None,
-    @jsonField("exclusive") exclusive: Option[Boolean] = None,
+    color: String,
+    description: Option[String] = None,
+    exclusive: Option[Boolean] = None,
     @jsonField("is_archived") isArchived: Option[Boolean] = None,
-    @jsonField("name") name: String
+    name: String
 )
 
 object CreateLabelOption:
