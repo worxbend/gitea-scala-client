@@ -22,6 +22,9 @@ import zio.stream.ZStream
   * method takes no params), stopping on an empty page or when the server
   * reports no next page. Each page is a separate read of a live collection, so
   * concurrent writes can make an item repeat or be skipped.
+  *
+  * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
+  * when they take `page` and `limit`.
   */
 trait NotificationsApi extends NotificationsOperations:
   def list(

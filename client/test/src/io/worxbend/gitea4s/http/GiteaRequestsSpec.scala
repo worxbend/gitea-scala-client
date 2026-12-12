@@ -66,7 +66,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
     suite("Gitea request layer")(
       test("every verb helper sends the method its endpoint declares") {
         val mismatches = verbHelperRequests.collect {
-          case built if built.request.method.method != built.endpoint.method.toUpperCase =>
+          case built if built.request.method.method != built.endpoint.method.toUpperCase(java.util.Locale.ROOT) =>
             s"${built.endpoint.operationId}: sent ${built.request.method} for ${built.endpoint.method}"
         }
         assertTrue(mismatches.isEmpty) ?? mismatches.mkString("\n")

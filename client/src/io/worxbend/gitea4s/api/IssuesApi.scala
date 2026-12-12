@@ -53,6 +53,9 @@ import zio.stream.ZStream
   * response; they do not follow further pages.
   */
 trait IssuesApi extends IssuesOperations:
+  /** Uploads an attachment to issue comment `id` (`id` is the comment ID, not the issue index used by
+    * [[createIssueAttachment]]).
+    */
   def createCommentAttachment(
       owner: String,
       repo: String,
@@ -61,6 +64,9 @@ trait IssuesApi extends IssuesOperations:
       name: Option[String] = None
   ): IO[GiteaError, contract.Attachment]
 
+  /** Uploads an attachment to issue `index` (`index` is the issue index, not a comment ID as on
+    * [[createCommentAttachment]]).
+    */
   def createIssueAttachment(
       owner: String,
       repo: String,
@@ -131,6 +137,9 @@ trait IssuesApi extends IssuesOperations:
   def createComment(owner: String, repo: String, index: Long, body: String): IO[GiteaError, Comment] =
     comment(owner, repo, index, body)
 
+  /** Fetches comments on issue `index` in a single-page request returning `Chunk[Comment]` (the endpoint is not
+    * paginated; for repository-wide paged comments, see [[repositoryComments]]).
+    */
   def comments(
       owner: String,
       repo: String,

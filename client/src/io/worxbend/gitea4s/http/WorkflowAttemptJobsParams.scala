@@ -4,7 +4,8 @@ package io.worxbend.gitea4s.http
   *
   * The reply is an envelope, so only the values set here are sent.
   *
-  * @param status only jobs with this status, sent as `status`
+  * @param status only jobs with this status, sent as `status`; documented values are `pending`, `queued`,
+  *   `in_progress`, `failure`, `success`, and `skipped`
   * @param page 1-based page, sent as `page`; absent sends none and Gitea applies its default
   * @param limit items per page, sent as `limit`; absent sends none and Gitea applies its default
   */

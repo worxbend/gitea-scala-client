@@ -2,7 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig, GiteaConfigParsing}
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.internal.http.EndpointMethods
+import io.worxbend.gitea4s.internal.http.{EndpointMethods, UriSanitization}
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
 import io.worxbend.gitea4s.internal.http.GiteaRequestQueries.*
 import io.worxbend.gitea4s.model.{
@@ -2299,7 +2299,7 @@ object GiteaRequests:
     // Deliberately uncapped: large archives are ordinary; callers should prefer backend-zio's GiteaDownloads.
     basicRequest
       .followRedirects(!disableRedirects)
-      .method(descriptor.endpoint.httpMethod, GiteaConfigParsing.stripUserInfo(descriptor.uri))
+      .method(descriptor.endpoint.httpMethod, UriSanitization.stripUserInfoAndFragment(descriptor.uri))
       .headers(descriptor.headers)
       .readTimeout(descriptor.timeout)
 
@@ -2380,8 +2380,10 @@ object GiteaRequests:
   ): GiteaRequest[A] =
     verbCall(Method.DELETE, config, endpoint, path, Nil, Some(json), decode, Accept.Json)
 
-  /** Userinfo is stripped because sttp renders the URI into exception messages
-    * and a programmatic `baseUrl` may carry `user:password@`; no backend sends it.
+  /** Userinfo, query segments, and fragments are stripped from `baseUrl`
+    * because a programmatic `baseUrl` may carry `user:password@`,
+    * `?access_token=...`, or `#access_token=...`, which sttp renders into
+    * exception messages and would otherwise send or echo in `TransportError`.
     * Dot segments (`"."` and `".."`) are percent-encoded so caller-supplied path
     * parameters cannot trigger RFC 3986 path traversal on proxies or servers.
     */
@@ -2391,8 +2393,8 @@ object GiteaRequests:
     case other => Uri.PathSegmentEncoding.Standard(other)
 
   private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
-    GiteaConfigParsing
-      .stripUserInfo(baseUrl)
+    UriSanitization
+      .stripBaseUrlCredentials(baseUrl)
       .addPathSegments((List("api", "v1") ++ path).map(Uri.Segment(_, pathSegmentEncoding)))
       .addParams(query*)
 

@@ -52,12 +52,14 @@ private[gitea4s] object HttpSpecFixtures:
   def jsonBody(request: Request[?]): Either[String, Json] =
     stringBody(request).fromJson[Json]
 
-  /** Serialises every spec that swaps the JVM-wide default locale. */
+  /** Serialises callers that swap the JVM-wide default locale within the same JVM. */
   private val defaultLocaleLock: Semaphore = Unsafe.unsafe(unsafe ?=> Semaphore.unsafe.make(1))
 
   /** Runs `effect` with `locale` as the JVM default and restores the original afterwards.
     *
-    * The default locale is global state, so concurrent callers take turns.
+    * Because `Locale.setDefault` mutates JVM-global state, specs using this helper must also be
+    * isolated into separate `testForkGrouping` JVMs in `build.mill` so concurrent sibling suites
+    * never observe the temporary locale.
     */
   def withDefaultLocale[A](locale: Locale)(effect: UIO[A]): UIO[A] =
     defaultLocaleLock.withPermit(

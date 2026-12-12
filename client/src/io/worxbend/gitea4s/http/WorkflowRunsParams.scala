@@ -6,12 +6,14 @@ package io.worxbend.gitea4s.http
   *
   * @param event only runs triggered by this event, sent as `event`
   * @param branch only runs on this branch, sent as `branch`
-  * @param status only runs with this status, sent as `status`
+  * @param status only runs with this status, sent as `status`; documented values are `pending`, `queued`,
+  *   `in_progress`, `failure`, `success`, and `skipped`
   * @param actor only runs started by this username, sent as `actor`
   * @param headSha only runs for this commit, sent as `head_sha`
-  * @param excludePullRequests leave out pull-request runs, sent as `exclude_pull_requests`
+  * @param excludePullRequests if `Some(true)`, empties the `pull_requests` field on each returned run (it does not
+  *   exclude PR-triggered runs), sent as `exclude_pull_requests`
   * @param scopedWorkflowSourceRepoId source repository id of a scoped workflow, sent as
-  *   `scoped_workflow_source_repo_id`
+  *   `scoped_workflow_source_repo_id`; `0` or `None` selects a repo-level workflow
   * @param page 1-based page, sent as `page`; absent sends none and Gitea applies its default
   * @param limit items per page, sent as `limit`; absent sends none and Gitea applies its default
   */

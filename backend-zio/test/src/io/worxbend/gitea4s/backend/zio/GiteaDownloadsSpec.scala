@@ -250,6 +250,17 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           }
           assertTrue(stallMessage == Some("Gitea download produced no data for PT0.2S"))
       },
+      test("surfaces TransportError when a non-2xx error body fails mid-stream") {
+        val ioException = new java.io.IOException("error stream reset")
+        val body = utf8Body("partial") ++ ZStream.fail(ioException)
+        val backend = stubBackend(body, StatusCode.InternalServerError)
+
+        ZioGiteaDownloads(config, backend)
+          .archive("alice", "api", "main.zip")
+          .runCollect
+          .either
+          .map(result => assertTrue(result == Left(GiteaError.TransportError(ioException))))
+      },
       test("caps an endless non-2xx error body instead of reading it whole") {
         val body: ZStream[Any, Throwable, Byte] = ZStream.repeat('x'.toByte)
         val backend = stubBackend(body, StatusCode.InternalServerError)

@@ -5,7 +5,7 @@ import sttp.capabilities.zio.ZioStreams
 import sttp.client4.WebSocketStreamBackend
 import sttp.client4.httpclient.zio.HttpClientZioBackend
 import sttp.model.Uri
-import zio.{Tag, Task, UIO, ZIO, ZLayer}
+import zio.{IO, Tag, Task, UIO, ZIO, ZLayer}
 
 import java.net.http.HttpClient
 
@@ -54,7 +54,9 @@ object ZioGiteaBackend:
     * `FollowRedirectsBackend` and gitea4s' redirect policy decide which
     * redirects are followed, and a client that follows them itself would
     * forward `X-Gitea-OTP` to the redirect target. A client that follows
-    * redirects makes the layer die when it is built.
+    * redirects, or an out-of-bounds `GiteaConfig.timeout` (outside 1ms to
+    * `Int.MaxValue` ms; call `GiteaConfig.validated` first), makes the layer
+    * die when it is built.
     */
   def usingClient(httpClient: HttpClient): ZLayer[GiteaConfig, Nothing, GiteaClient] =
     borrowedBackendLayer(httpClient)(GiteaClient.fromBackend)
@@ -90,9 +92,21 @@ object ZioGiteaBackend:
     ZLayer.fromZIO {
       for
         config <- ZIO.service[GiteaConfig]
+        _ <- requireValidTimeout(config).orDie
         _ <- requireNoClientRedirects(httpClient)
       yield build(config, HttpClientZioBackend.usingClient(httpClient))
     }
+
+  /** Ensures `config.timeout` is a positive whole-millisecond value the JDK client will not reject as `PT0S`. */
+  private def requireValidTimeout(config: GiteaConfig): IO[IllegalArgumentException, Unit] =
+    val millis = config.timeout.toMillis
+    if millis >= 1L && millis <= Int.MaxValue.toLong then ZIO.unit
+    else
+      ZIO.fail(
+        new IllegalArgumentException(
+          s"Invalid config.timeout (${config.timeout}): must be between 1ms and ${Int.MaxValue}ms"
+        )
+      )
 
   /** Dies unless the client leaves redirects to gitea4s, which strips credentials across origins. */
   private def requireNoClientRedirects(httpClient: HttpClient): UIO[Unit] =
@@ -113,6 +127,7 @@ object ZioGiteaBackend:
     ZLayer.scoped {
       for
         config <- ZIO.service[GiteaConfig]
+        _ <- requireValidTimeout(config)
         backend <- HttpClientZioBackend.scoped()
       yield build(config, backend)
     }

@@ -3,7 +3,7 @@ package io.worxbend.gitea4s.internal
 import io.worxbend.gitea4s.ClientSpecFixtures.*
 import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.http.{GiteaEndpoints, GiteaRequest, GiteaRequests}
+import io.worxbend.gitea4s.http.{ContentsParams, GiteaDownloadRequest, GiteaEndpoints, GiteaRequest, GiteaRequests}
 import io.worxbend.gitea4s.model.User
 import io.worxbend.gitea4s.observability.{GiteaObserver, RequestEvent, RequestOutcome}
 import sttp.client4.*
@@ -147,6 +147,18 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           alice <- fiber.join
         yield assertTrue(early.isEmpty, alice.login.contains("alice"))
       },
+      test("caps the wait when Retry-After exceeds 60 seconds") {
+        for
+          backend <- respondWith(rateLimited("retry-after" -> "120"), ok(user))
+          _ <- TestClock.setTime(Instant.parse("2030-01-01T00:00:00Z"))
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 1).send(GiteaRequests.currentUser(config)).fork
+          _ <- awaitRetrySleep
+          _ <- TestClock.adjust(Duration.fromSeconds(59))
+          early <- fiber.poll
+          _ <- TestClock.adjust(Duration.fromSeconds(1))
+          alice <- fiber.join
+        yield assertTrue(early.isEmpty, alice.login.contains("alice"))
+      },
       test("backs off and retries a 429 that names no reset time") {
         for
           backend <- respondWith(rateLimited(), ok(user))
@@ -235,6 +247,24 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           result == Left(GiteaError.NotFound("nope", body)),
           events.size == 1,
           events.headOption.map(_.attempts) == Some(1)
+        )
+      },
+      test("does not retry a 200 OK response whose JSON fails to decode") {
+        val request = GiteaRequests.currentUser(config)
+        val malformed = "{not json"
+
+        for
+          sent <- Ref.make(0)
+          backend = taskStub.whenAnyRequest.thenRespondF(_ => sent.update(_ + 1).as(ok(malformed)))
+          result <- GiteaRequestExecutor(backend, maxRetries = 3).send(request).either
+          attempts <- sent.get
+        yield assertTrue(
+          request.retryable,
+          result.left.exists {
+            case GiteaError.DecodeError(message, body) => message.nonEmpty && body == malformed
+            case _                                     => false
+          },
+          attempts == 1
         )
       },
       test("never retries a write, even when the failure would otherwise qualify") {
@@ -394,6 +424,36 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- call
           afterSecondRun = built.get
         yield assertTrue(beforeRun == 0, attempts == 2, afterFirstRun == 1, afterSecondRun == 2)
+      },
+      test("omits query parameters and fragment from a programmatic baseUrl on outbound requests") {
+        val credentialed =
+          GiteaConfig.anonymous(uri"https://alice:hunter2@gitea.example/root?access_token=secret#frag_secret")
+        for
+          captured <- Ref.make(Chunk.empty[sttp.model.Uri])
+          backend = taskStub.whenAnyRequest.thenRespondF { request =>
+            captured.update(_ :+ request.uri).as(ok(user))
+          }
+          _ <- GiteaRequestExecutor(backend, maxRetries = 0).send(GiteaRequests.currentUser(credentialed))
+          _ <- GiteaRequestExecutor(backend, maxRetries = 0).send(
+            GiteaRequests.repoRawFile(credentialed, "alice", "api", "README.md", ContentsParams(ref = Some("main")))
+          )
+          descriptorBuilt = GiteaRequests.binaryGet(
+            credentialed,
+            GiteaDownloadRequest(
+              endpoint = GiteaEndpoints.repoGetRawFile,
+              uri = uri"https://alice:hunter2@gitea.example/root/api/v1/repos/alice/api/raw/README.md?ref=main#frag_secret",
+              headers = Map.empty,
+              timeout = credentialed.timeout
+            )
+          )
+          uris <- captured.get
+        yield assertTrue(
+          uris.map(_.toString) == Chunk(
+            "https://gitea.example/root/api/v1/user",
+            "https://gitea.example/root/api/v1/repos/alice/api/raw/README.md?ref=main"
+          ),
+          descriptorBuilt.uri.toString == "https://gitea.example/root/api/v1/repos/alice/api/raw/README.md?ref=main"
+        )
       }
     ),
     suite("interruption")(
@@ -409,6 +469,40 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           attempts <- sent.get
           events <- ref.get
         yield assertTrue(exit.isInterrupted, attempts == 1, events.isEmpty)
+      },
+      test("interrupting a fiber blocked inside backend.send stops without retrying and reports nothing to the observer") {
+        for
+          sent <- Ref.make(0)
+          started <- zio.Promise.make[Nothing, Unit]
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          backend = taskStub.whenAnyRequest.thenRespondF { _ =>
+            sent.update(_ + 1) *> started.succeed(()) *> ZIO.never
+          }
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 3, recordingObserver(ref))
+            .send(GiteaRequests.currentUser(config))
+            .fork
+          _ <- started.await
+          exit <- fiber.interrupt
+          attempts <- sent.get
+          events <- ref.get
+        yield assertTrue(exit.isInterrupted, attempts == 1, events.isEmpty)
+      },
+      test("an interrupted call whose finalizer dies reports nothing to the observer") {
+        val backend = taskStub.whenAnyRequest.thenRespondF { _ =>
+          ZIO.interrupt.ensuring(ZIO.succeed(throw new RuntimeException("finalizer blew up")))
+        }
+
+        for
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          exit <- GiteaRequestExecutor(backend, maxRetries = 0, recordingObserver(ref))
+            .send(GiteaRequests.currentUser(config))
+            .exit
+          events <- ref.get
+        yield assertTrue(
+          exit.isInterrupted,
+          exit.causeOption.exists(_.dieOption.isDefined),
+          events.isEmpty
+        )
       }
     ),
     suite("transport failures")(
@@ -427,6 +521,27 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
               error.exists(_.message.contains("gitea.example")),
               !error.exists(_.message.contains("hunter2")),
               !error.exists(_.toString.contains("hunter2"))
+            )
+        }
+      },
+      test("keeps a programmatic baseUrl's query parameters and fragment out of a transport error") {
+        val credentialed = GiteaConfig.anonymous(uri"https://gitea.example/root?access_token=secret#frag_secret")
+        val backend = taskStub.whenAnyRequest.thenRespondF { request =>
+          ZIO.fail(new SttpClientException.ConnectException(request, new java.net.ConnectException("refused")))
+        }
+
+        GiteaRequestExecutor(backend, maxRetries = 0).send(GiteaRequests.currentUser(credentialed)).either.map {
+          result =>
+            val error = result.swap.toOption
+            val causeClass = error.collect { case GiteaError.TransportError(cause) => cause.getClass }
+            assertTrue(
+              causeClass == Some(classOf[SttpClientException.ConnectException]),
+              error.exists(_.message.contains("gitea.example")),
+              !error.exists(_.message.contains("access_token")),
+              !error.exists(_.message.contains("secret")),
+              !error.exists(_.message.contains("frag_secret")),
+              !error.exists(_.toString.contains("secret")),
+              !error.exists(_.toString.contains("frag_secret"))
             )
         }
       },

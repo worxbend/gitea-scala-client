@@ -39,6 +39,8 @@ trait Gitea4sModule extends ScalaModule:
 
   def extraTestMvnDeps = Seq.empty[Dep]
 
+  def isolatedTestClasses = Set.empty[String]
+
   def scalacOptions = Seq(
     "-deprecation",
     "-feature",
@@ -64,6 +66,21 @@ trait Gitea4sModule extends ScalaModule:
     def mvnDeps = Seq(Deps.zioTest, Deps.zioTestSbt) ++ Gitea4sModule.this.extraTestMvnDeps
 
     def testFramework = "zio.test.sbt.ZTestFramework"
+
+    override def testForkGrouping = Task {
+      val discovered = discoveredTestClasses()
+      val isolated = Gitea4sModule.this.isolatedTestClasses
+      if isolated.isEmpty then Seq(discovered)
+      else
+        val (isolatedFound, shared) = discovered.partition(isolated.contains)
+        val missing = isolated -- isolatedFound.toSet
+        if missing.nonEmpty then
+          throw new Exception(
+            s"Configured isolatedTestClasses not discovered in ${moduleSegments.render}: ${missing.toSeq.sorted.mkString(", ")}"
+          )
+        val isolatedGroups = isolatedFound.sorted.map(Seq(_))
+        if shared.nonEmpty then shared +: isolatedGroups else isolatedGroups
+    }
 
 trait PublishableGitea4sModule extends Gitea4sModule, SonatypeCentralPublishModule:
   def publishVersion = Versions.library
@@ -102,6 +119,13 @@ object client extends PublishableGitea4sModule:
   def moduleDeps = Seq(core)
 
   def extraTestMvnDeps = Seq(Deps.sttpZio)
+
+  // These specs mutate the JVM-wide default Locale (`tr-TR`), so each runs in
+  // its own forked JVM away from concurrent sibling suites.
+  def isolatedTestClasses = Set(
+    "io.worxbend.gitea4s.GiteaConfigSpec",
+    "io.worxbend.gitea4s.http.GiteaDownloadRequestRedactionSpec"
+  )
 
   def mvnDeps = Seq(Deps.sttpCore, Deps.typesafeConfig)
 

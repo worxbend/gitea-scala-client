@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s
 
+import io.worxbend.gitea4s.internal.http.UriSanitization
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
 
@@ -78,7 +79,7 @@ private[gitea4s] object GiteaConfigParsing:
       .left
       .map(_ => invalid)
       .filterOrElse(isHttpBaseUrl, invalid)
-      .map(stripUserInfo)
+      .map(UriSanitization.stripBaseUrlCredentials)
 
   /** Whether `uri` is absolute, names a host, and uses the `http` or `https` scheme. */
   def isHttpBaseUrl(uri: Uri): Boolean =

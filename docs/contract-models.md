@@ -1366,7 +1366,7 @@ Value: list of string.
 
 ## `NodeInfo`
 
-- `metadata` — object (optional)
+- `metadata` — unspecified JSON value (optional)
 - `openRegistrations` — boolean (optional)
 - `protocols` — list of string (optional)
 - `services` — `contract.NodeInfoServices` (optional)

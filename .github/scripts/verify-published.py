@@ -8,6 +8,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import ssl
 import sys
 import time
 import urllib.error
@@ -60,14 +61,20 @@ def _download_with_retry(request: urllib.request.Request, deadline: float) -> by
             with urllib.request.urlopen(request, timeout=30) as response:
                 return response.read()
         except urllib.error.HTTPError as error:
+            error.close()
             if error.code not in TRANSIENT_HTTP_CODES:
                 raise
             delay = _retry_delay(deadline)
             if delay <= 0:
                 raise
-            error.close()
             time.sleep(delay)
-        except (urllib.error.URLError, TimeoutError, http.client.HTTPException):
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            http.client.HTTPException,
+            ConnectionError,
+            ssl.SSLError,
+        ):
             delay = _retry_delay(deadline)
             if delay <= 0:
                 raise

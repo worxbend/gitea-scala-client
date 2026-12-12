@@ -508,6 +508,16 @@ object GiteaConfigSpec extends ZIOSpecDefault:
 
         assertTrue(result.map(_.baseUrl.toString) == Right("https://gitea.example/root"))
       },
+      test("strips query parameters and fragment from the base URL in both readers") {
+        val raw = "https://alice:hunter2@gitea.example/root?access_token=secret#frag_secret"
+        val envResult = GiteaConfig.fromEnv(Map(GiteaConfig.Env.url -> raw))
+        val hoconResult = GiteaConfig.fromTypesafeString(s"""gitea4s.url = "$raw"""")
+
+        assertTrue(
+          envResult.map(_.baseUrl.toString) == Right("https://gitea.example/root"),
+          hoconResult.map(_.baseUrl.toString) == Right("https://gitea.example/root")
+        )
+      },
       test("does not echo HOCON source text when parsing fails") {
         // The offending text in a syntax error is frequently the credential
         // itself: a missing `=` after `token` puts the token into the message.
@@ -650,19 +660,30 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           !hoconToken.left.toOption.exists(_.message.contains("tok-\u4e2d"))
         )
       },
-      test("accepts in-range Long values from ConfigFactory.parseMap and rejects unresolved Config without throwing") {
-        val mapConfig = com.typesafe.config.ConfigFactory.parseMap(
+      test("accepts in-range Long values from ConfigFactory.parseMap and rejects unresolved Config consistently") {
+        val mapConfig = ConfigFactory.parseMap(
           java.util.Map.of(
             "gitea4s",
             java.util.Map.of("url", "https://gitea.example", "page-size", java.lang.Long.valueOf(25L))
           )
         )
-        val unresolved = com.typesafe.config.ConfigFactory.parseString(
+        val unresolvedTimeout = ConfigFactory.parseString(
           """gitea4s { url = "https://gitea.example", timeout = ${UNSET_VAR_FOR_TEST} }"""
+        )
+        val unresolvedPageSize = ConfigFactory.parseString(
+          """gitea4s { url = "https://gitea.example", page-size = ${UNSET_VAR_FOR_TEST} }"""
+        )
+        val unresolvedMaxRetries = ConfigFactory.parseString(
+          """gitea4s { url = "https://gitea.example", max-retries = ${UNSET_VAR_FOR_TEST} }"""
         )
         assertTrue(
           GiteaConfig.fromTypesafeConfig(mapConfig).map(_.pageSize) == Right(25),
-          GiteaConfig.fromTypesafeConfig(unresolved).isLeft
+          GiteaConfig.fromTypesafeConfig(unresolvedTimeout) ==
+            Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", "must be resolved before reading")),
+          GiteaConfig.fromTypesafeConfig(unresolvedPageSize) ==
+            Left(GiteaConfigError.InvalidConfig("gitea4s.page-size", "must be resolved before reading")),
+          GiteaConfig.fromTypesafeConfig(unresolvedMaxRetries) ==
+            Left(GiteaConfigError.InvalidConfig("gitea4s.max-retries", "must be resolved before reading"))
         )
       },
       test("rejects overflowing HOCON durations and fractional ints while treating blank strings as absent") {

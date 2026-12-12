@@ -62,8 +62,8 @@ object GiteaClient:
   /** Builds a client that sends every request through `backend`.
     *
     * The caller owns `backend` and closes it; the client never does. Building
-    * the client sends nothing. Every operation returns a lazy `IO` that
-    * performs its request only when run and fails with
+    * the client sends nothing. Every operation returns a lazy `IO` or `ZStream`
+    * that performs its request(s) only when run and fails with
     * [[io.worxbend.gitea4s.error.GiteaError]].
     */
   def fromBackend(config: GiteaConfig, backend: Backend[Task]): GiteaClient =

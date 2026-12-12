@@ -60,7 +60,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PATCH `/admin/actions/runners/{runner_id}`** — ``client.actions.updateAdminRunner(runnerId: String, body: contract.EditActionRunnerOption): IO[GiteaError, contract.ActionRunner]``
 
 - `runner_id` (path, required, string): id of the runner
-- `body` (body, optional, `contract.EditActionRunnerOption`)
+- `body` (body, required, `contract.EditActionRunnerOption`)
 - HTTP 200: `#/responses/Runner`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
@@ -136,7 +136,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `org` (path, required, string): name of the organization
 - `runner_id` (path, required, string): id of the runner
-- `body` (body, optional, `contract.EditActionRunnerOption`)
+- `body` (body, required, `contract.EditActionRunnerOption`)
 - HTTP 200: `#/responses/Runner`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
@@ -174,7 +174,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `org` (path, required, string): name of organization
 - `secretname` (path, required, string): name of the secret
-- `body` (body, optional, `contract.CreateOrUpdateSecretOption`)
+- `body` (body, required, `contract.CreateOrUpdateSecretOption`)
 - HTTP 201: `description: response when creating a secret`
 - HTTP 204: `description: response when updating a secret`
 - HTTP 400: `#/responses/error`
@@ -217,7 +217,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `org` (path, required, string): name of the organization
 - `variablename` (path, required, string): name of the variable
-- `body` (body, optional, `contract.UpdateVariableOption`)
+- `body` (body, required, `contract.UpdateVariableOption`)
 - HTTP 201: `description: response when updating an org-level variable`
 - HTTP 204: `description: response when updating an org-level variable`
 - HTTP 400: `#/responses/error`
@@ -229,7 +229,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `org` (path, required, string): name of the organization
 - `variablename` (path, required, string): name of the variable
-- `body` (body, optional, `contract.CreateVariableOption`)
+- `body` (body, required, `contract.CreateVariableOption`)
 - HTTP 201: `description: successfully created the org-level variable`
 - HTTP 400: `#/responses/error`
 - HTTP 409: `description: variable name already exists.`
@@ -366,7 +366,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `runner_id` (path, required, string): id of the runner
-- `body` (body, optional, `contract.EditActionRunnerOption`)
+- `body` (body, required, `contract.EditActionRunnerOption`)
 - HTTP 200: `#/responses/Runner`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
@@ -502,7 +502,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repository
 - `repo` (path, required, string): name of the repository
 - `secretname` (path, required, string): name of the secret
-- `body` (body, optional, `contract.CreateOrUpdateSecretOption`)
+- `body` (body, required, `contract.CreateOrUpdateSecretOption`)
 - HTTP 201: `description: response when creating a secret`
 - HTTP 204: `description: response when updating a secret`
 - HTTP 400: `#/responses/error`
@@ -564,7 +564,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `variablename` (path, required, string): name of the variable
-- `body` (body, optional, `contract.UpdateVariableOption`)
+- `body` (body, required, `contract.UpdateVariableOption`)
 - HTTP 201: `description: response when updating a repo-level variable`
 - HTTP 204: `description: response when updating a repo-level variable`
 - HTTP 400: `#/responses/error`
@@ -577,7 +577,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `variablename` (path, required, string): name of the variable
-- `body` (body, optional, `contract.CreateVariableOption`)
+- `body` (body, required, `contract.CreateVariableOption`)
 - HTTP 201: `description: response when creating a repo-level variable`
 - HTTP 400: `#/responses/error`
 - HTTP 409: `description: variable name already exists.`
@@ -643,7 +643,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `workflow_id` (path, required, string): id of the workflow
-- `body` (body, optional, `contract.CreateActionWorkflowDispatch`)
+- `body` (body, required, `contract.CreateActionWorkflowDispatch`)
 - `return_run_details` (query, optional, boolean): Whether the response should include the workflow run ID and URLs.
 - `scoped_workflow_source_repo_id` (query, optional, integer): For a scoped workflow, the ID of the source repository providing it; omit or 0 for a repo-level workflow.
 - HTTP 200: `#/responses/RunDetails`
@@ -719,7 +719,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PATCH `/user/actions/runners/{runner_id}`** — ``client.actions.updateUserRunner(runnerId: String, body: contract.EditActionRunnerOption): IO[GiteaError, contract.ActionRunner]``
 
 - `runner_id` (path, required, string): id of the runner
-- `body` (body, optional, `contract.EditActionRunnerOption`)
+- `body` (body, required, `contract.EditActionRunnerOption`)
 - HTTP 200: `#/responses/Runner`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
@@ -745,7 +745,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PUT `/user/actions/secrets/{secretname}`** — ``client.actions.updateUserSecret(secretname: String, body: contract.CreateOrUpdateSecretOption): IO[GiteaError, Unit]``
 
 - `secretname` (path, required, string): name of the secret
-- `body` (body, optional, `contract.CreateOrUpdateSecretOption`)
+- `body` (body, required, `contract.CreateOrUpdateSecretOption`)
 - HTTP 201: `description: response when creating a secret`
 - HTTP 204: `description: response when updating a secret`
 - HTTP 400: `#/responses/error`
@@ -784,7 +784,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PUT `/user/actions/variables/{variablename}`** — ``client.actions.updateUserVariable(variablename: String, body: contract.UpdateVariableOption): IO[GiteaError, Unit]``
 
 - `variablename` (path, required, string): name of the variable
-- `body` (body, optional, `contract.UpdateVariableOption`)
+- `body` (body, required, `contract.UpdateVariableOption`)
 - HTTP 201: `description: response when updating a variable`
 - HTTP 204: `description: response when updating a variable`
 - HTTP 400: `#/responses/error`
@@ -795,7 +795,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/user/actions/variables/{variablename}`** — ``client.actions.createUserVariable(variablename: String, body: contract.CreateVariableOption): IO[GiteaError, Unit]``
 
 - `variablename` (path, required, string): name of the variable
-- `body` (body, optional, `contract.CreateVariableOption`)
+- `body` (body, required, `contract.CreateVariableOption`)
 - HTTP 201: `description: successfully created the user-level variable`
 - HTTP 400: `#/responses/error`
 - HTTP 409: `description: variable name already exists.`
@@ -892,7 +892,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
-- `type` (query, optional, string): system, default or both kinds of webhooks
+- `type` (query, optional, `contract.AdminHookType`): system, default or both kinds of webhooks
 - HTTP 200: `#/responses/HookList`
 
 ### `adminCreateHook`
@@ -921,7 +921,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PATCH `/admin/hooks/{id}`** — ``client.admin.adminEditHook(id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]``
 
 - `id` (path, required, integer): id of the hook to update
-- `body` (body, optional, `contract.EditHookOption`)
+- `body` (body, required, `contract.EditHookOption`)
 - HTTP 200: `#/responses/Hook`
 
 ### `adminGetAllOrgs`
@@ -987,7 +987,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/admin/users`** — ``client.admin.adminCreateUser(body: contract.CreateUserOption): IO[GiteaError, contract.User]``
 
-- `body` (body, optional, `contract.CreateUserOption`)
+- `body` (body, required, `contract.CreateUserOption`)
 - HTTP 201: `#/responses/User`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`
@@ -1009,7 +1009,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PATCH `/admin/users/{username}`** — ``client.admin.adminEditUser(username: String, body: contract.EditUserOption): IO[GiteaError, contract.User]``
 
 - `username` (path, required, string): username of the user whose data is to be edited
-- `body` (body, optional, `contract.EditUserOption`)
+- `body` (body, required, `contract.EditUserOption`)
 - HTTP 200: `#/responses/User`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`
@@ -1028,7 +1028,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/admin/users/{username}/badges`** — ``client.admin.adminAddUserBadges(username: String, body: contract.UserBadgeOption): IO[GiteaError, Unit]``
 
 - `username` (path, required, string): username of the user to whom a badge is to be added
-- `body` (body, optional, `contract.UserBadgeOption`)
+- `body` (body, required, `contract.UserBadgeOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 403: `#/responses/forbidden`
 
@@ -1037,7 +1037,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **DELETE `/admin/users/{username}/badges`** — ``client.admin.adminDeleteUserBadges(username: String, body: contract.UserBadgeOption): IO[GiteaError, Unit]``
 
 - `username` (path, required, string): username of the user whose badge is to be deleted
-- `body` (body, optional, `contract.UserBadgeOption`)
+- `body` (body, required, `contract.UserBadgeOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 422: `#/responses/validationError`
@@ -1047,7 +1047,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/admin/users/{username}/keys`** — ``client.admin.adminCreatePublicKey(username: String, body: contract.CreateKeyOption): IO[GiteaError, contract.PublicKey]``
 
 - `username` (path, required, string): username of the user who is to receive a public key
-- `key` (body, optional, `contract.CreateKeyOption`)
+- `key` (body, required, `contract.CreateKeyOption`)
 - HTTP 201: `#/responses/PublicKey`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 422: `#/responses/validationError`
@@ -1143,7 +1143,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/markdown`** — ``client.catalog.renderMarkdown(body: contract.MarkdownOption): IO[GiteaError, String]``
 
-- `body` (body, optional, `contract.MarkdownOption`)
+- `body` (body, required, `contract.MarkdownOption`)
 - HTTP 200: `#/responses/MarkdownRender`
 - HTTP 422: `#/responses/validationError`
 
@@ -1159,7 +1159,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/markup`** — ``client.catalog.renderMarkup(body: contract.MarkupOption): IO[GiteaError, String]``
 
-- `body` (body, optional, `contract.MarkupOption`)
+- `body` (body, required, `contract.MarkupOption`)
 - HTTP 200: `#/responses/MarkupRender`
 - HTTP 422: `#/responses/validationError`
 
@@ -1230,7 +1230,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `repo` (path, required, string): name of the repo
 - `all` (query, optional, boolean): If true, show notifications marked as read. Default value is false
 - `status-types` (query, optional, list of string): Show notifications with the provided status types. Options are: unread, read and/or pinned. Defaults to unread & pinned
-- `subject-type` (query, optional, list of string): filter notifications by subject type
+- `subject-type` (query, optional, list of `contract.NotificationSubjectType`): filter notifications by subject type
 - `since` (query, optional, timestamp): Only show notifications updated after the given time. This is a timestamp in RFC 3339 format
 - `before` (query, optional, timestamp): Only show notifications updated before the given time. This is a timestamp in RFC 3339 format
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1301,7 +1301,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/orgs/{org}/avatar`** — ``client.orgs.orgUpdateAvatar(org: String, body: contract.UpdateUserAvatarOption): IO[GiteaError, Unit]``
 
 - `org` (path, required, string): name of the organization
-- `body` (body, optional, `contract.UpdateUserAvatarOption`)
+- `body` (body, required, `contract.UpdateUserAvatarOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
 
@@ -1395,7 +1395,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the hook to update
-- `body` (body, optional, `contract.EditHookOption`)
+- `body` (body, required, `contract.EditHookOption`)
 - HTTP 200: `#/responses/Hook`
 - HTTP 404: `#/responses/notFound`
 
@@ -1414,7 +1414,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/orgs/{org}/labels`** — ``client.orgs.orgCreateLabel(org: String, body: contract.CreateLabelOption): IO[GiteaError, contract.Label]``
 
 - `org` (path, required, string): name of the organization
-- `body` (body, optional, `contract.CreateLabelOption`)
+- `body` (body, required, `contract.CreateLabelOption`)
 - HTTP 201: `#/responses/Label`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -1443,7 +1443,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the label to edit
-- `body` (body, optional, `contract.EditLabelOption`)
+- `body` (body, required, `contract.EditLabelOption`)
 - HTTP 200: `#/responses/Label`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -1521,7 +1521,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/orgs/{org}/teams`** — ``client.orgs.orgCreateTeam(org: String, body: contract.CreateTeamOption): IO[GiteaError, contract.Team]``
 
 - `org` (path, required, string): name of the organization
-- `body` (body, optional, `contract.CreateTeamOption`)
+- `body` (body, required, `contract.CreateTeamOption`)
 - HTTP 201: `#/responses/Team`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -1547,7 +1547,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the packages
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
-- `type` (query, optional, string): package type filter
+- `type` (query, optional, `contract.PackageType`): package type filter
 - `q` (query, optional, string): name filter
 - HTTP 200: `#/responses/PackageList`
 - HTTP 404: `#/responses/notFound`
@@ -1644,11 +1644,11 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **GET `/repos/issues/search`** — ``client.issues.issueSearchIssues(state: Option[contract.IssueSearchState] = None, labels: Option[String] = None, milestones: Option[String] = None, q: Option[String] = None, `type`: Option[contract.IssueSearchType] = None, since: Option[Instant] = None, before: Option[Instant] = None, assigned: Option[Boolean] = None, created: Option[Boolean] = None, mentioned: Option[Boolean] = None, reviewRequested: Option[Boolean] = None, reviewed: Option[Boolean] = None, owner: Option[String] = None, createdBy: Option[String] = None, team: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Issue]]``
 
-- `state` (query, optional, string): State of the issue
+- `state` (query, optional, `contract.IssueSearchState`): State of the issue
 - `labels` (query, optional, string): Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent labels are discarded.
 - `milestones` (query, optional, string): Comma-separated list of milestone names. Fetch only issues that have any of these milestones. Non existent milestones are discarded.
 - `q` (query, optional, string): Search string
-- `type` (query, optional, string): Filter by issue type
+- `type` (query, optional, `contract.IssueSearchType`): Filter by issue type
 - `since` (query, optional, timestamp): Only show issues updated after the given time (RFC 3339 format)
 - `before` (query, optional, timestamp): Only show issues updated before the given time (RFC 3339 format)
 - `assigned` (query, optional, boolean): Filter issues or pulls assigned to the authenticated user
@@ -1706,7 +1706,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the comment
 - `attachment_id` (path, required, integer): id of the attachment to edit
-- `body` (body, optional, `contract.EditAttachmentOptions`)
+- `body` (body, required, `contract.EditAttachmentOptions`)
 - HTTP 201: `#/responses/Attachment`
 - HTTP 404: `#/responses/error`
 - HTTP 422: `#/responses/validationError`
@@ -1753,7 +1753,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `repo` (path, required, string): name of the repo
 - `index` (path, required, integer): index of the issue
 - `attachment_id` (path, required, integer): id of the attachment to edit
-- `body` (body, optional, `contract.EditAttachmentOptions`)
+- `body` (body, required, `contract.EditAttachmentOptions`)
 - HTTP 201: `#/responses/Attachment`
 - HTTP 404: `#/responses/error`
 - HTTP 422: `#/responses/validationError`
@@ -1779,7 +1779,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `repo` (path, required, string): name of the repo
 - `index` (path, required, integer): this parameter is ignored
 - `id` (path, required, integer): id of the comment to edit
-- `body` (body, optional, `contract.EditIssueCommentOption`)
+- `body` (body, required, `contract.EditIssueCommentOption`)
 - HTTP 200: `#/responses/Comment`
 - HTTP 204: `#/responses/empty`
 - HTTP 403: `#/responses/forbidden`
@@ -1838,7 +1838,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/repos/migrate`** — ``client.repos.repoMigrate(body: contract.MigrateRepoOptions): IO[GiteaError, contract.Repository]``
 
-- `body` (body, optional, `contract.MigrateRepoOptions`)
+- `body` (body, required, `contract.MigrateRepoOptions`)
 - HTTP 201: `#/responses/Repository`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 409: `description: The repository with the same name already exists.`
@@ -1886,7 +1886,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.UpdateRepoAvatarOption`)
+- `body` (body, required, `contract.UpdateRepoAvatarOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
 
@@ -1906,7 +1906,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `collaborator` (path, required, string): username of the user to add or update as a collaborator
-- `body` (body, optional, `contract.AddCollaboratorOption`)
+- `body` (body, required, `contract.AddCollaboratorOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 404: `#/responses/notFound`
@@ -1950,7 +1950,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `basehead` (path, required, string): compare two refs as `base...head` (or `base..head`); refs may be branches, tags, full or short SHAs (including branch names that contain slashes), optionally with a `^` or `~N` revision suffix.
-- `output` (query, optional, string): return the raw comparison as `diff` or `patch` instead of JSON
+- `output` (query, optional, `contract.CompareOutput`): return the raw comparison as `diff` or `patch` instead of JSON
 - HTTP 200: `#/responses/Compare`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
@@ -2096,7 +2096,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateHookOption`)
+- `body` (body, required, `contract.CreateHookOption`)
 - HTTP 201: `#/responses/Hook`
 - HTTP 404: `#/responses/notFound`
 
@@ -2127,7 +2127,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): index of the hook
-- `body` (body, optional, `contract.EditHookOption`)
+- `body` (body, required, `contract.EditHookOption`)
 - HTTP 200: `#/responses/Hook`
 - HTTP 404: `#/responses/notFound`
 
@@ -2188,7 +2188,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateKeyOption`)
+- `body` (body, required, `contract.CreateKeyOption`)
 - HTTP 201: `#/responses/DeployKey`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -2231,7 +2231,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateLabelOption`)
+- `body` (body, required, `contract.CreateLabelOption`)
 - HTTP 201: `#/responses/Label`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -2263,7 +2263,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the label to edit
-- `body` (body, optional, `contract.EditLabelOption`)
+- `body` (body, required, `contract.EditLabelOption`)
 - HTTP 200: `#/responses/Label`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -2283,7 +2283,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.MergeUpstreamRequest`)
+- `body` (body, required, `contract.MergeUpstreamRequest`)
 - HTTP 200: `#/responses/MergeUpstreamResponse`
 - HTTP 400: `#/responses/error`
 - HTTP 404: `#/responses/notFound`
@@ -2307,7 +2307,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateMilestoneOption`)
+- `body` (body, required, `contract.CreateMilestoneOption`)
 - HTTP 201: `#/responses/Milestone`
 - HTTP 404: `#/responses/notFound`
 
@@ -2338,7 +2338,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, string): the milestone to edit, identified by ID and if not available by name
-- `body` (body, optional, `contract.EditMilestoneOption`)
+- `body` (body, required, `contract.EditMilestoneOption`)
 - HTTP 200: `#/responses/Milestone`
 - HTTP 404: `#/responses/notFound`
 
@@ -2371,7 +2371,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreatePushMirrorOption`)
+- `body` (body, required, `contract.CreatePushMirrorOption`)
 - HTTP 200: `#/responses/PushMirror`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`
@@ -2454,7 +2454,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateTagOption`)
+- `body` (body, required, `contract.CreateTagOption`)
 - HTTP 200: `#/responses/Tag`
 - HTTP 404: `#/responses/notFound`
 - HTTP 405: `#/responses/empty`
@@ -2536,7 +2536,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.RepoTopicOptions`)
+- `body` (body, required, `contract.RepoTopicOptions`)
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/invalidTopicsError`
@@ -2569,7 +2569,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateWikiPageOptions`)
+- `body` (body, required, `contract.CreateWikiPageOptions`)
 - HTTP 201: `#/responses/WikiPage`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`
@@ -2605,7 +2605,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `pageName` (path, required, string): name of the page
-- `body` (body, optional, `contract.CreateWikiPageOptions`)
+- `body` (body, required, `contract.CreateWikiPageOptions`)
 - HTTP 200: `#/responses/WikiPage`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`
@@ -2640,7 +2640,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `template_owner` (path, required, string): owner of the template repository
 - `template_repo` (path, required, string): name of the template repository
-- `body` (body, optional, `contract.GenerateRepoOption`)
+- `body` (body, required, `contract.GenerateRepoOption`)
 - HTTP 201: `#/responses/Repository`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 404: `#/responses/notFound`
@@ -2655,7 +2655,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
-- `body` (body, optional, `contract.CreateReleaseOption`)
+- `body` (body, required, `contract.CreateReleaseOption`)
 - HTTP 201: `#/responses/Release`
 - HTTP 404: `#/responses/notFound`
 - HTTP 409: `#/responses/error`
@@ -2690,7 +2690,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the release to edit
-- `body` (body, optional, `contract.EditReleaseOption`)
+- `body` (body, required, `contract.EditReleaseOption`)
 - HTTP 200: `#/responses/Release`
 - HTTP 404: `#/responses/notFound`
 
@@ -2713,7 +2713,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the release
 - `attachment_id` (path, required, integer): id of the attachment to edit
-- `body` (body, optional, `contract.EditAttachmentOptions`)
+- `body` (body, required, `contract.EditAttachmentOptions`)
 - HTTP 201: `#/responses/Attachment`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -2755,7 +2755,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PATCH `/teams/{id}`** — ``client.teams.orgEditTeam(id: Int, body: contract.EditTeamOption): IO[GiteaError, contract.Team]``
 
 - `id` (path, required, integer): id of the team to edit
-- `body` (body, optional, `contract.EditTeamOption`)
+- `body` (body, required, `contract.EditTeamOption`)
 - HTTP 200: `#/responses/Team`
 - HTTP 404: `#/responses/notFound`
 
@@ -2898,7 +2898,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/user/avatar`** — ``client.users.userUpdateAvatar(body: contract.UpdateUserAvatarOption): IO[GiteaError, Unit]``
 
-- `body` (body, optional, `contract.UpdateUserAvatarOption`)
+- `body` (body, required, `contract.UpdateUserAvatarOption`)
 - HTTP 204: `#/responses/empty`
 
 ### `userDeleteAvatar`
@@ -2952,7 +2952,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/user/emails`** — ``client.users.userAddEmail(body: contract.CreateEmailOption): IO[GiteaError, Chunk[contract.Email]]``
 
-- `body` (body, optional, `contract.CreateEmailOption`)
+- `body` (body, required, `contract.CreateEmailOption`)
 - HTTP 201: `#/responses/EmailList`
 - HTTP 422: `#/responses/validationError`
 
@@ -2960,7 +2960,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **DELETE `/user/emails`** — ``client.users.userDeleteEmail(body: contract.DeleteEmailOption): IO[GiteaError, Unit]``
 
-- `body` (body, optional, `contract.DeleteEmailOption`)
+- `body` (body, required, `contract.DeleteEmailOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
 
@@ -3032,7 +3032,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/user/gpg_keys`** — ``client.users.userCurrentPostGPGKey(body: contract.CreateGPGKeyOption): IO[GiteaError, contract.GPGKey]``
 
-- `Form` (body, optional, `contract.CreateGPGKeyOption`)
+- `Form` (body, required, `contract.CreateGPGKeyOption`)
 - HTTP 201: `#/responses/GPGKey`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`
@@ -3088,7 +3088,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **PATCH `/user/hooks/{id}`** — ``client.users.userEditHook(id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]``
 
 - `id` (path, required, integer): id of the hook to update
-- `body` (body, optional, `contract.EditHookOption`)
+- `body` (body, required, `contract.EditHookOption`)
 - HTTP 200: `#/responses/Hook`
 
 ### `userCurrentListKeys`
@@ -3104,7 +3104,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/user/keys`** — ``client.users.userCurrentPostKey(body: contract.CreateKeyOption): IO[GiteaError, contract.PublicKey]``
 
-- `body` (body, optional, `contract.CreateKeyOption`)
+- `body` (body, required, `contract.CreateKeyOption`)
 - HTTP 201: `#/responses/PublicKey`
 - HTTP 422: `#/responses/validationError`
 
@@ -3152,7 +3152,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **PATCH `/user/settings`** — ``client.users.updateUserSettings(body: contract.UserSettingsOptions): IO[GiteaError, contract.UserSettings]``
 
-- `body` (body, optional, `contract.UserSettingsOptions`)
+- `body` (body, required, `contract.UserSettingsOptions`)
 - HTTP 200: `#/responses/UserSettings`
 
 ### `userCurrentListStarred`
@@ -3326,7 +3326,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/users/{username}/tokens`** — ``client.users.userCreateToken(username: String, body: contract.CreateAccessTokenOption): IO[GiteaError, contract.AccessToken]``
 
 - `username` (path, required, string): username of the user whose token is to be created
-- `body` (body, optional, `contract.CreateAccessTokenOption`)
+- `body` (body, required, `contract.CreateAccessTokenOption`)
 - HTTP 201: `#/responses/AccessToken`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`

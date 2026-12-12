@@ -269,10 +269,11 @@ object GiteaRequestExecutor:
   private def outcomeOf(exit: Exit[GiteaError, ?]): Option[RequestOutcome] =
     exit match
       case Exit.Success(_) => Some(RequestOutcome.Success)
-      case Exit.Failure(cause) =>
+      case Exit.Failure(cause) if !cause.isInterrupted =>
         cause.failureOption
           .map(RequestOutcome.Failure.apply)
           .orElse(cause.dieOption.map(defect => RequestOutcome.Failure(GiteaError.TransportError(defect))))
+      case Exit.Failure(_) => None
 
   private def attemptTimedOut(after: Duration): GiteaError =
     GiteaError.TransportError(new AttemptTimedOut(s"Gitea request attempt exceeded its time budget of $after"))

@@ -27,6 +27,9 @@ import zio.stream.ZStream
   * response; they do not follow further pages.
   */
 trait ReleasesApi extends ReleasesOperations:
+  /** Uploads an attachment to release `id` (`id` is the release ID, corresponding to `releaseId` on [[assets]] and
+    * [[asset]]).
+    */
   def createAttachment(
       owner: String,
       repo: String,

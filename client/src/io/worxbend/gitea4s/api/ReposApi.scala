@@ -294,6 +294,11 @@ trait ReposApi extends ReposOperations:
 
   def branchProtection(owner: String, repo: String, name: String): IO[GiteaError, BranchProtection]
 
+  /** Fetches the combined commit status for `ref`.
+    *
+    * Issues one request returning a single [[CombinedStatus]] despite `params` (`CombinedStatusParams`) accepting
+    * `page` and `limit`; it does not follow further pages (see [[statusesByRef]] for a paginated `ZStream`).
+    */
   def combinedStatusByRef(
       owner: String,
       repo: String,

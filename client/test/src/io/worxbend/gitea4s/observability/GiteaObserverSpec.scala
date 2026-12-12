@@ -309,23 +309,40 @@ object GiteaObserverSpec extends ZIOSpecDefault:
         yield assertTrue(exit.isInterrupted, !rightInvoked)
       },
       test("logging and metrics survive Duration.Infinity, overflow boundary, and negative duration/attempts without throwing") {
+        val extremeEndpoint = GiteaEndpoint("GET", "/custom/extreme-duration", "customExtremeDurationOp", Nil, "")
         val extremeEvent = RequestEvent(
-          endpoint = retriedSuccess.endpoint,
+          endpoint = extremeEndpoint,
           duration = zio.Duration.Infinity,
           outcome = RequestOutcome.Success,
           status = Some(200),
           attempts = -3
         )
-        val overflowBoundaryEvent = extremeEvent.copy(duration = java.time.Duration.ofSeconds(Long.MaxValue / 1000L, 900_000_000L))
+        val overflowBoundaryEvent =
+          extremeEvent.copy(duration = java.time.Duration.ofSeconds(Long.MaxValue / 1000L, 900_000_000L))
         val negativeEvent = extremeEvent.copy(duration = zio.Duration.fromMillis(-50L))
+        val tags = metricTags(extremeEvent, "success")
+
         for
+          before <- readMetrics(tags)
           _ <- GiteaObserver.logging.onComplete(extremeEvent)
           _ <- GiteaObserver.metrics.onComplete(extremeEvent)
           _ <- GiteaObserver.logging.onComplete(overflowBoundaryEvent)
           _ <- GiteaObserver.metrics.onComplete(overflowBoundaryEvent)
           _ <- GiteaObserver.logging.onComplete(negativeEvent)
           _ <- GiteaObserver.metrics.onComplete(negativeEvent)
-        yield assertCompletes
+          debugLines <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Debug).map(_.message()))
+          after <- readMetrics(tags)
+        yield assertTrue(
+          debugLines == Chunk(
+            s"gitea4s GET /custom/extreme-duration (customExtremeDurationOp) succeeded in ${zio.Duration.Infinity.toMillis}ms",
+            s"gitea4s GET /custom/extreme-duration (customExtremeDurationOp) succeeded in ${Long.MaxValue}ms",
+            "gitea4s GET /custom/extreme-duration (customExtremeDurationOp) succeeded in 0ms"
+          ),
+          debugLines.forall(!_.contains("after -3 attempts")),
+          after.requests - before.requests == 3.0,
+          after.attempts - before.attempts == 0.0,
+          after.durationCount - before.durationCount == 3L
+        )
       },
       test("a defecting observer never breaks the underlying request") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)

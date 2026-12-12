@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import ssl
 import sys
 import tempfile
 import unittest
@@ -107,6 +108,22 @@ class _FakeResponse:
         return self
 
     def __exit__(self, *_args):
+        return False
+
+
+class _FailingReadResponse:
+    def __init__(self, error: BaseException):
+        self._error = error
+        self.exited = False
+
+    def read(self) -> bytes:
+        raise self._error
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.exited = True
         return False
 
 
@@ -262,29 +279,41 @@ class PublishedArtifactsTest(unittest.TestCase):
         self.assertEqual(sleep_mock.call_args_list, [call(5), call(2.5)])
 
     def test_main_fails_immediately_on_403(self):
-        err_403 = urllib.error.HTTPError(f'{verify.CENTRAL}/x', 403, 'Forbidden', {}, io.BytesIO(b'denied'))
+        fp_403 = io.BytesIO(b'denied')
+        err_403 = urllib.error.HTTPError(f'{verify.CENTRAL}/x', 403, 'Forbidden', {}, fp_403)
         self.addCleanup(err_403.close)
-        with self._patched_main(
-            verify.CENTRAL,
-            urlopen_side_effect=[err_403],
-            monotonic_side_effect=[100.0],
-        ) as (urlopen_mock, sleep_mock):
+        with (
+            patch.object(err_403, 'close', wraps=err_403.close) as close_mock,
+            self._patched_main(
+                verify.CENTRAL,
+                urlopen_side_effect=[err_403],
+                monotonic_side_effect=[100.0],
+            ) as (urlopen_mock, sleep_mock),
+        ):
             with self.assertRaises(urllib.error.HTTPError) as raised:
                 verify.main()
+        close_mock.assert_called_once_with()
+        self.assertTrue(fp_403.closed)
         self.assertEqual(raised.exception.code, 403)
         self.assertEqual(urlopen_mock.call_count, 1)
         sleep_mock.assert_not_called()
 
     def test_main_fails_on_deadline_exhaustion_for_http_and_url_errors(self):
-        err_503 = urllib.error.HTTPError(f'{verify.CENTRAL}/x', 503, 'Unavailable', {}, io.BytesIO(b'busy'))
+        fp_503 = io.BytesIO(b'busy')
+        err_503 = urllib.error.HTTPError(f'{verify.CENTRAL}/x', 503, 'Unavailable', {}, fp_503)
         self.addCleanup(err_503.close)
-        with self._patched_main(
-            verify.CENTRAL,
-            urlopen_side_effect=[err_503],
-            monotonic_side_effect=[100.0, 1000.0],
-        ) as (urlopen_mock, sleep_mock):
+        with (
+            patch.object(err_503, 'close', wraps=err_503.close) as close_mock,
+            self._patched_main(
+                verify.CENTRAL,
+                urlopen_side_effect=[err_503],
+                monotonic_side_effect=[100.0, 1000.0],
+            ) as (urlopen_mock, sleep_mock),
+        ):
             with self.assertRaises(urllib.error.HTTPError) as raised:
                 verify.main()
+        close_mock.assert_called_once_with()
+        self.assertTrue(fp_503.closed)
         self.assertEqual(raised.exception.code, 503)
         self.assertEqual(urlopen_mock.call_count, 1)
         sleep_mock.assert_not_called()
@@ -301,6 +330,48 @@ class PublishedArtifactsTest(unittest.TestCase):
                 verify.main()
         self.assertEqual(urlopen_mock.call_count, 2)
         self.assertEqual(sleep_mock.call_args_list, [call(2.0)])
+
+    def test_main_retries_mid_stream_connection_reset_and_ssl_errors(self):
+        reset_response = _FailingReadResponse(ConnectionResetError('connection reset'))
+        ssl_response = _FailingReadResponse(ssl.SSLError('unexpected eof'))
+        attempts = 0
+
+        def flaky_read_urlopen(request, timeout=30):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                return reset_response
+            if attempts == 2:
+                return ssl_response
+            relative = request.full_url.removeprefix(f'{verify.CENTRAL}/')
+            return _FakeResponse(self.expected_bytes[relative])
+
+        # Deadline is 100.0 + 900.0 = 1000.0; second retry at 997.5 clamps sleep to 2.5s.
+        with self._patched_main(
+            verify.CENTRAL,
+            urlopen_side_effect=flaky_read_urlopen,
+            monotonic_side_effect=[100.0, 110.0, 997.5],
+        ) as (_, sleep_mock):
+            verify.main()
+        self.assertTrue(reset_response.exited)
+        self.assertTrue(ssl_response.exited)
+        self.assertEqual(attempts, len(self.expected_bytes) + 2)
+        self.assertEqual(sleep_mock.call_args_list, [call(5), call(2.5)])
+
+    def test_main_fails_on_deadline_exhaustion_for_mid_stream_errors(self):
+        for error in (ConnectionResetError('connection reset'), ssl.SSLError('unexpected eof')):
+            response = _FailingReadResponse(error)
+            with self.subTest(error=type(error).__name__):
+                with self._patched_main(
+                    verify.CENTRAL,
+                    urlopen_side_effect=[response],
+                    monotonic_side_effect=[100.0, 1000.0],
+                ) as (urlopen_mock, sleep_mock):
+                    with self.assertRaises(type(error)):
+                        verify.main()
+                self.assertTrue(response.exited)
+                self.assertEqual(urlopen_mock.call_count, 1)
+                sleep_mock.assert_not_called()
 
 
 if __name__ == '__main__':

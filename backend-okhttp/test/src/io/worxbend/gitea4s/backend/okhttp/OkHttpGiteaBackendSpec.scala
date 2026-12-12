@@ -89,6 +89,49 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           }
         }
       },
+      test("does not follow a redirect on a borrowed client with followRedirects(true) when a one-time password is set") {
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
+            val otpConfig = GiteaConfig.withToken(redirector.url, "secret").withOtp(Some("123456"))
+            ZIO.acquireReleaseWith(
+              ZIO.attempt(OkHttpClient.Builder().followRedirects(true).build())
+            )(shutDown) { borrowed =>
+              for
+                result <- currentUser(OkHttpGiteaBackend.usingClient(otpConfig, borrowed)).either
+                redirectorRequest <- redirector.lastRequest
+                targetRequest <- target.lastRequest
+              yield assertTrue(
+                result.left.toOption.collect { case GiteaError.ServerError(status, _) => status }.contains(302),
+                redirectorRequest.flatMap(_.otp).contains("123456"),
+                targetRequest.isEmpty,
+                borrowed.followRedirects()
+              )
+            }
+          }
+        }
+      },
+      test("surfaces TransportError on an end-to-end redirect loop") {
+        withServerAnswering(ServerAnswer.RedirectLoop) { server =>
+          val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
+          currentUser(OkHttpGiteaBackend.configured(localConfig)).either.map { result =>
+            assertTrue(
+              result.left.exists {
+                case GiteaError.TransportError(_: SttpClientException.TooManyRedirectsException) => true
+                case _                                                                          => false
+              }
+            )
+          }
+        }
+      },
+      test("maps a non-2xx error-body response cleanly through configured") {
+        val body = """{"message":"user not found"}"""
+        withServerAnswering(ServerAnswer.StatusWithBody(404, body)) { server =>
+          val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
+          currentUser(OkHttpGiteaBackend.configured(localConfig)).either.map { result =>
+            assertTrue(result == Left(GiteaError.NotFound("user not found", body)))
+          }
+        }
+      },
       test("gives its client the read timeout that requests will ask for") {
         // sttp compares the request's read timeout against the client's in
         // `OkHttpBackend.updateClientIfCustomReadTimeout` and, when they differ,
@@ -376,6 +419,8 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private enum ServerAnswer:
     case CurrentUser
     case RedirectTo(location: Uri)
+    case RedirectLoop
+    case StatusWithBody(status: Int, body: String)
     case Hold(arrived: java.util.concurrent.CountDownLatch, release: java.util.concurrent.CountDownLatch)
 
   /** Starts a loopback server on a port picked by the OS that sends `answer` for any path. */
@@ -416,6 +461,16 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         exchange.getResponseHeaders.set(HeaderNames.Location, location.toString)
         exchange.sendResponseHeaders(302, -1L)
         exchange.close()
+      case ServerAnswer.RedirectLoop =>
+        exchange.getResponseHeaders.set(HeaderNames.Location, "/loop")
+        exchange.sendResponseHeaders(302, -1L)
+        exchange.close()
+      case ServerAnswer.StatusWithBody(status, body) =>
+        val bytes = body.getBytes(StandardCharsets.UTF_8)
+        exchange.sendResponseHeaders(status, bytes.length.toLong)
+        val out = exchange.getResponseBody
+        try out.write(bytes)
+        finally out.close()
       case ServerAnswer.Hold(arrived, release) =>
         arrived.countDown()
         val _ = release.await(10, TimeUnit.SECONDS)

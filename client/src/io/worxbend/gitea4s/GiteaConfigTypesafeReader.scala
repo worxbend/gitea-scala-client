@@ -75,6 +75,12 @@ private[gitea4s] object GiteaConfigTypesafeReader:
           .map(origin => s"is invalid at ${origin.description}")
           .getOrElse("is invalid")
 
+  private def fallbackReason(defaultReason: String)(error: ConfigException): String =
+    error match
+      case _: ConfigException.NotResolved | _: ConfigException.UnresolvedSubstitution | _: ConfigException.IO =>
+        safeConfigReason(error)
+      case _ => defaultReason
+
   private def typesafeSection(config: Config, path: String): Either[GiteaConfigError, Config] =
     readSetting(path, safeConfigReason) {
       if config.hasPath(path) then
@@ -162,16 +168,17 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       defaultValue: FiniteDuration
   ): Either[GiteaConfigError, FiniteDuration] =
     val invalid = GiteaConfigError.InvalidConfig(key.qualified, durationRequirement)
-    readSetting(key.qualified, _ => durationRequirement) {
+    readSetting(key.qualified, fallbackReason(durationRequirement)) {
       if !config.hasPath(key.local) then None else Some(config.getValue(key.local))
     }.flatMap {
       case None => Right(defaultValue)
       case Some(value) if isBlankStringValue(value) => Right(defaultValue)
       case Some(value) if isUnitlessDurationValue(value) => Left(invalid)
       case Some(_) =>
-        readSetting(key.qualified, _ => durationRequirement)(config.getDuration(key.local)).flatMap { parsed =>
-          if parsed.compareTo(MinDuration) >= 0 && parsed.compareTo(MaxDuration) <= 0 then Right(parsed.toScala)
-          else Left(invalid)
+        readSetting(key.qualified, fallbackReason(durationRequirement))(config.getDuration(key.local)).flatMap {
+          parsed =>
+            if parsed.compareTo(MinDuration) >= 0 && parsed.compareTo(MaxDuration) <= 0 then Right(parsed.toScala)
+            else Left(invalid)
         }
     }
 
@@ -222,8 +229,9 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     }
 
   private def optionalInt(config: Config, key: SettingKey): Either[GiteaConfigError, Option[Int]] =
-    val invalid: GiteaConfigError = GiteaConfigError.InvalidConfig(key.qualified, "must be an integer")
-    readSetting(key.qualified, _ => "must be an integer") {
+    val intReason = "must be an integer"
+    val invalid: GiteaConfigError = GiteaConfigError.InvalidConfig(key.qualified, intReason)
+    readSetting(key.qualified, fallbackReason(intReason)) {
       if !config.hasPath(key.local) then None else Some(config.getValue(key.local))
     }.flatMap {
       case None => Right(None)

@@ -15,6 +15,7 @@ import java.net.http.{HttpClient, HttpRequest}
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
+import scala.concurrent.duration.{FiniteDuration, MICROSECONDS, MILLISECONDS}
 
 object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private val expectedUser = User(id = Some(42L), login = Some("octo"))
@@ -92,6 +93,36 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             }
           }
           .map(results => assertTrue(results.forall(_.isSuccess)))
+      },
+      borrowedTimeoutDefectSpec("negative", FiniteDuration(-1L, MILLISECONDS)),
+      borrowedTimeoutDefectSpec("zero", FiniteDuration(0L, MILLISECONDS)),
+      borrowedTimeoutDefectSpec("sub-millisecond", FiniteDuration(500L, MICROSECONDS)),
+      borrowedTimeoutDefectSpec("above Int.MaxValue ms", FiniteDuration(Int.MaxValue.toLong + 1L, MILLISECONDS)),
+      ownedTimeoutFailureSpec("negative", FiniteDuration(-1L, MILLISECONDS)),
+      ownedTimeoutFailureSpec("zero", FiniteDuration(0L, MILLISECONDS)),
+      ownedTimeoutFailureSpec("sub-millisecond", FiniteDuration(500L, MICROSECONDS)),
+      ownedTimeoutFailureSpec("above Int.MaxValue ms", FiniteDuration(Int.MaxValue.toLong + 1L, MILLISECONDS)),
+      test("accepts boundary config.timeout values when building owned and borrowed layers") {
+        val minTimeoutConfig = configWithTimeout(FiniteDuration(1L, MILLISECONDS), Auth.Anonymous)
+        val maxTimeoutConfig = configWithTimeout(FiniteDuration(Int.MaxValue.toLong, MILLISECONDS), Auth.Anonymous)
+
+        withBorrowedClient(HttpClient.newHttpClient()) { httpClient =>
+          for
+            minOwned <- ZIO.scoped(ZioGiteaBackend.configured(minTimeoutConfig).build).exit
+            maxOwned <- ZIO.scoped(ZioGiteaBackend.configured(maxTimeoutConfig).build).exit
+            minBorrowed <- ZIO.scoped(ZioGiteaBackend.usingClient(minTimeoutConfig, httpClient).build).exit
+            maxBorrowed <- ZIO.scoped(ZioGiteaBackend.usingClient(maxTimeoutConfig, httpClient).build).exit
+            minDownloads <- ZIO.scoped(ZioGiteaBackend.downloadsUsingClient(minTimeoutConfig, httpClient).build).exit
+            maxDownloads <- ZIO.scoped(ZioGiteaBackend.downloadsUsingClient(maxTimeoutConfig, httpClient).build).exit
+          yield assertTrue(
+            minOwned.isSuccess,
+            maxOwned.isSuccess,
+            minBorrowed.isSuccess,
+            maxBorrowed.isSuccess,
+            minDownloads.isSuccess,
+            maxDownloads.isSuccess
+          )
+        }
       },
       credentialTest("sends the token credential from the token convenience layer", Some("token secret"))(
         ZioGiteaBackend.withToken(_, "secret")
@@ -200,9 +231,46 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private val rawReadme: ZIO[GiteaDownloads, GiteaError, Chunk[Byte]] =
     ZIO.serviceWithZIO[GiteaDownloads](_.rawFile("alice", "api", "README.md").runCollect)
 
+  /** The defect a borrowed-client layer died with, if it died. */
+  private def defectOf(exit: Exit[Nothing, ?]): Option[Throwable] =
+    exit.causeOption.flatMap(_.dieOption)
+
   /** The defect message a borrowed-client layer died with, if it died. */
   private def redirectRejection(exit: Exit[Nothing, ?]): Option[String] =
-    exit.causeOption.flatMap(_.dieOption).map(_.getMessage)
+    defectOf(exit).flatMap(error => Option(error.getMessage))
+
+  private def configWithTimeout(timeout: FiniteDuration, auth: Auth = Auth.Token("secret")): GiteaConfig =
+    GiteaConfig.default(Uri.unsafeParse("http://127.0.0.1/"), auth).withTimeout(timeout)
+
+  private def borrowedTimeoutDefectSpec(label: String, timeout: FiniteDuration): Spec[Any, Throwable] =
+    test(s"dies building borrowed-client layers when config.timeout is $label") {
+      val invalidConfig = configWithTimeout(timeout)
+      withBorrowedClient(HttpClient.newHttpClient()) { httpClient =>
+        for
+          clientExit <- ZIO.scoped(ZioGiteaBackend.usingClient(invalidConfig, httpClient).build).exit
+          downloadsExit <- ZIO.scoped(ZioGiteaBackend.downloadsUsingClient(invalidConfig, httpClient).build).exit
+        yield assertTrue(
+          defectOf(clientExit).exists(_.isInstanceOf[IllegalArgumentException]),
+          defectOf(downloadsExit).exists(_.isInstanceOf[IllegalArgumentException]),
+          redirectRejection(clientExit).forall(!_.contains("secret")),
+          redirectRejection(downloadsExit).forall(!_.contains("secret"))
+        )
+      }
+    }
+
+  private def ownedTimeoutFailureSpec(label: String, timeout: FiniteDuration): Spec[Any, Nothing] =
+    test(s"fails building owned-client layers when config.timeout is $label") {
+      val invalidConfig = configWithTimeout(timeout)
+      for
+        clientResult <- ZIO.scoped(ZioGiteaBackend.configured(invalidConfig).build).either
+        downloadsResult <- ZIO.scoped(ZioGiteaBackend.downloadsConfigured(invalidConfig).build).either
+      yield assertTrue(
+        clientResult.left.exists(_.isInstanceOf[IllegalArgumentException]),
+        downloadsResult.left.exists(_.isInstanceOf[IllegalArgumentException]),
+        clientResult.left.toOption.flatMap(error => Option(error.getMessage)).forall(!_.contains("secret")),
+        downloadsResult.left.toOption.flatMap(error => Option(error.getMessage)).forall(!_.contains("secret"))
+      )
+    }
 
   /** Lends a caller-owned JDK client to `use` and closes it afterwards, as its owner would. */
   private def withBorrowedClient[E, A](acquire: => HttpClient)(use: HttpClient => IO[E, A]): IO[E | Throwable, A] =

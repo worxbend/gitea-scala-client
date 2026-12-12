@@ -45,6 +45,9 @@ import zio.stream.ZStream
   * response; they do not follow further pages.
   */
 trait PullRequestsApi:
+  /** Replies to review comment `commentId` on pull request `index` (`commentId` is the review comment ID; see `id`
+    * on [[resolveReviewComment]]).
+    */
   def replyToReviewComment(
       owner: String,
       repo: String,
@@ -108,8 +111,10 @@ trait PullRequestsApi:
       body: CreatePullReviewOptions
   ): IO[GiteaError, PullReview]
 
+  /** Fetches review `id` on pull request `index` (`id` is the review ID). */
   def review(owner: String, repo: String, index: Long, id: Long): IO[GiteaError, PullReview]
 
+  /** Submits pending review `id` on pull request `index` (`id` is the review ID). */
   def submitReview(
       owner: String,
       repo: String,
@@ -118,8 +123,10 @@ trait PullRequestsApi:
       body: SubmitPullReviewOptions
   ): IO[GiteaError, PullReview]
 
+  /** Deletes review `id` on pull request `index` (`id` is the review ID). */
   def deleteReview(owner: String, repo: String, index: Long, id: Long): IO[GiteaError, Unit]
 
+  /** Dismisses review `id` on pull request `index` (`id` is the review ID). */
   def dismissReview(
       owner: String,
       repo: String,
@@ -128,8 +135,10 @@ trait PullRequestsApi:
       body: DismissPullReviewOptions
   ): IO[GiteaError, PullReview]
 
+  /** Undismisses review `id` on pull request `index` (`id` is the review ID). */
   def undismissReview(owner: String, repo: String, index: Long, id: Long): IO[GiteaError, PullReview]
 
+  /** Lists comments belonging to review `id` on pull request `index` (`id` is the review ID). */
   def reviewComments(
       owner: String,
       repo: String,
@@ -137,10 +146,22 @@ trait PullRequestsApi:
       id: Long
   ): IO[GiteaError, Chunk[PullReviewComment]]
 
+  /** Marks review comment `id` as resolved (`id` is the review comment ID, called `commentId` on
+    * [[replyToReviewComment]]).
+    */
   def resolveReviewComment(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
 
+  /** Marks review comment `id` as unresolved (`id` is the review comment ID, called `commentId` on
+    * [[replyToReviewComment]]).
+    */
   def unresolveReviewComment(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
 
+  /** Downloads the pull request diff or patch as a `text/plain` `String`.
+    *
+    * @param diffType selects `.diff` or `.patch` output
+    * @param binary when `Some(true)`, includes binary file changes so the output is applicable with `git apply`;
+    *   `None` omits the query parameter and uses Gitea's default
+    */
   def diffOrPatch(
       owner: String,
       repo: String,

@@ -125,11 +125,14 @@ client.notifications.list().take(100).runCollect</code></pre>
   user =&gt; Console.printLine(user.login.getOrElse("&lt;unknown&gt;"))
 )</code></pre>
 
-  <p>Every case answers <code>message</code>, including the four that carry no message field —
-  <code>ServerError</code> renders as <code>HTTP 500</code>, <code>RateLimited</code> as
-  <code>Rate limited until …</code>, and <code>TransportError</code> as its cause's message. Both
-  <code>message</code> and the retained <code>body</code> are capped at 8&nbsp;KiB, so one failed
-  request cannot put a multi-megabyte payload into a log line.</p>
+  <p>Every case answers <code>message</code>, including the three that carry no <code>message</code>
+  field — <code>ServerError</code> renders as <code>HTTP 500</code>, <code>RateLimited</code> as
+  <code>Rate limited until …</code>, and <code>TransportError</code> as its cause's message — while
+  <code>DecodeError</code> carries its own <code>message</code>. Server-supplied error bodies
+  (including <code>DecodeError.body</code>) and messages lifted from error bodies are capped at
+  8&nbsp;KiB (<code>GiteaError.maxBodyChars</code>), so one failed request cannot put a
+  multi-megabyte payload into a log line, whereas <code>DecodeError.message</code> and
+  <code>TransportError.message</code> are not truncated.</p>
 
   <h3>Unknown enum values</h3>
 
@@ -181,10 +184,12 @@ client.notifications.list().take(100).runCollect</code></pre>
 
 <pre><code>config.withObserver(GiteaObserver.logging ++ GiteaObserver.metrics)</code></pre>
 
-  <p>An observer must not block or perform unbounded I/O: it runs inline on the request's fiber, so
-  a slow one delays a result that has already been computed. Hand work off instead. A callback that
-  has not finished within one second is abandoned and its event dropped, so an observer can no
-  longer withhold a completed result indefinitely.</p>
+  <p>An observer must not block or perform unbounded I/O: the callback runs on its own disconnected
+  fiber after the request finishes, while the caller waits up to one second (shared across observers
+  combined with <code>++</code>), so a slow one delays a result that has already been computed. Hand
+  work off instead. A callback that has not finished within one second is abandoned and its event
+  dropped, freeing the caller — though blocking a carrier thread inside <code>ZIO.succeed</code>
+  still ties up that thread.</p>
 
   <p><code>backend-zio</code>'s streaming downloads are the exception: they send directly against the
   backend rather than through the executor that owns the observer, so they emit no events.</p>

@@ -299,8 +299,23 @@ object GeneratedWire03Spec extends ZIOSpecDefault:
         val bytes = Array[Byte](0, 1, -1, 80)
         val backend = BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(bytes))
         val decoded = built.decode(request.send(backend))
-        assertTrue(request.method == sttp.model.Method.GET, request.uri.toString == "https://gitea.example/root/api/v1/repos/space%20name/space%20name/actions/jobs/11/logs",
-          request.header("Accept").contains("application/octet-stream"), decoded == Right(Chunk.fromArray(bytes)), built.retryable)
+        val errorBytes = errorBody.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        def errorResponse(status: StatusCode) =
+          request.send(BackendStub.synchronous.whenAnyRequest.thenRespond(ResponseStub.adjust(errorBytes, status)))
+        def binaryDecodedFailure(status: StatusCode) = built.decode(errorResponse(status))
+        def binaryMappedFailure(status: StatusCode) =
+          Left(GiteaResponseMapper.bytesToError(errorResponse(status).copy(body = errorBytes), java.time.Instant.EPOCH))
+        assertTrue(
+          request.method == sttp.model.Method.GET,
+          request.uri.copy(querySegments = Nil).toString == "https://gitea.example/root/api/v1/repos/space%20name/space%20name/actions/jobs/11/logs",
+          request.header("Authorization").contains("token secret"),
+          built.retryable == true,
+          request.header("Accept").contains("application/octet-stream"),
+          decoded == Right(Chunk.fromArray(bytes)),
+          request.uri.paramsSeq == Seq(),
+          binaryDecodedFailure(StatusCode(400)) == binaryMappedFailure(StatusCode(400)),
+          binaryDecodedFailure(StatusCode(404)) == binaryMappedFailure(StatusCode(404))
+        )
       },
       test("getRepoRunners") {
         val built = GeneratedActionsRequests.getRepoRunners(config, "space name", "space name", Some(true))
