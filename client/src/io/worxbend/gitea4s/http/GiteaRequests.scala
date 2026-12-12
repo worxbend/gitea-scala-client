@@ -2030,7 +2030,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueStartStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "start"),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def stopIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -2038,7 +2038,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.issueStopStopWatch,
       List("repos", owner, repo, "issues", index.toString, "stopwatch", "stop"),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def deleteIssueStopwatch(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -2399,7 +2399,11 @@ object GiteaRequests:
     UriSanitization
       .stripBaseUrlCredentials(baseUrl)
       .addPathSegments(apiPrefixSegments ::: path.map(Uri.Segment(_, pathSegmentEncoding)))
-      .addParams(query*)
+      .addQuerySegments(
+        query.map((key, paramValue) =>
+          Uri.QuerySegment.KeyValue(key, paramValue, querySegmentEncoding, querySegmentEncoding)
+        )
+      )
 
   /** A plain paged GET: one whose only query parameters are `page` and `limit`. */
   private def paginated[A: JsonDecoder](

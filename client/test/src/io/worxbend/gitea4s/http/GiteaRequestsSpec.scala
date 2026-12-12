@@ -3,6 +3,7 @@ package io.worxbend.gitea4s.http
 import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
+import io.worxbend.gitea4s.internal.http.GiteaRequestQueries
 import io.worxbend.gitea4s.model.{
   AddTimeOption,
   AttachmentUpload,
@@ -18,6 +19,7 @@ import io.worxbend.gitea4s.model.{
   EditIssueComment,
   EditIssue,
   EditReactionOption,
+  Issue,
   IssueDeadline,
   IssueLabelsOption,
   IssueMeta,
@@ -4489,7 +4491,7 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           uriOf(optedIn) == uriOf(original),
           methodOf(optedIn) == methodOf(original),
           optedInBody == originalBody,
-          decodeWith(optedIn, backend).isRight,
+          decodeWith(optedIn, backend) == Right(Issue(id = Some(7L), number = Some(99L), title = Some("Retitle"))),
           decodeWith(optedIn, backend) == decodeWith(original, backend)
         )
       },
@@ -4551,7 +4553,49 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
             result == Chunk.fromArray(rawBytes)
           )
         }
-      )
+      ),
+      test("percent-encodes semicolons in query parameter values while keeping archive slashes unencoded") {
+        val searchRequest = GiteaRequests.userSearch(config, UserSearchParams(q = Some("alice;bob=1&c"))).request
+        val archiveRequest = GiteaRequests
+          .repoGetArchive(
+            config,
+            "owner",
+            "repo",
+            "main.zip",
+            ArchiveParams(path = Chunk("src", "docs/readme.md", "docs/v1;v2.md"))
+          )
+          .request
+
+        assertTrue(
+          searchRequest.uri.toString ==
+            "https://gitea.example/root/api/v1/users/search?q=alice%3Bbob%3D1%26c&page=1&limit=25",
+          !searchRequest.uri.toString.contains(";"),
+          searchRequest.uri.paramsMap == Map("q" -> "alice;bob=1&c", "page" -> "1", "limit" -> "25"),
+          archiveRequest.uri.toString ==
+            "https://gitea.example/root/api/v1/repos/owner/repo/archive/main.zip?path=src&path=docs/readme.md&path=docs/v1%3Bv2.md",
+          archiveRequest.uri.paramsSeq ==
+            Seq("path" -> "src", "path" -> "docs/readme.md", "path" -> "docs/v1;v2.md")
+        )
+      },
+      test("querySegmentEncoding percent-encodes semicolons in both query keys and values and preserves existing segments") {
+        val base = Uri.unsafeParse("https://gitea.example/root/api/v1/test?keep=1")
+        val updated = base.addQuerySegments(
+          List(
+            Uri.QuerySegment.KeyValue(
+              "k;1;2",
+              "a/b;c%20d",
+              GiteaRequestQueries.querySegmentEncoding,
+              GiteaRequestQueries.querySegmentEncoding
+            )
+          )
+        )
+
+        assertTrue(
+          updated.toString == "https://gitea.example/root/api/v1/test?keep=1&k%3B1%3B2=a/b%3Bc%2520d",
+          !updated.toString.contains(";"),
+          Uri.unsafeParse(updated.toString).paramsMap == Map("keep" -> "1", "k;1;2" -> "a/b;c%20d")
+        )
+      }
     )
 
   /** One hand-written builder per private verb helper shape, so each helper is held to its endpoint. */

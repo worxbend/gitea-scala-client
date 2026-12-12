@@ -4,17 +4,29 @@ import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{CredentialHeaders, GiteaClient, GiteaConfig}
-import okhttp3.{Credentials, OkHttpClient, Protocol, Request as OkHttpRequest, Response as OkHttpResponse}
+import okhttp3.{
+  Address,
+  Authenticator,
+  ConnectionSpec,
+  Credentials,
+  Dns,
+  OkHttpClient,
+  Protocol,
+  Request as OkHttpRequest,
+  Response as OkHttpResponse,
+  Route
+}
 import sttp.client4.*
 import sttp.model.{HeaderNames, Method, Uri}
 import zio.{IO, Task, UIO, ZIO, ZLayer}
 import zio.test.*
 
-import java.net.InetSocketAddress
+import java.net.{InetSocketAddress, Proxy as JavaProxy, ProxySelector}
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.SocketFactory
 import scala.concurrent.duration.*
 
 object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
@@ -294,6 +306,36 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           Option(proxyAuthenticator.authenticate(null, proxyChallenge(rejectedLowercase))).isEmpty
         )
       },
+      test("refuses to send proxy credentials on a DIRECT or SOCKS route") {
+        val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).build()
+        val directRoute = proxyRoute(JavaProxy.NO_PROXY)
+        val socksRoute = proxyRoute(
+          JavaProxy(JavaProxy.Type.SOCKS, InetSocketAddress.createUnresolved("socks.example", 1080))
+        )
+
+        assertTrue(
+          Option(proxyAuthenticator.authenticate(directRoute, proxyChallenge(firstAttempt))).isEmpty,
+          Option(proxyAuthenticator.authenticate(socksRoute, proxyChallenge(firstAttempt))).isEmpty
+        )
+      },
+      test("answers an HTTP proxy route challenge once and gives up when already rejected") {
+        val httpRoute = proxyRoute(
+          JavaProxy(JavaProxy.Type.HTTP, InetSocketAddress.createUnresolved("proxy.example", 8080))
+        )
+        val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).header("X-Custom", "keep").build()
+        val retry = proxyAuthenticator.authenticate(httpRoute, proxyChallenge(firstAttempt))
+        val rejected = OkHttpRequest
+          .Builder()
+          .url(baseUrl.toString)
+          .header(HeaderNames.ProxyAuthorization, proxyCredentials)
+          .build()
+
+        assertTrue(
+          Option(retry).flatMap(r => Option(r.header(HeaderNames.ProxyAuthorization))).contains(proxyCredentials),
+          Option(retry).flatMap(r => Option(r.header("X-Custom"))).contains("keep"),
+          Option(proxyAuthenticator.authenticate(httpRoute, proxyChallenge(rejected))).isEmpty
+        )
+      },
       test("evicts the connection pool of the client it owns when the scope closes") {
         withLocalServer { server =>
           val serverUrl = server.url
@@ -322,15 +364,25 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         val release = new java.util.concurrent.CountDownLatch(1)
         withServerAnswering(ServerAnswer.Hold(arrived, release)) { server =>
           val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
-          (for
-            scope <- zio.Scope.make
-            client <- scope.extend(OkHttpGiteaBackend.scopedOwnedClient(localConfig))
-            call = client.newCall(OkHttpRequest.Builder().url(server.url.toString).build())
-            inFlight <- ZIO.attemptBlocking(call.execute()).either.fork
-            arrivedInTime <- ZIO.attemptBlocking(arrived.await(5, TimeUnit.SECONDS))
-            _ <- scope.close(zio.Exit.unit)
-            result <- inFlight.join
-          yield assertTrue(arrivedInTime, result.left.exists(_.isInstanceOf[java.io.IOException]), call.isCanceled))
+          ZIO
+            .acquireReleaseWith(zio.Scope.make)(_.close(zio.Exit.unit)) { scope =>
+              for
+                client <- scope.extend(OkHttpGiteaBackend.scopedOwnedClient(localConfig))
+                call = client.newCall(OkHttpRequest.Builder().url(server.url.toString).build())
+                callResult <- ZIO.acquireReleaseWith(
+                  ZIO.attemptBlockingCancelable(call.execute())(ZIO.succeed(call.cancel())).either.fork
+                )(_.interrupt) { inFlight =>
+                  for
+                    arrivedInTime <- ZIO.attemptBlocking(arrived.await(5, TimeUnit.SECONDS))
+                    _ <-
+                      if arrivedInTime then ZIO.unit
+                      else ZIO.fail(new IllegalStateException("Request did not arrive at server within 5 seconds"))
+                    _ <- scope.close(zio.Exit.unit)
+                    callOutcome <- inFlight.join
+                  yield callOutcome
+                }
+              yield assertTrue(callResult.left.exists(_.isInstanceOf[java.io.IOException]), call.isCanceled)
+            }
             .ensuring(ZIO.succeed(release.countDown()))
         }
       }
@@ -379,6 +431,24 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       .code(407)
       .message("Proxy Authentication Required")
       .build()
+
+  private def proxyRoute(proxy: JavaProxy): Route =
+    val socketAddress = InetSocketAddress.createUnresolved("gitea.example", 443)
+    val address = Address(
+      "gitea.example",
+      443,
+      Dns.SYSTEM,
+      SocketFactory.getDefault,
+      null,
+      null,
+      null,
+      Authenticator.NONE,
+      proxy,
+      java.util.List.of(Protocol.HTTP_1_1),
+      java.util.List.of(ConnectionSpec.CLEARTEXT),
+      ProxySelector.getDefault
+    )
+    Route(address, proxy, socketAddress)
 
   /** Runs one real request so that a keep-alive connection lands in the pool. */
   private def fetchOnce(client: OkHttpClient, url: Uri): Task[Unit] =

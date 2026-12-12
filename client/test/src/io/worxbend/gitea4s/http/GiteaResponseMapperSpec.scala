@@ -95,6 +95,15 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
               Left(GiteaResponseMapper.toError(raw("", StatusCode.NotFound)))
           )
         },
+        test("decodeUnitAt decodes only the exact single 2xx status") {
+          assertTrue(
+            GiteaResponseMapper.decodeUnitAt(raw("", StatusCode.Created), StatusCode.Created) == Right(()),
+            GiteaResponseMapper.decodeUnitAt(raw("", StatusCode.Ok), StatusCode.Created) ==
+              Left(GiteaResponseMapper.toError(raw("", StatusCode.Ok))),
+            GiteaResponseMapper.decodeUnitAt(raw("7", StatusCode.NotFound), StatusCode.NotFound) ==
+              Left(GiteaResponseMapper.toError(raw("7", StatusCode.NotFound)))
+          )
+        },
         test("decodeStringAt decodes only the exact single 2xx status") {
           assertTrue(
             GiteaResponseMapper.decodeStringAt(raw("ok", StatusCode.Ok), StatusCode.Ok) == Right("ok"),
@@ -125,6 +134,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
 
           assertTrue(
             GiteaResponseMapper.decodeUnitAt(notFound, Set(StatusCode.NotFound)) == Left(expected),
+            GiteaResponseMapper.decodeUnitAt(notFound, StatusCode.NotFound) == Left(expected),
             GiteaResponseMapper.decodeStringAt(notFound, StatusCode.NotFound) == Left(expected)
           )
         },
@@ -320,7 +330,7 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
             present = Set(StatusCode.Ok),
             absent = Set(StatusCode.NotFound)
           )
-          assertTrue(decoded.isLeft)
+          assertTrue(decoded == Left(GiteaError.NotFound("gone", """{"message":"gone"}""")))
         },
         test("negative x-total-count header is ignored in Page.totalCount") {
           val response = withHeaders("[]", StatusCode.Ok, "x-total-count" -> "-5")

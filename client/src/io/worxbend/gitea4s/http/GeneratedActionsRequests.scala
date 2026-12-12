@@ -54,7 +54,7 @@ object GeneratedActionsRequests:
       List("admin", "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Ok))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
   def getAdminRunner(config: GiteaConfig, runnerId: String): GiteaRequest[contract.ActionRunner] =
@@ -159,7 +159,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Ok))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
   def getOrgRunner(config: GiteaConfig, org: String, runnerId: String): GiteaRequest[contract.ActionRunner] =
@@ -317,7 +317,7 @@ object GeneratedActionsRequests:
       List("orgs", org, "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def deleteOrgVariable(
@@ -453,7 +453,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Ok))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
   def getRepoRunner(
@@ -633,7 +633,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "runs", run.toString, "rerun-failed-jobs"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def repoListActionsSecrets(
@@ -754,7 +754,7 @@ object GeneratedActionsRequests:
       List("repos", owner, repo, "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def deleteRepoVariable(
@@ -893,7 +893,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "runners", "registration-token"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Ok))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
   def getUserRunner(config: GiteaConfig, runnerId: String): GiteaRequest[contract.ActionRunner] =
@@ -1030,7 +1030,7 @@ object GeneratedActionsRequests:
       List("user", "actions", "variables", variablename),
       Nil,
       Some(body.toJson),
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def deleteUserVariable(config: GiteaConfig, variablename: String): GiteaRequest[Unit] =

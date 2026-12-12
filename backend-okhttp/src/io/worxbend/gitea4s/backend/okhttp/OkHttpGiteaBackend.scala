@@ -185,11 +185,15 @@ object OkHttpGiteaBackend:
     new Authenticator:
       override def authenticate(route: Route, response: OkHttpResponse): OkHttpRequest =
         val request = response.request()
+        val nonHttpProxyRoute = Option(route) match
+          case Some(selected) => selected.proxy().`type`() != java.net.Proxy.Type.HTTP
+          case None           => false
         val alreadyRejected = Option(request.header(HeaderNames.ProxyAuthorization)).isDefined
-        // OkHttp's Authenticator contract: null means give up. Re-sending
-        // credentials the proxy already rejected would only loop to OkHttp's
-        // follow-up cap.
-        if alreadyRejected then null
+        // OkHttp's Authenticator contract: null means give up. Only HTTP proxies
+        // may receive these credentials (OkHttp invokes proxyAuthenticator on
+        // any 407, including direct/SOCKS routes), and re-sending rejected
+        // credentials would loop to OkHttp's follow-up cap.
+        if nonHttpProxyRoute || alreadyRejected then null
         else
           request
             .newBuilder()

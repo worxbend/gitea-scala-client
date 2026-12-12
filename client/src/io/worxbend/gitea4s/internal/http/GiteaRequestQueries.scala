@@ -20,6 +20,7 @@ import io.worxbend.gitea4s.http.{
   WorkflowAttemptJobsParams,
   WorkflowRunsParams
 }
+import sttp.model.Uri
 import zio.Chunk
 
 import java.time.Instant
@@ -156,3 +157,9 @@ private[gitea4s] object GiteaRequestQueries:
 
   private def nonEmptyCsv(name: String, values: Chunk[String]): Option[(String, String)] =
     Option.when(values.nonEmpty)(name -> values.mkString(","))
+
+  /** Percent-encodes `;` in addition to `QuerySegmentEncoding.Standard` because Go's
+    * `net/url.ParseQuery` (used by Gitea) rejects unencoded `;` in query strings.
+    */
+  val querySegmentEncoding: String => String =
+    segment => Uri.QuerySegmentEncoding.Standard(segment).replace(";", "%3B")

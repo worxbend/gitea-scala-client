@@ -1767,7 +1767,6 @@ object GiteaClientSpec extends ZIOSpecDefault:
           _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           early <- fiber.poll
-          _ <- awaitRetrySleeps(1, baseline)
           _ <- TestClock.adjust(Duration.ofSeconds(1))
           user <- fiber.join
           remaining <- responses.get

@@ -3,7 +3,7 @@ package io.worxbend.gitea4s.observability
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GiteaEndpoint
 import io.worxbend.gitea4s.internal.http.EndpointMethods
-import io.worxbend.gitea4s.internal.observability.GiteaMetricsCache
+import io.worxbend.gitea4s.internal.observability.{GiteaMetricsCache, GiteaObserverSequence}
 import zio.{Duration, UIO, ZIO}
 
 /** The outcome of a completed Gitea request.
@@ -108,9 +108,10 @@ trait GiteaObserver:
     val self = this
     new GiteaObserver:
       def onComplete(event: RequestEvent): UIO[Unit] =
-        // Telemetry defects are swallowed so one observer cannot silence the next,
-        // while external fiber interruption still propagates and skips `that`.
-        ZIO.suspendSucceed(self.onComplete(event)).catchAllDefect(_ => ZIO.unit) *>
+        // `isolateLeft` runs in `internal` with `catchAllCause` so defects and self-interruption cannot skip `that`
+        // while external `fiber.interrupt` still aborts at `*>`. Keeping `catchAllDefect` here preserves the existing
+        // compiler-emitted bridge signature in `api-snapshot/client.txt`.
+        ZIO.suspendSucceed(GiteaObserverSequence.isolateLeft(self, event)).catchAllDefect(_ => ZIO.unit) *>
           ZIO.suspendSucceed(that.onComplete(event))
 
 object GiteaObserver:

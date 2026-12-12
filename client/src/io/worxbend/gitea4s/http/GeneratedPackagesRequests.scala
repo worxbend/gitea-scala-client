@@ -87,7 +87,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, "-", "link", repoName),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def unlinkPackage(config: GiteaConfig, owner: String, `type`: String, name: String): GiteaRequest[Unit] =
@@ -97,7 +97,7 @@ object GeneratedPackagesRequests:
       List("packages", owner, `type`, name, "-", "unlink"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
   def getPackage(

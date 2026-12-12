@@ -372,10 +372,12 @@ def doc_comment(text: str, indent: int, tags: tuple[str, ...] = ()) -> str:
     Paragraphs in `text` are separated by blank lines; `tags` are complete lines such as `@param x ...`.
     """
     pad = " " * indent
-    paragraphs = [cleaned for paragraph in text.split("\n\n") if (cleaned := doc_text(paragraph))] or [""]
-    one_line = f"{pad}/** {paragraphs[0]} */"
-    if len(paragraphs) == 1 and not tags and len(one_line) <= MAX_LINE:
-        return one_line + "\n"
+    paragraphs = [cleaned for paragraph in text.split("\n\n") if (cleaned := doc_text(paragraph))]
+    cleaned_tags = [cleaned for tag in tags if (cleaned := doc_text(tag))]
+    if not paragraphs and not cleaned_tags:
+        return f"{pad}/**  */\n"
+    if len(paragraphs) == 1 and not cleaned_tags and indent + len(f"/** {paragraphs[0]} */") <= MAX_LINE:
+        return f"{pad}/** {paragraphs[0]} */\n"
 
     def wrapped(line: str, first: str, rest: str) -> list[str]:
         return textwrap.wrap(
@@ -384,23 +386,28 @@ def doc_comment(text: str, indent: int, tags: tuple[str, ...] = ()) -> str:
         )
 
     star = f"{pad}  * "
-    lines = wrapped(paragraphs[0], f"{pad}/** ", star)
-    for paragraph in paragraphs[1:]:
-        lines += [star.rstrip(), *wrapped(paragraph, star, star)]
-    if tags:
-        lines.append(star.rstrip())
-        for tag in tags:
-            lines += wrapped(doc_text(tag), star, star + "  ")
+    if paragraphs:
+        lines = wrapped(paragraphs[0], f"{pad}/** ", star)
+        for paragraph in paragraphs[1:]:
+            lines += [star.rstrip(), *wrapped(paragraph, star, star)]
+        if cleaned_tags:
+            lines.append(star.rstrip())
+    else:
+        lines = wrapped(cleaned_tags[0], f"{pad}/** ", star + "  ")
+        cleaned_tags = cleaned_tags[1:]
+    for tag in cleaned_tags:
+        lines += wrapped(tag, star, star + "  ")
     return "\n".join([*lines, f"{pad}  */"]) + "\n"
 
 
 def read_handwritten_model_names(models_dir: Path) -> frozenset[str]:
     """Simple names of the top-level types declared in the hand-written `model` package."""
+    require(models_dir.is_dir(), f"handwritten models directory does not exist: {models_dir}")
     declaration = re.compile(r"^(?:final |sealed |abstract )*(?:case class|class|enum|trait|opaque type|type) (\w+)", re.M)
     return frozenset(
         name
         for source in models_dir.glob("*.scala")
-        for name in declaration.findall(read_utf8(source))
+        for name in declaration.findall(strip_scala_comments(read_utf8(source)))
     )
 
 
@@ -615,7 +622,8 @@ def check_model_fields(ctx: ContractContext, name: str, schema: SpecDict) -> Non
         invalid = [field for field in schema["properties"] if not is_valid_scala_identifier(camel_name(field))]
         require(not invalid, f"{name}: fields without a valid Scala identifier: {invalid}")
         clashes = identifier_clashes(
-            ((identifier(field), field) for field in schema["properties"]), CASE_CLASS_MEMBERS
+            ((identifier(field), field) for field in schema["properties"]),
+            CASE_CLASS_MEMBERS | set(IMPORTED_TYPES),
         )
         require(not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}")
         for definition in schema["properties"].values():
@@ -847,7 +855,7 @@ def generate_model_tests(ctx: ContractContext) -> None:
 def packed(head: str, items: list[str], indent: int) -> str:
     """`head(items...)` on one line when it fits, else items filled into lines of at most MAX_LINE."""
     one_line = f"{head}({', '.join(items)})"
-    if indent + len(one_line) <= MAX_LINE:
+    if not items or indent + len(one_line) <= MAX_LINE:
         return one_line
     inner = " " * (indent + 2)
     lines: list[str] = []
@@ -871,13 +879,16 @@ def scala_string(value: JsonValue) -> str:
     return json.dumps(json.dumps(value, separators=(",", ":")))
 
 
-def secret_fixture(ctx: ContractContext, name: str, schema: SpecDict) -> JsonValue:
+def secret_fixture(
+    ctx: ContractContext, name: str, schema: SpecDict, visited: frozenset[str] = frozenset()
+) -> JsonValue:
     """Wire JSON for a model that is_sensitive_model accepts, with every secret set to the sentinel."""
+    next_visited = visited | {name}
     if not is_record(schema):
-        return non_record_secret_fixture(ctx, name, schema)
+        return non_record_secret_fixture(ctx, name, schema, next_visited)
     fixture = record_fixture(ctx, name)
     for field in sensitive_fields(name, schema):
-        fixture[field] = secret_value(schema["properties"][field])
+        fixture[field] = secret_value(ctx, name, schema["properties"][field], next_visited)
     return fixture
 
 
@@ -892,7 +903,7 @@ def non_record_secret_fixture(
             return {}
         target_schema = ctx.definitions[target]
         if is_record(target_schema):
-            return secret_fixture(ctx, target, target_schema)
+            return secret_fixture(ctx, target, target_schema, visited)
         return non_record_secret_fixture(ctx, target, target_schema, visited | {target})
     kind = schema.get("type")
     if kind == "string":
@@ -910,11 +921,17 @@ def non_record_secret_fixture(
     raise ValueError(f"{name}: cannot build secret fixture for non-record schema {schema}")
 
 
-def secret_value(definition: SpecDict) -> str | dict[str, str]:
-    """The sentinel shaped for a field: inside a `secret` entry for a map, else the bare string."""
-    if definition.get("type") == "object" and "additionalProperties" in definition:
-        return {"secret": REDACTION_SENTINEL}
-    return REDACTION_SENTINEL
+def secret_value(
+    ctx: ContractContext, name: str, definition: SpecDict, visited: frozenset[str] = frozenset()
+) -> JsonValue:
+    """The sentinel shaped for a sensitive field: inside a `secret` entry for a map, else via non_record_secret_fixture."""
+    if definition.get("type") == "object":
+        additional = definition.get("additionalProperties")
+        if isinstance(additional, dict):
+            return {"secret": non_record_secret_fixture(ctx, name, additional, visited)}
+        if additional is True:
+            return {"secret": REDACTION_SENTINEL}
+    return non_record_secret_fixture(ctx, name, definition, visited)
 
 
 def redaction_assertion(name: str) -> Call:
@@ -1227,6 +1244,8 @@ def query_arg(ctx: ContractContext, operation: SpecDict, p: SpecDict) -> Arg:
 RESERVED_ARGUMENT_NAMES = {
     "config", "executor", "contract", "Instant", "Json", "Chunk", "IO",
     "GiteaError", "Accept", "MediaType", "StatusCode", "response",
+    "GiteaRequests", "GeneratedEndpoints", "GiteaResponseMapper",
+    "GiteaRequest", "GiteaConfig", "GiteaRequestExecutor",
 }
 
 
@@ -1334,7 +1353,7 @@ OPERATION_OVERRIDES: dict[str, SpecDict] = {
     # The spec gives no body, so these stay `Unit` for compatibility; RUNNER_TOKEN_COMPANIONS read the token.
     **{
         operation_id: {
-            "result": ("Unit", f"response => GiteaResponseMapper.decodeUnitAt(response, {status_set([200])})"),
+            "result": ("Unit", f"response => GiteaResponseMapper.decodeUnitAt(response, {status_literal(200)})"),
         }
         for operation_id in (
             "adminCreateRunnerRegistrationToken", "orgCreateRunnerRegistrationToken",
@@ -1507,7 +1526,8 @@ def carries_secrets(ctx: ContractContext, schema: SpecDict, visited: frozenset[s
 def unit_decoder(codes: list[int]) -> str:
     if codes == [204]:
         return "GiteaResponseMapper.decodeNoContent"
-    return f"response => GiteaResponseMapper.decodeUnitAt(response, {status_set(codes)})"
+    status_arg = status_literal(codes[0]) if len(codes) == 1 else status_set(codes)
+    return f"response => GiteaResponseMapper.decodeUnitAt(response, {status_arg})"
 
 
 @dataclass(frozen=True)
@@ -1820,8 +1840,10 @@ def optional_result_note(ctx: ContractContext, op: SpecDict) -> str:
 def extending_api(ctx: ContractContext, group: str) -> str | None:
     """The hand-written `{group}Api` trait extending `{group}Operations`; None when the client serves it directly."""
     api_file = ctx.client_dir / "api" / f"{group}Api.scala"
-    extends = api_file.is_file() and re.search(rf"\btrait {group}Api extends {group}Operations\b", read_utf8(api_file))
-    return f"{group}Api" if extends else None
+    if not api_file.is_file():
+        return None
+    source = strip_scala_comments(read_utf8(api_file))
+    return f"{group}Api" if re.search(rf"\btrait {group}Api extends {group}Operations\b", source) else None
 
 
 def operations_scaladoc(ctx: ContractContext, group: str, has_chunk: bool) -> str:
@@ -1899,8 +1921,9 @@ def check_exceptional_signatures(ctx: ContractContext) -> None:
         _, path = ctx.operation_route(operation_id)
         api_file = ctx.client_dir / "api" / f"{group_for(path)}Api.scala"
         method_name = signature.split("(", 1)[0]
+        source = strip_scala_comments(read_utf8(api_file)) if api_file.is_file() else ""
         require(
-            api_file.is_file() and f"def {method_name}(" in read_utf8(api_file),
+            f"def {method_name}(" in source,
             f"{operation_id}: {api_file.name} declares no `def {method_name}(` (see EXCEPTIONAL_OPERATIONS)",
         )
 
@@ -1941,11 +1964,14 @@ def check_query_enums(ctx: ContractContext) -> None:
         checked_case_names(enum_name, values)
 
 
+RESERVED_OPERATION_NAMES = {"config", "executor", "all", "toString", "hashCode", "equals"}
+
+
 def check_operation_identifiers(ctx: ContractContext) -> None:
-    """Fails when two generated operations share one Scala identifier."""
+    """Fails when generated operations share one Scala identifier or clash with a reserved member name."""
     global_clashes = identifier_clashes(
         ((identifier(op["operationId"]), op["operationId"]) for _, _, op in generated_operations(ctx)),
-        set(),
+        RESERVED_OPERATION_NAMES,
     )
     require(not global_clashes, f"generated operation identifiers clash globally: {global_clashes}")
 
@@ -2181,7 +2207,7 @@ def binary_wire_case(op: SpecDict, build: str, uri: str, method: str = "GET") ->
     ]
     assertions = [
         f"request.method == sttp.model.Method.{method}",
-        f'request.uri.copy(querySegments = Nil).toString == "{uri}"',
+        f"request.uri.copy(querySegments = Nil).toString == {scala_literal(uri)}",
         'request.header("Authorization").contains("token secret")',
         f'built.retryable == {str(method == "GET").lower()}',
         'request.header("Accept").contains("application/octet-stream")',
@@ -2246,7 +2272,7 @@ def status_assertions(ctx: ContractContext, op: SpecDict, code: int, success_sch
 
 def accept_assertions(op: SpecDict) -> list[str]:
     accept = expected_accept(op)
-    return [] if accept is None else [f'request.header("Accept").contains("{accept}")']
+    return [] if accept is None else [f'request.header("Accept").contains({scala_literal(accept)})']
 
 
 def body_assertions(ctx: ContractContext, op: SpecDict) -> list[str]:
@@ -2280,7 +2306,7 @@ def wire_case(ctx: ContractContext, path: str, method: str, op: SpecDict) -> str
     success_schemas = {status: success_schema(ctx, response) for status, response in responses}
     assertions = [
         f"request.method == sttp.model.Method.{method}",
-        f'request.uri.copy(querySegments = Nil).toString == "{uri}"',
+        f"request.uri.copy(querySegments = Nil).toString == {scala_literal(uri)}",
         'request.header("Authorization").contains("token secret")',
         f'built.retryable == {str(method == "GET").lower()}',
         *status_assertions(ctx, op, code, success_schemas),
@@ -2562,11 +2588,81 @@ def check_legacy_models(ctx: ContractContext) -> None:
     require(not non_records, f"legacy contract models must be record schemas: {non_records}")
 
 
+def check_model_fixtures(ctx: ContractContext) -> None:
+    """Fails before writing when any definition or legacy contract model cannot build its fixture."""
+    for name, schema in ctx.definitions.items():
+        if is_record(schema):
+            record_fixture(ctx, name)
+        else:
+            model_fixture(ctx, name)
+    for name in LEGACY_CONTRACT_MODELS:
+        record_fixture(ctx, name)
+
+
 def check_secret_fixtures(ctx: ContractContext) -> None:
     """Fails before writing when any sensitive model cannot build a redaction test fixture."""
     for name, schema in ctx.definitions.items():
         if is_sensitive_model(name, schema):
             secret_fixture(ctx, name, schema)
+
+
+def check_schema_refs(ctx: ContractContext, schema: SpecDict) -> None:
+    """Fails when any `$ref` inside `schema` names an absent contract definition."""
+    if "$ref" in schema:
+        target = ref_name(schema)
+        require(target in ctx.definitions, f"no definition for $ref {schema['$ref']}")
+    if schema.get("type") == "array":
+        items = schema.get("items")
+        if isinstance(items, dict):
+            check_schema_refs(ctx, items)
+    if schema.get("type") == "object":
+        additional = schema.get("additionalProperties")
+        if isinstance(additional, dict):
+            check_schema_refs(ctx, additional)
+        for prop in schema.get("properties", {}).values():
+            if isinstance(prop, dict):
+                check_schema_refs(ctx, prop)
+
+
+def check_media_contract(operation: SpecDict) -> None:
+    """Fails when non-JSON `consumes` or `produces` lacks matching body or accept/binary handling."""
+    operation_id = operation["operationId"]
+    has_body = body_expr(operation) != "None"
+    consumes = operation.get("consumes") or []
+    if has_body and consumes and not bool_override(operation, "raw_body"):
+        non_json = [media for media in consumes if media != "application/json"]
+        require(
+            not non_json,
+            f"{operation_id}: non-JSON consumes {consumes} requires raw_body=True in OPERATION_OVERRIDES",
+        )
+    produces = operation.get("produces") or []
+    if produces and produces not in (["application/json"], ["text/html"], ["text/plain"]):
+        has_override = str_override(operation, "accept") is not None or bool_override(operation, "binary")
+        require(
+            has_override,
+            f"{operation_id}: non-JSON produces {produces} ({accept_expr(operation)}) requires an `accept` or "
+            "`binary=True` override in OPERATION_OVERRIDES",
+        )
+
+
+def check_exceptional_operation(ctx: ContractContext, method: str, operation: SpecDict) -> None:
+    """Validates docs and audit metadata for an exceptional operation without rejecting `formData`."""
+    check_method(operation, method)
+    for parameter in operation.get("parameters", ()):
+        schema = parameter.get("schema", parameter)
+        check_schema_refs(ctx, schema)
+        render_type(schema)
+    responses = operation.get("responses", {})
+    # downloadArtifact returns a 302 redirect in Gitea's spec with no 2xx status.
+    has_success = bool(success_responses(operation)) or (
+        operation["operationId"] == "downloadArtifact" and "302" in responses
+    )
+    require(has_success, f"{operation['operationId']}: no 2xx success response declared")
+    for response in responses.values():
+        resolved = resolved_response(ctx, response)
+        if isinstance(resolved.get("schema"), dict):
+            check_schema_refs(ctx, resolved["schema"])
+        response_label(response)
 
 
 def check_operation(ctx: ContractContext, path: str, method: str, operation: SpecDict) -> None:
@@ -2577,6 +2673,7 @@ def check_operation(ctx: ContractContext, path: str, method: str, operation: Spe
         check_query_collection_format(operation, query)
     check_method(operation, method)
     check_path_template(operation, path)
+    check_media_contract(operation)
     require(bool(success_responses(operation)), f"{operation['operationId']}: no 2xx success response declared")
     for response in operation.get("responses", {}).values():
         resolved_response(ctx, response)
@@ -2591,6 +2688,7 @@ def validate(ctx: ContractContext) -> None:
     check_legacy_models(ctx)
     for name, schema in ctx.definitions.items():
         check_model_fields(ctx, name, schema)
+    check_model_fixtures(ctx)
     check_secret_fixtures(ctx)
     check_query_enums(ctx)
     check_query_enums_complete(ctx)
@@ -2601,6 +2699,9 @@ def validate(ctx: ContractContext) -> None:
     check_operation_count(ctx)
     for path, method, operation in generated_operations(ctx):
         check_operation(ctx, path, method, operation)
+    for _, method, operation in documented_operations(ctx):
+        if operation["operationId"] in EXCEPTIONAL_OPERATIONS:
+            check_exceptional_operation(ctx, method, operation)
     check_exceptional_signatures(ctx)
     check_generated_dirs(ctx)
 

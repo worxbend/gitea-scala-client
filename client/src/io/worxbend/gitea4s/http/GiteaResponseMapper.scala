@@ -98,6 +98,10 @@ object GiteaResponseMapper:
   private[gitea4s] def decodeUnitAt(response: Response[String], accepted: Set[StatusCode]): Either[GiteaError, Unit] =
     accepting(response, isAcceptedAt(response, accepted))(Right(()))
 
+  /** Succeeds only when the response carries `status` and it is a 2xx; any other status is an error. */
+  private[gitea4s] def decodeUnitAt(response: Response[String], status: StatusCode): Either[GiteaError, Unit] =
+    accepting(response, isAcceptedAt(response, status))(Right(()))
+
   /** The raw body, only when the response carries exactly `status` and it is a 2xx. */
   private[gitea4s] def decodeStringAt(response: Response[String], status: StatusCode): Either[GiteaError, String] =
     accepting(response, isAcceptedAt(response, status))(Right(response.body))

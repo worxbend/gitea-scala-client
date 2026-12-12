@@ -27,10 +27,22 @@ import zio.stream.ZStream
   * when they take `page` and `limit`.
   */
 trait NotificationsApi extends NotificationsOperations:
+  /** Streams notification threads for the authenticated user. `GET /notifications`.
+    *
+    * Pages lazily through the collection starting at `params.page` (page 1 when absent), stopping on an empty page or
+    * when the server reports no next page.
+    *
+    * @param params optional status, subject-type, time-range, and page filters
+    */
   def list(
       params: NotificationListParams = NotificationListParams.default
   ): ZStream[Any, GiteaError, NotificationThread]
 
+  /** Fetches the count of unread notification threads for the authenticated user. `GET /notifications/new`. */
   def unreadCount: IO[GiteaError, NotificationCount]
 
+  /** Fetches a single notification thread by ID. `GET /notifications/threads/{id}`.
+    *
+    * @param id notification thread ID
+    */
   def thread(id: String): IO[GiteaError, NotificationThread]

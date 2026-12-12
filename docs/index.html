@@ -67,15 +67,14 @@
 
   <h2>Quickstart</h2>
 
-<pre><code>import io.worxbend.gitea4s.GiteaClient
+<pre><code>import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.backend.zio.ZioGiteaBackend
 import io.worxbend.gitea4s.http.RepoListParams
-import sttp.client4.*
 import zio.{Console, ZIO, ZIOAppDefault}
 
 object Main extends ZIOAppDefault:
-  private val layer =
-    ZioGiteaBackend.withToken(uri"https://gitea.example", sys.env("GITEA_TOKEN"))
+  // Reads GITEA_URL and GITEA_TOKEN (or GITEA_USERNAME and GITEA_PASSWORD) through zio.System.
+  private val layer = GiteaConfig.environmentLayer &gt;&gt;&gt; ZioGiteaBackend.live
 
   def run =
     ZIO.serviceWithZIO[GiteaClient] { client =&gt;

@@ -1,5 +1,7 @@
 package io.worxbend.gitea4s.error
 
+import io.worxbend.gitea4s.internal.ErrorTextTruncation
+
 import java.time.Instant
 
 /** The error channel for every gitea4s call.
@@ -100,13 +102,5 @@ object GiteaError:
     // to a reader than "null" or an empty string.
     def message: String =
       Option(cause.getMessage).filter(_.trim.nonEmpty) match
-        case Some(msg) => truncateAtSurrogateBoundary(msg)
+        case Some(msg) => ErrorTextTruncation.truncate(msg, maxBodyChars)
         case None      => cause.getClass.getName
-
-    private def truncateAtSurrogateBoundary(text: String): String =
-      if text.length <= maxBodyChars then text
-      else
-        val cut =
-          if Character.isHighSurrogate(text.charAt(maxBodyChars - 1)) then maxBodyChars - 1
-          else maxBodyChars
-        text.substring(0, cut)

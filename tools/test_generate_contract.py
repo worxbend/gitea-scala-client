@@ -65,9 +65,16 @@ def minimal_valid_spec(operation: dict | None = None) -> dict:
 
 def write_minimal_workspace(root: Path, spec: dict, *, endpoints_source: str = "object GiteaEndpoints\n") -> None:
     (root / gen.SPEC_FILE).write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
+    (root / "core/src/io/worxbend/gitea4s/model").mkdir(parents=True, exist_ok=True)
     endpoints = root / "client/src/io/worxbend/gitea4s/http/GiteaEndpoints.scala"
     endpoints.parent.mkdir(parents=True, exist_ok=True)
     endpoints.write_text(endpoints_source, encoding="utf-8")
+
+
+def assert_no_core_files_written(test_case: unittest.TestCase, root: Path) -> None:
+    test_case.assertEqual([p for p in (root / "core").rglob("*") if p.is_file()], [])
+    test_case.assertFalse((root / "core/src/io/worxbend/gitea4s/model/contract").exists())
+    test_case.assertFalse((root / "core/test").exists())
 
 
 class ContractContextAndAtomicityTest(unittest.TestCase):
@@ -98,7 +105,7 @@ class ContractContextAndAtomicityTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate operationIds"):
                 gen.main(root)
 
-            self.assertFalse((root / "core").exists())
+            assert_no_core_files_written(self, root)
             self.assertFalse((root / "docs").exists())
             generated_client = [
                 p.relative_to(root).as_posix()
@@ -137,7 +144,7 @@ class ContractContextAndAtomicityTest(unittest.TestCase):
                 self.assertEqual(sentinel.read_text(encoding="utf-8"), "unchanged")
                 self.assertFalse((root / "docs/contract-operations.md").exists())
                 self.assertFalse((root / "docs/contract-models.md").exists())
-                self.assertFalse((root / "core").exists())
+                assert_no_core_files_written(self, root)
 
                 valid_ctx = gen.ContractContext.from_spec(
                     minimal_valid_spec(),
@@ -289,6 +296,16 @@ class GenerateContractValidationTest(unittest.TestCase):
         self.assertEqual(gen.doc_comment("First.\n\n\n\nSecond.", 0), "/** First.\n  *\n  * Second.\n  */\n")
         self.assertEqual(gen.doc_comment("\n\nFirst.\n\n   \n\n", 2), "  /** First. */\n")
         self.assertEqual(gen.doc_comment("   \n\n\t", 0), "/**  */\n")
+        self.assertEqual(gen.doc_comment("   \n\n\t", 118), f"{' ' * 118}/**  */\n")
+        self.assertEqual(
+            gen.doc_comment("", 0, ("@param x first param", "@param y second param")),
+            "/** @param x first param\n  * @param y second param\n  */\n",
+        )
+        self.assertEqual(
+            gen.doc_comment("   \n\t", 2, ("@param x first param",)),
+            "  /** @param x first param\n    */\n",
+        )
+        self.assertEqual(gen.doc_comment("", 0, ("   \t ",)), "/**  */\n")
 
     def test_property_doc_strips_whitespace_only_descriptions(self) -> None:
         self.assertEqual(gen.property_doc({"description": "   \n\t  "}), "")
@@ -347,6 +364,12 @@ class GenerateContractValidationTest(unittest.TestCase):
             with self.subTest(field=bad_field):
                 schema = {"type": "object", "properties": {bad_field: {"type": "string"}}}
                 with self.assertRaisesRegex(ValueError, "valid Scala identifier"):
+                    gen.check_model_fields(ctx, "ValidModel", schema)
+
+        for reserved in sorted(gen.CASE_CLASS_MEMBERS | set(gen.IMPORTED_TYPES)):
+            with self.subTest(reserved_field=reserved):
+                schema = {"type": "object", "properties": {reserved: {"type": "string"}}}
+                with self.assertRaisesRegex(ValueError, "field identifiers clash"):
                     gen.check_model_fields(ctx, "ValidModel", schema)
 
         gen.check_model_fields(ctx, "ValidModel", valid_schema)
@@ -567,11 +590,35 @@ class GenerateContractValidationTest(unittest.TestCase):
         for reserved in (
             "config", "executor", "contract", "Instant", "Json",
             "Chunk", "IO", "GiteaError", "Accept", "MediaType", "StatusCode", "response",
+            "GiteaRequests", "GeneratedEndpoints", "GiteaResponseMapper",
+            "GiteaRequest", "GiteaConfig", "GiteaRequestExecutor",
         ):
             with self.subTest(reserved=reserved):
                 op = make_operation("shadowOp", parameters=[{"name": reserved, "in": "query", "type": "string"}])
                 with self.assertRaisesRegex(ValueError, "parameter identifiers clash"):
                     gen.check_argument_names(op)
+
+    def test_check_operation_identifiers_rejects_reserved_members_and_collisions(self) -> None:
+        for reserved in ("config", "executor", "all", "toString", "hashCode", "equals", "to_string", "hash-code"):
+            with self.subTest(operation_id=reserved):
+                ctx = make_context(paths={"/items": {"get": make_operation(reserved)}})
+                with patch.object(gen, "RUNNER_TOKEN_COMPANIONS", {}):
+                    with self.assertRaisesRegex(ValueError, "generated operation identifiers clash globally"):
+                        gen.check_operation_identifiers(ctx)
+
+        dup_ctx = make_context(
+            paths={
+                "/a": {"get": make_operation("list_items")},
+                "/b": {"get": make_operation("listItems")},
+            }
+        )
+        with patch.object(gen, "RUNNER_TOKEN_COMPANIONS", {}):
+            with self.assertRaisesRegex(ValueError, "generated operation identifiers clash globally"):
+                gen.check_operation_identifiers(dup_ctx)
+
+        ok_ctx = make_context(paths={"/items": {"get": make_operation("listItems")}})
+        with patch.object(gen, "RUNNER_TOKEN_COMPANIONS", {}):
+            gen.check_operation_identifiers(ok_ctx)
 
     def test_missing_ref_guards_and_operation_response_ref_validation(self) -> None:
         ctx = make_context(
@@ -662,6 +709,90 @@ class GenerateContractValidationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot build secret fixture"):
             gen.secret_fixture(ctx, "SecretInt", ctx.definitions["SecretInt"])
 
+    def test_packed_handles_empty_items_beyond_max_line(self) -> None:
+        self.assertEqual(gen.packed("Set", [], gen.MAX_LINE), "Set()")
+        self.assertEqual(gen.packed("VeryLongCollectionHead", [], 105), "VeryLongCollectionHead()")
+        self.assertEqual(
+            gen.packed("Set", ['"alpha"', '"beta"'], gen.MAX_LINE - 5),
+            f'Set(\n{" " * (gen.MAX_LINE - 3)}"alpha",\n{" " * (gen.MAX_LINE - 3)}"beta"\n{" " * (gen.MAX_LINE - 5)})',
+        )
+
+    def test_secret_value_and_secret_fixture_handle_non_primitive_sensitive_model_fields(self) -> None:
+        ctx = make_context(
+            definitions={
+                "SecretToken": {"type": "string"},
+                "SecretRecord": {
+                    "type": "object",
+                    "properties": {"password": {"type": "string"}},
+                },
+                "ParentWithRef": {
+                    "type": "object",
+                    "properties": {
+                        "token_ref": {"$ref": "#/definitions/SecretToken"},
+                        "tokens": {"type": "array", "items": {"type": "string"}},
+                        "raw_obj": {"type": "object"},
+                        "nested_map": {"type": "object", "additionalProperties": {"$ref": "#/definitions/SecretRecord"}},
+                        "plain_map": {"type": "object", "additionalProperties": {"type": "string"}},
+                    },
+                },
+                "BadSecretField": {
+                    "type": "object",
+                    "properties": {"count": {"type": "integer"}, "expires": {"type": "string", "format": "date-time"}},
+                },
+            }
+        )
+        with (
+            patch.object(gen, "SENSITIVE_FIELD_NAMES", {"password"}),
+            patch.object(
+                gen,
+                "SENSITIVE_MODEL_FIELDS",
+                {
+                    ("ParentWithRef", "token_ref"),
+                    ("ParentWithRef", "tokens"),
+                    ("ParentWithRef", "raw_obj"),
+                    ("ParentWithRef", "nested_map"),
+                    ("ParentWithRef", "plain_map"),
+                },
+            ),
+        ):
+            fixture = gen.secret_fixture(ctx, "ParentWithRef", ctx.definitions["ParentWithRef"])
+            self.assertEqual(
+                fixture,
+                {
+                    "token_ref": gen.REDACTION_SENTINEL,
+                    "tokens": [gen.REDACTION_SENTINEL],
+                    "raw_obj": {"example": gen.REDACTION_SENTINEL},
+                    "nested_map": {"secret": {"password": gen.REDACTION_SENTINEL}},
+                    "plain_map": {"secret": gen.REDACTION_SENTINEL},
+                },
+            )
+
+        for field in ("count", "expires"):
+            with self.subTest(field=field):
+                with (
+                    patch.object(gen, "SENSITIVE_FIELD_NAMES", set()),
+                    patch.object(gen, "SENSITIVE_MODEL_FIELDS", {("BadSecretField", field)}),
+                ):
+                    with self.assertRaisesRegex(ValueError, "cannot build secret fixture"):
+                        gen.secret_fixture(ctx, "BadSecretField", ctx.definitions["BadSecretField"])
+
+    def test_wire_emitters_escape_uri_and_accept_with_scala_literal(self) -> None:
+        uri = 'https://gitea.example/root/api/v1/items/"quoted"\\path'
+        op = make_operation("getSpecial", responses={"200": {"description": "ok", "schema": {"type": "string"}}})
+
+        binary_rendered = gen.binary_wire_case(op, "val built = GeneratedCatalogRequests.getSpecial(config)", uri)
+        self.assertIn(f"request.uri.copy(querySegments = Nil).toString == {gen.scala_literal(uri)}", binary_rendered)
+
+        special_accept = 'application/vnd.test+json; q="1"\\x'
+        with (
+            patch.dict(gen.OPERATION_OVERRIDES, {"getSpecial": {"expected_accept": special_accept}}, clear=True),
+            patch.object(gen, "expected_uri", return_value=uri),
+        ):
+            ctx = make_context(paths={"/items": {"get": op}})
+            wire_rendered = gen.wire_case(ctx, "/items", "GET", op)
+        self.assertIn(f"request.uri.copy(querySegments = Nil).toString == {gen.scala_literal(uri)}", wire_rendered)
+        self.assertIn(f'request.header("Accept").contains({gen.scala_literal(special_accept)})', wire_rendered)
+
     def _assert_run_fails_before_writing(
         self,
         spec: dict,
@@ -693,7 +824,7 @@ class GenerateContractValidationTest(unittest.TestCase):
                     gen.run(ctx)
 
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "unchanged")
-            self.assertFalse((root / "core").exists())
+            assert_no_core_files_written(self, root)
             self.assertFalse((root / "docs/contract-operations.md").exists())
             self.assertFalse((root / "docs/contract-models.md").exists())
 
@@ -784,6 +915,261 @@ object GiteaEndpoints:
             self.assertEqual(
                 gen.read_handwritten_operation_ids(endpoints_file),
                 frozenset({"activePosOp", "activeNamedOp", "activeCopyOp", "afterStringsOp"}),
+            )
+
+    def test_validate_precomputes_model_and_legacy_fixtures_before_writing(self) -> None:
+        spec = minimal_valid_spec()
+        spec["definitions"]["PlainRecord"] = {"type": "object", "properties": {"id": {"type": "integer"}}}
+        real_model_fixture = gen.model_fixture
+
+        def bad_plain_fixture(ctx: gen.ContractContext, name: str) -> gen.JsonValue:
+            return "not-an-object" if name == "PlainRecord" else real_model_fixture(ctx, name)
+
+        with patch.object(gen, "model_fixture", side_effect=bad_plain_fixture):
+            self._assert_run_fails_before_writing(spec, "PlainRecord: record fixture must be a JSON object")
+
+        def bad_legacy_fixture(ctx: gen.ContractContext, name: str) -> gen.JsonValue:
+            return ["not-an-object"] if name == "User" else real_model_fixture(ctx, name)
+
+        with patch.object(gen, "model_fixture", side_effect=bad_legacy_fixture):
+            self._assert_run_fails_before_writing(minimal_valid_spec(), "User: record fixture must be a JSON object")
+
+    def test_validate_checks_exceptional_operations_before_writing(self) -> None:
+        form_data_op = {
+            "operationId": "uploadItem",
+            "parameters": [
+                {"name": "id", "in": "path", "required": True, "type": "integer"},
+                {"name": "attachment", "in": "formData", "required": True, "type": "file"},
+            ],
+            "responses": {"201": {"description": "created", "schema": {"$ref": "#/definitions/User"}}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = minimal_valid_spec()
+            spec["paths"]["/items/{id}/assets"] = {"post": form_data_op}
+            write_minimal_workspace(root, spec)
+            api_file = root / "client/src/io/worxbend/gitea4s/api/CatalogApi.scala"
+            api_file.parent.mkdir(parents=True, exist_ok=True)
+            api_file.write_text("trait CatalogApi extends CatalogOperations:\n  def uploadItem(id: Int): Unit = ()\n", encoding="utf-8")
+            ctx = gen.ContractContext.load(root)
+            with patch.multiple(
+                gen,
+                SENSITIVE_FIELD_NAMES=set(),
+                SENSITIVE_MODEL_FIELDS={("RunnerRegistrationToken", "token")},
+                NOT_SENSITIVE_FIELDS={},
+                SENSITIVE_ALIAS_MODELS=set(),
+                QUERY_ENUMS={},
+                OPERATION_OVERRIDES={},
+                RUNNER_TOKEN_COMPANIONS={},
+                EXCEPTIONAL_OPERATIONS={"uploadItem": "uploadItem(id: Int): Unit"},
+                CLIENT_NAMESPACES={"Catalog"},
+                EXPECTED_GENERATED_OPERATIONS=1,
+            ):
+                gen.validate(ctx)
+
+        exceptional_patch = {
+            "EXCEPTIONAL_OPERATIONS": {"uploadItem": "uploadItem(): Unit"},
+            "EXPECTED_GENERATED_OPERATIONS": 1,
+        }
+        bad_cases = [
+            (
+                "bad_method",
+                {"/items": {"get": make_operation("getCatalog", responses={"204": {"description": "ok"}})},
+                 "/items/assets": {"head": make_operation("uploadItem", responses={"201": {"description": "ok"}})}},
+                {},
+                "unsupported HTTP method HEAD",
+            ),
+            (
+                "broken_param_ref",
+                {"/items": {"get": make_operation("getCatalog", responses={"204": {"description": "ok"}})},
+                 "/items/assets": {"post": make_operation(
+                     "uploadItem",
+                     parameters=[{"name": "body", "in": "body", "schema": {"$ref": "#/definitions/MissingParam"}}],
+                     responses={"201": {"description": "ok"}},
+                 )}},
+                {},
+                "no definition for \\$ref #/definitions/MissingParam",
+            ),
+            (
+                "broken_response_ref",
+                {"/items": {"get": make_operation("getCatalog", responses={"204": {"description": "ok"}})},
+                 "/items/assets": {"post": make_operation("uploadItem", responses={"404": {"$ref": "#/responses/missingResp"}})}},
+                {},
+                "no 2xx success response declared",
+            ),
+            (
+                "broken_2xx_response_ref",
+                {"/items": {"get": make_operation("getCatalog", responses={"204": {"description": "ok"}})},
+                 "/items/assets": {"post": make_operation("uploadItem", responses={"201": {"$ref": "#/responses/missingResp"}})}},
+                {},
+                "no shared response for \\$ref #/responses/missingResp",
+            ),
+            (
+                "broken_response_schema_ref",
+                {"/items": {"get": make_operation("getCatalog", responses={"204": {"description": "ok"}})},
+                 "/items/assets": {"post": make_operation("uploadItem", responses={"201": {"$ref": "#/responses/badSchema"}})}},
+                {"badSchema": {"description": "bad", "schema": {"$ref": "#/definitions/MissingModel"}}},
+                "no definition for \\$ref #/definitions/MissingModel",
+            ),
+            (
+                "no_2xx",
+                {"/items": {"get": make_operation("getCatalog", responses={"204": {"description": "ok"}})},
+                 "/items/assets": {"post": make_operation("uploadItem", responses={"404": {"description": "missing"}})}},
+                {},
+                "uploadItem: no 2xx success response declared",
+            ),
+        ]
+        for label, paths, responses, pattern in bad_cases:
+            with self.subTest(case=label):
+                spec = minimal_valid_spec()
+                spec["paths"] = paths
+                spec["responses"] = responses
+                self._assert_run_fails_before_writing(spec, pattern, exceptional_patch)
+
+    def test_check_operation_validates_consumes_and_produces_media_contracts(self) -> None:
+        body_param = [{"name": "body", "in": "body", "schema": {"type": "string"}}]
+        for bad_consumes in (["text/plain"], ["application/json", "text/plain"], ["application/xml"]):
+            with self.subTest(consumes=bad_consumes):
+                op = make_operation("getCatalog", parameters=body_param, responses={"200": {"description": "ok"}})
+                op["consumes"] = bad_consumes
+                self._assert_run_fails_before_writing(minimal_valid_spec(op), "requires raw_body=True")
+
+        raw_op = make_operation("getCatalog", parameters=body_param, responses={"200": {"description": "ok"}})
+        raw_op["consumes"] = ["text/plain"]
+        ctx_raw = make_context(paths={"/catalog": {"post": raw_op}})
+        with patch.dict(gen.OPERATION_OVERRIDES, {"getCatalog": {"raw_body": True}}, clear=True):
+            gen.check_operation(ctx_raw, "/catalog", "POST", raw_op)
+
+        no_body_op = make_operation("getCatalog", responses={"204": {"description": "ok"}})
+        no_body_op["consumes"] = ["text/plain"]
+        with patch.dict(gen.OPERATION_OVERRIDES, {}, clear=True):
+            gen.check_operation(make_context(paths={"/catalog": {"get": no_body_op}}), "/catalog", "GET", no_body_op)
+
+        for bad_produces in (["application/json", "text/plain"], ["application/xml"]):
+            with self.subTest(produces=bad_produces):
+                op = make_operation("getCatalog", responses={"200": {"description": "ok", "schema": {"type": "string"}}})
+                op["produces"] = bad_produces
+                self._assert_run_fails_before_writing(
+                    minimal_valid_spec(op), "requires an `accept` or `binary=True` override"
+                )
+
+        for good_produces in (["text/html"], ["text/plain"]):
+            with self.subTest(produces=good_produces):
+                op = make_operation("getCatalog", responses={"200": {"description": "ok", "schema": {"type": "string"}}})
+                op["produces"] = good_produces
+                with patch.dict(gen.OPERATION_OVERRIDES, {}, clear=True):
+                    gen.check_operation(make_context(paths={"/catalog": {"get": op}}), "/catalog", "GET", op)
+
+        multi_produces = make_operation("getCatalog", responses={"200": {"description": "ok", "schema": {"type": "string"}}})
+        multi_produces["produces"] = ["application/json", "text/plain"]
+        ctx_multi = make_context(paths={"/catalog": {"get": multi_produces}})
+        for override in ({"accept": "Accept.TextPlain"}, {"binary": True}):
+            with self.subTest(override=override):
+                with patch.dict(gen.OPERATION_OVERRIDES, {"getCatalog": override}, clear=True):
+                    gen.check_operation(ctx_multi, "/catalog", "GET", multi_produces)
+
+    def test_read_handwritten_model_names_requires_dir_and_strips_comments(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_dir = Path(tmp) / "missing-models"
+            with self.assertRaisesRegex(ValueError, "handwritten models directory does not exist"):
+                gen.read_handwritten_model_names(missing_dir)
+
+            models_dir = Path(tmp) / "models"
+            models_dir.mkdir()
+            (models_dir / "Models.scala").write_text(
+                '''
+package io.worxbend.gitea4s.model
+
+// case class CommentedOut(id: Long)
+/*
+final case class BlockCommented(id: Long)
+/* sealed trait NestedCommented */
+*/
+object Helpers:
+  val url = "https://example.com /* not a comment"
+  val blockText = """
+    // still inside string literal
+    /* also inside string literal */
+  """
+
+final case class RealModel(id: Long)
+sealed trait RealTrait
+enum RealEnum:
+  case One
+''',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                gen.read_handwritten_model_names(models_dir),
+                frozenset({"RealModel", "RealTrait", "RealEnum"}),
+            )
+
+    def test_extending_api_and_check_exceptional_signatures_ignore_comments_and_preserve_strings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            api_dir = root / "client/src/io/worxbend/gitea4s/api"
+            api_dir.mkdir(parents=True)
+            api_file = api_dir / "CatalogApi.scala"
+            ctx = make_context(root=root, paths={"/items": {"post": make_operation("uploadItem")}})
+
+            api_file.write_text(
+                '''
+// trait CatalogApi extends CatalogOperations
+/*
+  /* nested: trait CatalogApi extends CatalogOperations */
+  def uploadItem(id: Long): Unit = ()
+*/
+trait CatalogApi:
+  // def uploadItem(id: Long): Unit
+  val note: String = "keeps /* closed */"
+''',
+                encoding="utf-8",
+            )
+            self.assertIsNone(gen.extending_api(ctx, "Catalog"))
+            with patch.dict(gen.EXCEPTIONAL_OPERATIONS, {"uploadItem": "uploadItem(id: Long): Unit"}, clear=True):
+                with self.assertRaisesRegex(ValueError, "declares no `def uploadItem\\(`"):
+                    gen.check_exceptional_signatures(ctx)
+
+            api_file.write_text(
+                '''
+object Docs:
+  val hint: String = "https://example.com /* unclosed in string"
+  val multi: String = """
+    // not a line comment
+    /* not a block comment
+  """
+trait CatalogApi extends CatalogOperations:
+  def uploadItem(id: Long): Unit = ()
+''',
+                encoding="utf-8",
+            )
+            self.assertEqual(gen.extending_api(ctx, "Catalog"), "CatalogApi")
+            with patch.dict(gen.EXCEPTIONAL_OPERATIONS, {"uploadItem": "uploadItem(id: Long): Unit"}, clear=True):
+                gen.check_exceptional_signatures(ctx)
+
+    def test_unit_decoder_and_runner_token_overrides_avoid_single_status_sets(self) -> None:
+        self.assertEqual(gen.unit_decoder([204]), "GiteaResponseMapper.decodeNoContent")
+        self.assertEqual(
+            gen.unit_decoder([200]),
+            "response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)",
+        )
+        self.assertEqual(
+            gen.unit_decoder([201]),
+            "response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)",
+        )
+        self.assertEqual(
+            gen.unit_decoder([201, 204]),
+            "response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))",
+        )
+        for op_id in (
+            "adminCreateRunnerRegistrationToken",
+            "orgCreateRunnerRegistrationToken",
+            "repoCreateRunnerRegistrationToken",
+            "userCreateRunnerRegistrationToken",
+        ):
+            self.assertEqual(
+                gen.OPERATION_OVERRIDES[op_id]["result"],
+                ("Unit", "response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)"),
             )
 
 

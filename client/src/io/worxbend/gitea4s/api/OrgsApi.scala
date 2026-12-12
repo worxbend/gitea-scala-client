@@ -28,16 +28,56 @@ import zio.stream.ZStream
   * when they take `page` and `limit`.
   */
 trait OrgsApi extends OrgsOperations:
+  /** Creates a repository owned by the organization. `POST /orgs/{org}/repos`.
+    *
+    * @param org name of the organization
+    * @param body repository creation options
+    */
   def createRepository(org: String, body: CreateRepoOption): IO[GiteaError, Repository]
-  /** Legacy `/org/{org}/repos` route; prefer `createRepository`. */
+
+  /** Creates a repository via the legacy `POST /org/{org}/repos` route; prefer [[createRepository]].
+    *
+    * @param org name of the organization
+    * @param body repository creation options
+    */
   def createRepositoryLegacy(org: String, body: CreateRepoOption): IO[GiteaError, Repository]
-  /** Deletes all repositories in the organization. This operation is irreversible. */
+
+  /** Deletes all repositories in the organization. `DELETE /orgs/{org}/repos`. This operation is irreversible.
+    *
+    * @param org name of the organization
+    */
   def deleteAllRepositories(org: String): IO[GiteaError, Unit]
 
+  /** Fetches organization metadata. `GET /orgs/{org}`.
+    *
+    * @param org name of the organization
+    */
   def get(org: String): IO[GiteaError, Organization]
 
+  /** Streams all visible members of the organization. `GET /orgs/{org}/members`.
+    *
+    * Pages lazily from page 1 using `GiteaConfig.pageSize` as `limit`, stopping on an empty page or when the server
+    * reports no next page.
+    *
+    * @param org name of the organization
+    */
   def members(org: String): ZStream[Any, GiteaError, User]
 
+  /** Streams public members of the organization. `GET /orgs/{org}/public_members`.
+    *
+    * Pages lazily from page 1 using `GiteaConfig.pageSize` as `limit`, stopping on an empty page or when the server
+    * reports no next page.
+    *
+    * @param org name of the organization
+    */
   def publicMembers(org: String): ZStream[Any, GiteaError, User]
 
+  /** Streams repositories owned by the organization. `GET /orgs/{org}/repos`.
+    *
+    * Pages lazily starting at `params.page` (page 1 when absent), stopping on an empty page or when the server reports
+    * no next page.
+    *
+    * @param org name of the organization
+    * @param params optional paging parameters
+    */
   def repos(org: String, params: RepoListParams = RepoListParams.default): ZStream[Any, GiteaError, Repository]

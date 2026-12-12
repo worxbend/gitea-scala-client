@@ -720,7 +720,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "mirror-sync"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Ok))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
   def repoListPushMirrors(
@@ -761,7 +761,7 @@ object GeneratedReposRequests:
       List("repos", owner, repo, "push_mirrors-sync"),
       Nil,
       None,
-      response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Ok))
+      response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
   def repoGetPushMirrorByRemoteName(

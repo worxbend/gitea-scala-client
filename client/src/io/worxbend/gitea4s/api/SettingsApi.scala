@@ -17,7 +17,14 @@ import zio.IO
   * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait SettingsApi:
+  /** Fetches the instance's public API settings (such as paging limits). `GET /settings/api`. */
   def api: IO[GiteaError, GeneralAPISettings]
+
+  /** Fetches the instance's public attachment settings (such as size and type limits). `GET /settings/attachment`. */
   def attachments: IO[GiteaError, GeneralAttachmentSettings]
+
+  /** Fetches the instance's public repository settings. `GET /settings/repository`. */
   def repositories: IO[GiteaError, GeneralRepoSettings]
+
+  /** Fetches the instance's public UI settings. `GET /settings/ui`. */
   def ui: IO[GiteaError, GeneralUISettings]

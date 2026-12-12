@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s.internal.http
 
 import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.internal.ErrorTextTruncation
 import sttp.client4.Response
 
 import java.nio.charset.StandardCharsets
@@ -18,10 +19,7 @@ private[gitea4s] object ErrorBodyTruncation:
 
   /** Cuts at the limit, never between the two halves of a surrogate pair. */
   def truncate(body: String): String =
-    if body.length <= errorBodyLimitChars then body
-    else
-      val splitsSurrogatePair = Character.isHighSurrogate(body.charAt(errorBodyLimitChars - 1))
-      body.substring(0, if splitsSurrogatePair then errorBodyLimitChars - 1 else errorBodyLimitChars)
+    ErrorTextTruncation.truncate(body, errorBodyLimitChars)
 
   def bytesResponseAsString(response: Response[Array[Byte]]): Response[String] =
     // Decode only as much of a binary error body as will be kept, so a failed

@@ -127,12 +127,13 @@ client.notifications.list().take(100).runCollect</code></pre>
 
   <p>Every case answers <code>message</code>, including the three that carry no <code>message</code>
   field — <code>ServerError</code> renders as <code>HTTP 500</code>, <code>RateLimited</code> as
-  <code>Rate limited until …</code>, and <code>TransportError</code> as its cause's message — while
-  <code>DecodeError</code> carries its own <code>message</code>. Server-supplied error bodies
-  (including <code>DecodeError.body</code>) and messages lifted from error bodies are capped at
-  8&nbsp;KiB (<code>GiteaError.maxBodyChars</code>), so one failed request cannot put a
-  multi-megabyte payload into a log line, whereas <code>DecodeError.message</code> and
-  <code>TransportError.message</code> are not truncated.</p>
+  <code>Rate limited until …</code>, and <code>TransportError</code> as its cause's message
+  (falling back to the cause's class name when null or blank) — while <code>DecodeError</code>
+  carries its own <code>message</code>. Server-supplied error bodies (including
+  <code>DecodeError.body</code>), messages lifted from error bodies, and
+  <code>TransportError.message</code> are capped at <code>GiteaError.maxBodyChars</code>
+  (8192 characters), so one failed request cannot put a multi-megabyte payload into a log line,
+  leaving only <code>DecodeError.message</code> untruncated.</p>
 
   <h3>Unknown enum values</h3>
 

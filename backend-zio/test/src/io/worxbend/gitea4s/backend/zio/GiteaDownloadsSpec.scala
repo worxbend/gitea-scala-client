@@ -219,15 +219,6 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         val body: ZStream[Any, Throwable, Byte] =
           ZStream.fromChunk(firstChunk) ++ delayedChunk(secondChunk) ++ delayedChunk(thirdChunk)
 
-        def advanceAcrossGap: ZIO[Any, Nothing, Unit] =
-          Clock.instant.flatMap { now =>
-            val gapDeadline = now.plus(chunkGap)
-            val stallDeadline = now.plus(stallBudget)
-            (ZIO.yieldNow *> TestClock.sleeps)
-              .repeatUntil(sleeps => sleeps.contains(gapDeadline) && sleeps.contains(stallDeadline)) *>
-              TestClock.adjust(chunkGap)
-          }
-
         for
           fiber <- ZioGiteaDownloads
             .withStallTimeout(config, stubBackend(body), stallBudget)
@@ -235,8 +226,8 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
             .runCollect
             .either
             .fork
-          _ <- advanceAcrossGap
-          _ <- advanceAcrossGap
+          _ <- awaitSleepsAndAdjust(chunkGap, stallBudget)
+          _ <- awaitSleepsAndAdjust(chunkGap, stallBudget)
           result <- fiber.join
         yield assertTrue(result == Right(firstChunk ++ secondChunk ++ thirdChunk))
       },
@@ -355,16 +346,23 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .map(result => assertTrue(result == Left(GiteaError.TransportError(ioException))))
       },
       test("caps an endless non-2xx error body instead of reading it whole") {
-        val body: ZStream[Any, Throwable, Byte] = ZStream.repeat('x'.toByte)
-        val backend = stubBackend(body, StatusCode.InternalServerError)
-
-        ZioGiteaDownloads(config, backend)
-          .rawFile("alice", "api", "README.md")
-          .runCollect
-          .either
-          .map(result => assertTrue(result == Left(GiteaError.ServerError(500, "x" * GiteaError.maxBodyChars))))
+        for
+          released <- Ref.make(false)
+          body: ZStream[Any, Throwable, Byte] = ZStream
+            .acquireReleaseWith(ZIO.unit)(_ => released.set(true))
+            .flatMap(_ => ZStream.repeat('x'.toByte))
+          backend = stubBackend(body, StatusCode.InternalServerError)
+          result <- ZioGiteaDownloads(config, backend)
+            .rawFile("alice", "api", "README.md")
+            .runCollect
+            .either
+          wasReleased <- released.get
+        yield assertTrue(
+          result == Left(GiteaError.ServerError(500, "x" * GiteaError.maxBodyChars)),
+          wasReleased
+        )
       },
-      test("reads one lookahead byte on streaming error bodies so UTF-8 truncation does not split characters") {
+      test("reads one lookahead byte on streaming error bodies without draining trailing data") {
         val utf8Char = Chunk.fromArray("\u20AC".getBytes(StandardCharsets.UTF_8))
         val straddlingPrefix = Chunk.fill(ErrorBodyTruncation.errorBodyLimitBytes - 2)('a'.toByte)
         val exactEofBody =
@@ -394,13 +392,16 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           lookaheadRead <- pulledLookahead.get
           trailingRead <- pulledTrailing.get
         yield
+          // GiteaError.ServerError truncates the decoded string to GiteaError.maxBodyChars (8192 UTF-16 chars),
+          // which masks byte 32766 here; the 32 KiB UTF-8 cut itself is verified in ErrorBodyTruncationSpec.
           val straddlingBody = straddlingResult.left.toOption.collect { case GiteaError.ServerError(500, b) => b }
           val exactEofText = exactEofResult.left.toOption.collect { case GiteaError.ServerError(500, b) => b }
+          val expectedBody = Some("a" * GiteaError.maxBodyChars)
           assertTrue(
             lookaheadRead,
             !trailingRead,
-            straddlingBody.exists(b => !b.contains('\uFFFD') && b == "a" * GiteaError.maxBodyChars),
-            exactEofText.exists(b => !b.contains('\uFFFD') && b == "a" * GiteaError.maxBodyChars)
+            straddlingBody == expectedBody,
+            exactEofText == expectedBody
           )
       },
       test("sends nothing until the stream runs") {

@@ -17,7 +17,8 @@ import zio.IO
   * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait TokensApi:
+  /** Fetches metadata for the access token currently authenticating the client. `GET /token`. */
   def current: IO[GiteaError, CurrentAccessToken]
 
-  /** Revokes the current token. Subsequent requests using it cannot authenticate. */
+  /** Revokes the current token. `DELETE /token`. Subsequent requests using it cannot authenticate. */
   def revokeCurrent: IO[GiteaError, Unit]

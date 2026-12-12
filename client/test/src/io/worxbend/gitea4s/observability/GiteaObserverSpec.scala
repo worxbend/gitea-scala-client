@@ -296,6 +296,14 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           order <- ref.get
         yield assertTrue(order == Chunk("b"))
       },
+      test("a self-interrupting observer does not stop the next one in a composite") {
+        val selfInterrupting = GiteaObserver.fromFunction(_ => ZIO.interrupt)
+        for
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          _ <- (selfInterrupting ++ recordingObserver(ref)).onComplete(retriedSuccess)
+          events <- ref.get
+        yield assertTrue(events == Chunk(retriedSuccess))
+      },
       test("interrupting the left observer in a composite skips the right observer") {
         for
           started <- zio.Promise.make[Nothing, Unit]
