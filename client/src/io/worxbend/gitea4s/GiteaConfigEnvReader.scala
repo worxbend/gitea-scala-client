@@ -38,8 +38,8 @@ private[gitea4s] object GiteaConfigEnvReader:
 
   private def authFromEnv(env: Map[String, String]): Either[GiteaConfigError, Auth] =
     for
-      token <- optionalHeader(env, Env.token)
-      username <- optionalHeader(env, Env.username)
+      token <- optionalRawHeader(env, Env.token)
+      username <- optionalBasicUsername(env, Env.username)
       password <- optionalHeader(env, Env.password)
       auth <- credentials(token, username, password, CredentialLabels(Env.token, Env.username, Env.password))
     yield auth
@@ -47,6 +47,10 @@ private[gitea4s] object GiteaConfigEnvReader:
   /** Reads a variable whose value becomes header content. */
   private def optionalHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
     headerSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
+
+  /** Reads an HTTP Basic username variable. */
+  private def optionalBasicUsername(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
+    basicUsernameSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
 
   /** Reads a variable whose value is sent verbatim as a header. */
   private def optionalRawHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =

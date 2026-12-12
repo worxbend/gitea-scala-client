@@ -235,6 +235,18 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           order <- ref.get
         yield assertTrue(order == Chunk("b"))
       },
+      test("interrupting the left observer in a composite skips the right observer") {
+        for
+          started <- zio.Promise.make[Nothing, Unit]
+          ranRight <- Ref.make(false)
+          left = GiteaObserver.fromFunction(_ => started.succeed(()) *> ZIO.never)
+          right = GiteaObserver.fromFunction(_ => ranRight.set(true))
+          fiber <- (left ++ right).onComplete(retriedSuccess).fork
+          _ <- started.await
+          exit <- fiber.interrupt
+          rightInvoked <- ranRight.get
+        yield assertTrue(exit.isInterrupted, !rightInvoked)
+      },
       test("a defecting observer never breaks the underlying request") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)
         GiteaRequestExecutor(backend, maxRetries = 0, dying)

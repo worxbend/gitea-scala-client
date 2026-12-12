@@ -22,7 +22,7 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private val basicCredential =
     s"Basic ${Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))}"
 
-  def spec =
+  def spec: Spec[TestEnvironment, Any] =
     suite("ZioGiteaBackend")(
       test("serves a request through the scoped live client layer") {
         withLocalServer { server =>
@@ -78,16 +78,20 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       test("dies building a borrowed-client layer when the client follows redirects itself") {
         val config = GiteaConfig.default(Uri.unsafeParse("http://127.0.0.1/"), Auth.Token("secret"))
 
-        withBorrowedClient(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()) { httpClient =>
-          for
-            clientExit <- ZIO.scoped(ZioGiteaBackend.usingClient(config, httpClient).build).exit
-            downloadsExit <- ZIO.scoped(ZioGiteaBackend.downloadsUsingClient(config, httpClient).build).exit
-          yield assertTrue(
-            redirectRejection(clientExit).exists(_.contains("Redirect.NEVER")),
-            redirectRejection(downloadsExit).exists(_.contains("Redirect.NEVER")),
-            redirectRejection(clientExit).forall(!_.contains("secret"))
-          )
-        }
+        ZIO
+          .foreach(List(HttpClient.Redirect.NORMAL, HttpClient.Redirect.ALWAYS)) { policy =>
+            withBorrowedClient(HttpClient.newBuilder().followRedirects(policy).build()) { httpClient =>
+              for
+                clientExit <- ZIO.scoped(ZioGiteaBackend.usingClient(config, httpClient).build).exit
+                downloadsExit <- ZIO.scoped(ZioGiteaBackend.downloadsUsingClient(config, httpClient).build).exit
+              yield assertTrue(
+                redirectRejection(clientExit).exists(_.contains("Redirect.NEVER")),
+                redirectRejection(downloadsExit).exists(_.contains("Redirect.NEVER")),
+                redirectRejection(clientExit).forall(!_.contains("secret"))
+              )
+            }
+          }
+          .map(results => assertTrue(results.forall(_.isSuccess)))
       },
       credentialTest("sends the token credential from the token convenience layer", Some("token secret"))(
         ZioGiteaBackend.withToken(_, "secret")
@@ -129,6 +133,39 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             )
           }
         }
+      },
+      test("downloads follow cross-origin 302 redirects without forwarding Authorization") {
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}blob"))) { redirector =>
+            val config = GiteaConfig.withToken(redirector.url, "secret")
+            for
+              bytes <- rawReadme.provideLayer(ZioGiteaBackend.downloadsConfigured(config))
+              redirectorRequest <- redirector.lastRequest
+              targetRequest <- target.lastRequest
+            yield assertTrue(
+              bytes == Chunk.fromArray(currentUserBody),
+              redirectorRequest.flatMap(_.authorization).contains("token secret"),
+              targetRequest.map(_.path).contains("/blob"),
+              targetRequest.flatMap(_.authorization).isEmpty
+            )
+          }
+        }
+      },
+      test("downloads refuse a 302 redirect when a one-time password is set") {
+        withLocalServer { target =>
+          withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}blob"))) { redirector =>
+            val otpConfig = GiteaConfig.withToken(redirector.url, "secret").withOtp(Some("123456"))
+            for
+              result <- rawReadme.provideLayer(ZioGiteaBackend.downloadsConfigured(otpConfig)).either
+              redirectorRequest <- redirector.lastRequest
+              targetRequest <- target.lastRequest
+            yield assertTrue(
+              result.left.toOption.collect { case GiteaError.ServerError(status, _) => status }.contains(302),
+              redirectorRequest.flatMap(_.otp).contains("123456"),
+              targetRequest.isEmpty
+            )
+          }
+        }
       }
     ) @@ TestAspect.timeout(60.seconds)
 
@@ -158,7 +195,7 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
   /** Checks that the convenience `layer` reaches the server sending `expectedAuthorization`. */
   private def credentialTest(name: String, expectedAuthorization: Option[String])(
       layer: Uri => ZLayer[Any, Throwable, GiteaClient]
-  ) =
+  ): Spec[Any, GiteaError | Throwable] =
     test(name) {
       withLocalServer { server =>
         servedCurrentUser(server, layer(server.url)).map { served =>

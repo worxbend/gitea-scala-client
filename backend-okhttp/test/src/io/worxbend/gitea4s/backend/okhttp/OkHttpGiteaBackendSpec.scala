@@ -25,7 +25,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private val basicCredential =
     s"Basic ${Base64.getEncoder.encodeToString("alice:pw".getBytes(StandardCharsets.UTF_8))}"
 
-  def spec =
+  def spec: Spec[TestEnvironment, Any] =
     suite("OkHttpGiteaBackend")(
       test("serves a request through the scoped live client layer") {
         withLocalServer { server =>
@@ -162,15 +162,28 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         // redirects are followed; an OkHttp that followed a 3xx itself would
         // forward X-Gitea-OTP to any Location before either sees it.
         val borrowed = OkHttpClient()
+        val sslOnly = OkHttpClient.Builder().followRedirects(false).followSslRedirects(true).build()
 
         val derived = OkHttpGiteaBackend.withRequestReadTimeout(borrowed, config)
+        val derivedSslOnly = OkHttpGiteaBackend.withRequestReadTimeout(sslOnly, config)
 
         assertTrue(
           !derived.followRedirects(),
           !derived.followSslRedirects(),
+          !derivedSslOnly.followRedirects(),
+          !derivedSslOnly.followSslRedirects(),
           // The caller's own client is never mutated.
           borrowed.followRedirects()
         )
+      },
+      test("dies building a borrowed-client layer when config.timeout is out of bounds") {
+        val invalidConfig = config.copy(timeout = -1.millis)
+        val borrowed = OkHttpClient()
+
+        ZIO.scoped(OkHttpGiteaBackend.usingClient(invalidConfig, borrowed).build).exit.ensuring(shutDown(borrowed)).map {
+          exit =>
+            assertTrue(exit.isFailure)
+        }
       },
       test("answers a first proxy challenge with Basic credentials") {
         val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).build()
@@ -262,7 +275,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   /** Checks that the convenience `layer` reaches the server sending `expectedAuthorization`. */
   private def credentialTest(name: String, expectedAuthorization: Option[String])(
       layer: Uri => ZLayer[Any, Throwable, GiteaClient]
-  ) =
+  ): Spec[Any, GiteaError | Throwable] =
     test(name) {
       withLocalServer { server =>
         servedCurrentUser(server, layer(server.url)).map { served =>

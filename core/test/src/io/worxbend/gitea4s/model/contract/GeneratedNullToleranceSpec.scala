@@ -4,7 +4,7 @@ import zio.json.*
 import zio.test.*
 
 object GeneratedNullToleranceSpec extends ZIOSpecDefault:
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("contract models read null optionals as None and ignore unknown fields")(
       test("APIError") {
         val decoded = "{\"message\":null,\"url\":null,\"__unknown\":1}".fromJson[APIError]

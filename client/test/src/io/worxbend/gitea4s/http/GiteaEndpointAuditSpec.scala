@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.GiteaConfig
+import java.util.Locale
 import io.worxbend.gitea4s.model.{
   Auth,
   CreateBranchRepoOption,
@@ -894,7 +895,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
                     case GiteaResponseLabel("302", label) => label
                   }).contains(endpoint.response)
                 )(s"endpoint response ${endpoint.response} is absent from the contract"),
-                compare("response status and schema labels", expected, Some(actual)),
+                compare("response status and schema labels", Some(actual), expected),
                 compare("parameters", endpoint.parameters, operation.parameters),
                 compare("required path parameters", endpoint.parameters.collect {
                   case GiteaParameter(name, "path", true) => name
@@ -1207,7 +1208,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       case Right(operation) =>
         List(
           compare("operationId", endpoint.operationId, operation.operationId),
-          compare("method", endpoint.method.toUpperCase, operation.method),
+          compare("method", endpoint.method.toUpperCase(Locale.ROOT), operation.method),
           compare("path", endpoint.path, operation.path)
         ).flatten.map(message => s"${endpoint.operationId}: $message")
 
@@ -1242,14 +1243,14 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
         List(
           compare("operationId", endpoint.operationId, operation.operationId),
-          compare("method", endpoint.method.toUpperCase, operation.method),
+          compare("method", endpoint.method.toUpperCase(Locale.ROOT), operation.method),
           compare("path", endpoint.path, operation.path),
           compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
           compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters),
           compare("success response labels", List(endpoint.response), operation.successResponseLabels.distinct),
           expectedNonSuccessResponses.fold(
             Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
-          )(expected => compare("non-2xx response labels", expected, operation.nonSuccessResponses)),
+          )(expected => compare("non-2xx response labels", operation.nonSuccessResponses, expected)),
           compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
           compare("retryable", GiteaRequest.isReadOnly(endpoint), expectedRetryable)
         ).flatten.map(message => s"${endpoint.operationId}: $message")
@@ -1300,18 +1301,18 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         val comparisons =
           List(
             compare("operationId", endpoint.operationId, operation.operationId),
-            compare("method", endpoint.method.toUpperCase, operation.method),
+            compare("method", endpoint.method.toUpperCase(Locale.ROOT), operation.method),
             compare("path", endpoint.path, operation.path),
             compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
             compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters)
           ) ++ extraComparisons(operation) ++ List(
             expectedNonSuccessResponses.fold(
               Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
-            )(expected => compare("non-2xx response labels", expected, operation.nonSuccessResponses)),
+            )(expected => compare("non-2xx response labels", operation.nonSuccessResponses, expected)),
             compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
             compare("request body presence", requestHasBody, operation.hasRequestBody),
             compare("retryable", audited.request.retryable, expectedRetryable),
-            compare("request method", audited.request.request.method.method, endpoint.method.toUpperCase),
+            compare("request method", audited.request.request.method.method, endpoint.method.toUpperCase(Locale.ROOT)),
             pathShapeFailure(endpoint, audited.request.request.uri)
           )
 
@@ -1424,18 +1425,22 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
     * `{index}.{diffType}`, pass unexamined.
     */
   private def pathShapeFailure(endpoint: GiteaEndpoint, uri: Uri): Option[String] =
+    val expectedPrefix = config.baseUrl.path ++ apiPrefix
     val expected = endpoint.path.split("/").toList.filter(_.nonEmpty)
-    val actual = uri.path.drop(config.baseUrl.path.size + apiPrefix.size)
 
-    if actual.size != expected.size then
-      Some(s"request path segment count actual=$actual expected=$expected")
+    if !uri.path.startsWith(expectedPrefix) then
+      Some(s"request path prefix actual=${uri.path.take(expectedPrefix.size)} expected=$expectedPrefix")
     else
-      expected
-        .zip(actual)
-        .collectFirst {
-          case (template, segment) if !template.contains("{") && template != segment =>
-            s"request path segment actual=$segment expected=$template (in $actual against ${endpoint.path})"
-        }
+      val actual = uri.path.drop(expectedPrefix.size)
+      if actual.size != expected.size then
+        Some(s"request path segment count actual=$actual expected=$expected")
+      else
+        expected
+          .zip(actual)
+          .collectFirst {
+            case (template, segment) if !template.contains("{") && template != segment =>
+              s"request path segment actual=$segment expected=$template (in $actual against ${endpoint.path})"
+          }
 
   /** The two segments `GiteaRequests.apiUri` prepends to every path. */
   private val apiPrefix: List[String] = List("api", "v1")

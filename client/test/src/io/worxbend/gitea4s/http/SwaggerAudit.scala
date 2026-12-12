@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
+import java.util.Locale
 
 private[http] final case class SwaggerOperation(
     path: String,
@@ -32,12 +33,12 @@ private[http] final class SwaggerAudit(lines: Vector[String]):
       pathIndex <- findPath(path)
       methodIndex <- findMethod(pathIndex, method)
       methodBlock = blockAfter(methodIndex, minimumIndent = 6)
-      operationId <- findValue(methodBlock, "operationId", s"${method.toUpperCase} $path")
+      operationId <- findValue(methodBlock, "operationId", s"${method.toUpperCase(Locale.ROOT)} $path")
       parameters = parseParameters(methodBlock)
       responses = parseResponseLabels(methodBlock)
     yield SwaggerOperation(
       path = path,
-      method = method.toUpperCase,
+      method = method.toUpperCase(Locale.ROOT),
       operationId = operationId,
       parameters = parameters.map(p => GiteaParameter(p.name, p.in, p.required)),
       requiredPathParameters = parameters.collect {
@@ -77,30 +78,30 @@ private[http] final class SwaggerAudit(lines: Vector[String]):
         .toRight {
           val available = parameters.map(parameter => s"${parameter.name}:${parameter.in}").mkString(", ")
           val location = in.fold("")(value => s" $value")
-          s"Swagger parameter lookup failed: parameter '$name'$location not found in ${method.toUpperCase} $path; available parameters: [$available]"
+          s"Swagger parameter lookup failed: parameter '$name'$location not found in ${method.toUpperCase(Locale.ROOT)} $path; available parameters: [$available]"
         }
     yield parameter.enumValues
 
   private lazy val pathLineIndex: Map[String, Int] =
     lines.iterator.zipWithIndex
+      .filter((line, _) => line.startsWith("  /") && line.trim.endsWith(":"))
       .map((line, index) => line.trim -> index)
-      .filter((key, _) => key.endsWith(":"))
       .distinctBy((key, _) => key)
       .toMap
 
   private def findPath(path: String): Either[String, Int] =
     pathLineIndex
       .get(s"$path:")
-      .toRight(s"Swagger path lookup failed: path not found in gitea-v1.27.3.yaml: $path")
+      .toRight(s"Swagger path lookup failed: path not found in ${SwaggerAudit.document}: $path")
 
   private def findMethod(pathIndex: Int, method: String): Either[String, Int] =
-    val needle = s"${method.toLowerCase}:"
+    val needle = s"${method.toLowerCase(Locale.ROOT)}:"
     val path = lines(pathIndex).trim.stripSuffix(":")
     val nextPathIndex = lines.indexWhere(line => line.startsWith("  /") && line.trim.endsWith(":"), pathIndex + 1)
     val end = if nextPathIndex == -1 then lines.length else nextPathIndex
     (pathIndex + 1 until end)
       .find(index => lines(index).trim == needle)
-      .toRight(s"Swagger method lookup failed: method ${method.toUpperCase} not found for path $path")
+      .toRight(s"Swagger method lookup failed: method ${method.toUpperCase(Locale.ROOT)} not found for path $path")
 
   private def blockAfter(index: Int, minimumIndent: Int): Vector[String] =
     lines

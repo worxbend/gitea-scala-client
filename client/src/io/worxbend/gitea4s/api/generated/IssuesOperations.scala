@@ -63,6 +63,7 @@ trait IssuesOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Issue]]
+
   /** List comment's attachments. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets`.
     *
     * @param owner owner of the repo
@@ -74,6 +75,7 @@ trait IssuesOperations:
       repo: String,
       id: Long
   ): IO[GiteaError, Chunk[contract.Attachment]]
+
   /** Get a comment attachment. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -87,6 +89,7 @@ trait IssuesOperations:
       id: Long,
       attachmentId: Long
   ): IO[GiteaError, contract.Attachment]
+
   /** Delete a comment attachment. `DELETE /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -95,6 +98,7 @@ trait IssuesOperations:
     * @param attachmentId id of the attachment to delete
     */
   def issueDeleteIssueCommentAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]
+
   /** Edit a comment attachment. `PATCH /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -109,6 +113,7 @@ trait IssuesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment]
+
   /** List issue's attachments. `GET /repos/{owner}/{repo}/issues/{index}/assets`.
     *
     * @param owner owner of the repo
@@ -116,6 +121,7 @@ trait IssuesOperations:
     * @param index index of the issue
     */
   def issueListIssueAttachments(owner: String, repo: String, index: Long): IO[GiteaError, Chunk[contract.Attachment]]
+
   /** Get an issue attachment. `GET /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -129,6 +135,7 @@ trait IssuesOperations:
       index: Long,
       attachmentId: Long
   ): IO[GiteaError, contract.Attachment]
+
   /** Delete an issue attachment. `DELETE /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -137,6 +144,7 @@ trait IssuesOperations:
     * @param attachmentId id of the attachment to delete
     */
   def issueDeleteIssueAttachment(owner: String, repo: String, index: Long, attachmentId: Long): IO[GiteaError, Unit]
+
   /** Edit an issue attachment. `PATCH /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -151,6 +159,7 @@ trait IssuesOperations:
       attachmentId: Long,
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment]
+
   /** Delete a comment. `DELETE /repos/{owner}/{repo}/issues/{index}/comments/{id}`.
     *
     * @param owner owner of the repo
@@ -159,6 +168,7 @@ trait IssuesOperations:
     * @param id id of comment to delete
     */
   def issueDeleteCommentDeprecated(owner: String, repo: String, index: Int, id: Long): IO[GiteaError, Unit]
+
   /** Edit a comment. `PATCH /repos/{owner}/{repo}/issues/{index}/comments/{id}`. `None` when the server answers 204
     * with no body; `Some` for 200.
     *
@@ -174,6 +184,7 @@ trait IssuesOperations:
       id: Long,
       body: contract.EditIssueCommentOption
   ): IO[GiteaError, Option[contract.Comment]]
+
   /** List all comments and events on an issue. `GET /repos/{owner}/{repo}/issues/{index}/timeline`.
     *
     * @param owner owner of the repo

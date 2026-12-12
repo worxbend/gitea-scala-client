@@ -33,7 +33,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
             repository <- liveRepository
             ref <- liveEnv(Env.ref)
             refs <- client.repos.gitRefs(repository.owner, repository.repo, ref)
-          yield assertTrue(refs.exists(_.ref.exists(_.endsWith(ref))))
+          yield assertTrue(refs.exists(_.ref.exists(r => r == ref || r.endsWith(s"/$ref"))))
         }
       } @@ requiresRepositoryEnv(Env.ref),
       test("loads an annotated Git tag through the live backend") {
@@ -181,13 +181,15 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
   private val ifLiveCredentials: TestAspectPoly =
     if credentialsConfigured(environment) then TestAspect.identity else TestAspect.ignore
 
-  /** Either credential path `GiteaConfig.fromEnv` accepts.
+  /** Any one credential variable counts, looser than `GiteaConfigEnvReader`, the source of truth for the rule.
     *
-    * A copy of the rule in `GiteaConfigEnvReader`, which is the source of truth.
+    * The looser check lets a lone username or password reach `GiteaConfig.fromEnv`, which then reports the
+    * incomplete pair instead of the suite silently ignoring itself.
     */
   private def credentialsConfigured(env: Map[String, String]): Boolean =
     nonBlank(env, GiteaConfig.Env.token).nonEmpty ||
-      (nonBlank(env, GiteaConfig.Env.username).nonEmpty && nonBlank(env, GiteaConfig.Env.password).nonEmpty)
+      nonBlank(env, GiteaConfig.Env.username).nonEmpty ||
+      nonBlank(env, GiteaConfig.Env.password).nonEmpty
 
   private def liveEnv(name: String): ZIO[Any, LiveSettingError, String] =
     ZIO.fromOption(nonBlank(environment, name)).orElseFail(LiveSettingError.Missing(name))

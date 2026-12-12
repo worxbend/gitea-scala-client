@@ -145,6 +145,7 @@ public final class io.worxbend.gitea4s.GiteaConfig implements scala.Product,java
   public static zio.ZLayer<java.lang.Object, io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> typesafeLayer();
   public static io.worxbend.gitea4s.GiteaConfig unapply(io.worxbend.gitea4s.GiteaConfig);
   public static io.worxbend.gitea4s.GiteaConfig withBasic(sttp.model.Uri, java.lang.String, java.lang.String);
+  public static io.worxbend.gitea4s.GiteaConfig withOAuth2(sttp.model.Uri, java.lang.String);
   public static io.worxbend.gitea4s.GiteaConfig withToken(sttp.model.Uri, java.lang.String);
   public static io.worxbend.gitea4s.model.Auth default$default$2();
   public static java.lang.String fromTypesafeConfig$default$2();
@@ -172,6 +173,7 @@ public final class io.worxbend.gitea4s.GiteaConfig$ implements scala.deriving.Mi
   public io.worxbend.gitea4s.model.Auth default$default$2();
   public scala.Option<scala.Tuple2<java.lang.String, java.lang.String>> authorizationHeader(io.worxbend.gitea4s.model.Auth);
   public io.worxbend.gitea4s.GiteaConfig withToken(sttp.model.Uri, java.lang.String);
+  public io.worxbend.gitea4s.GiteaConfig withOAuth2(sttp.model.Uri, java.lang.String);
   public io.worxbend.gitea4s.GiteaConfig withBasic(sttp.model.Uri, java.lang.String, java.lang.String);
   public io.worxbend.gitea4s.GiteaConfig anonymous(sttp.model.Uri);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> fromEnv(scala.collection.immutable.Map<java.lang.String, java.lang.String>);
@@ -514,6 +516,7 @@ public final class io.worxbend.gitea4s.GiteaConfigError$MissingRequiredEnv$ impl
 ## io.worxbend.gitea4s.GiteaConfigParsing
 public final class io.worxbend.gitea4s.GiteaConfigParsing {
   public static java.lang.String baseUrlRequirement();
+  public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> basicUsernameSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.model.Auth> credentials(scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, io.worxbend.gitea4s.GiteaConfigParsing$CredentialLabels);
   public static java.lang.String durationRequirement();
   public static scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> headerSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
@@ -542,6 +545,7 @@ public final class io.worxbend.gitea4s.GiteaConfigParsing$ implements java.io.Se
   public boolean isHttpBaseUrl(sttp.model.Uri);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> headerSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> rawHeaderSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
+  public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, scala.Option<java.lang.String>> basicUsernameSafe(scala.Option<java.lang.String>, scala.Function1<java.lang.String, io.worxbend.gitea4s.GiteaConfigError>);
   public scala.util.Either<io.worxbend.gitea4s.GiteaConfigError, io.worxbend.gitea4s.GiteaConfig> validate(io.worxbend.gitea4s.GiteaConfig);
   public java.lang.String safeMessage(java.lang.Throwable);
   public sttp.model.Uri stripUserInfo(sttp.model.Uri);
@@ -5292,8 +5296,8 @@ public final class io.worxbend.gitea4s.http.GiteaResponseMapper$ implements java
   public scala.Option<java.time.Instant> retryAt(sttp.client4.Response<java.lang.String>);
   public scala.Option<java.time.Instant> retryAt(sttp.client4.Response<java.lang.String>, java.time.Instant);
   public scala.Option<java.time.Instant> retryAtFromHeaders(sttp.model.HasHeaders, java.time.Instant);
-  public static final java.lang.Object io$worxbend$gitea4s$http$GiteaResponseMapper$UserSearchResults$$$_$_$_$$anonfun$1();
   public static final java.lang.Object io$worxbend$gitea4s$http$GiteaResponseMapper$UserSearchResults$$$_$_$_$$anonfun$2();
+  public static final java.lang.Object io$worxbend$gitea4s$http$GiteaResponseMapper$UserSearchResults$$$_$_$_$$anonfun$3();
 }
 
 ## io.worxbend.gitea4s.http.GiteaResponseMapper$UserSearchResults
@@ -6223,6 +6227,7 @@ public final class io.worxbend.gitea4s.http.WorkflowAttemptJobsParams implements
   public scala.Option<java.lang.Object> _2();
   public scala.Option<java.lang.Object> _3();
   public static io.worxbend.gitea4s.http.WorkflowAttemptJobsParams apply(scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public static io.worxbend.gitea4s.http.WorkflowAttemptJobsParams default();
   public static io.worxbend.gitea4s.http.WorkflowAttemptJobsParams fromProduct(scala.Product);
   public static io.worxbend.gitea4s.http.WorkflowAttemptJobsParams unapply(io.worxbend.gitea4s.http.WorkflowAttemptJobsParams);
   public static scala.Option<java.lang.String> $lessinit$greater$default$1();
@@ -6236,10 +6241,10 @@ public final class io.worxbend.gitea4s.http.WorkflowAttemptJobsParams$ implement
   public static {};
   public io.worxbend.gitea4s.http.WorkflowAttemptJobsParams apply(scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
   public io.worxbend.gitea4s.http.WorkflowAttemptJobsParams unapply(io.worxbend.gitea4s.http.WorkflowAttemptJobsParams);
-  public java.lang.String toString();
   public scala.Option<java.lang.String> $lessinit$greater$default$1();
   public scala.Option<java.lang.Object> $lessinit$greater$default$2();
   public scala.Option<java.lang.Object> $lessinit$greater$default$3();
+  public io.worxbend.gitea4s.http.WorkflowAttemptJobsParams default();
   public io.worxbend.gitea4s.http.WorkflowAttemptJobsParams fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
 }
@@ -6286,6 +6291,7 @@ public final class io.worxbend.gitea4s.http.WorkflowRunsParams implements scala.
   public scala.Option<java.lang.Object> _8();
   public scala.Option<java.lang.Object> _9();
   public static io.worxbend.gitea4s.http.WorkflowRunsParams apply(scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public static io.worxbend.gitea4s.http.WorkflowRunsParams default();
   public static io.worxbend.gitea4s.http.WorkflowRunsParams fromProduct(scala.Product);
   public static io.worxbend.gitea4s.http.WorkflowRunsParams unapply(io.worxbend.gitea4s.http.WorkflowRunsParams);
   public static scala.Option<java.lang.String> $lessinit$greater$default$1();
@@ -6305,7 +6311,6 @@ public final class io.worxbend.gitea4s.http.WorkflowRunsParams$ implements scala
   public static {};
   public io.worxbend.gitea4s.http.WorkflowRunsParams apply(scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
   public io.worxbend.gitea4s.http.WorkflowRunsParams unapply(io.worxbend.gitea4s.http.WorkflowRunsParams);
-  public java.lang.String toString();
   public scala.Option<java.lang.String> $lessinit$greater$default$1();
   public scala.Option<java.lang.String> $lessinit$greater$default$2();
   public scala.Option<java.lang.String> $lessinit$greater$default$3();
@@ -6315,6 +6320,7 @@ public final class io.worxbend.gitea4s.http.WorkflowRunsParams$ implements scala
   public scala.Option<java.lang.Object> $lessinit$greater$default$7();
   public scala.Option<java.lang.Object> $lessinit$greater$default$8();
   public scala.Option<java.lang.Object> $lessinit$greater$default$9();
+  public io.worxbend.gitea4s.http.WorkflowRunsParams default();
   public io.worxbend.gitea4s.http.WorkflowRunsParams fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
 }
@@ -6324,6 +6330,7 @@ public interface io.worxbend.gitea4s.observability.GiteaObserver {
   public abstract zio.ZIO<java.lang.Object, scala.runtime.Nothing$, scala.runtime.BoxedUnit> onComplete(io.worxbend.gitea4s.observability.RequestEvent);
   public static io.worxbend.gitea4s.observability.GiteaObserver $plus$plus$(io.worxbend.gitea4s.observability.GiteaObserver, io.worxbend.gitea4s.observability.GiteaObserver);
   public default io.worxbend.gitea4s.observability.GiteaObserver $plus$plus(io.worxbend.gitea4s.observability.GiteaObserver);
+  public static zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$2$$_$onComplete$$anonfun$2(java.lang.Throwable);
   public static io.worxbend.gitea4s.observability.GiteaObserver fromFunction(scala.Function1<io.worxbend.gitea4s.observability.RequestEvent, zio.ZIO<java.lang.Object, scala.runtime.Nothing$, scala.runtime.BoxedUnit>>);
   public static io.worxbend.gitea4s.observability.GiteaObserver logging();
   public static io.worxbend.gitea4s.observability.GiteaObserver metrics();
@@ -6339,13 +6346,13 @@ public final class io.worxbend.gitea4s.observability.GiteaObserver$ implements j
   public io.worxbend.gitea4s.observability.GiteaObserver logging();
   public io.worxbend.gitea4s.observability.GiteaObserver metrics();
   public io.worxbend.gitea4s.observability.GiteaObserver fromFunction(scala.Function1<io.worxbend.gitea4s.observability.RequestEvent, zio.ZIO<java.lang.Object, scala.runtime.Nothing$, scala.runtime.BoxedUnit>>);
-  public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$onComplete$$anonfun$2(io.worxbend.gitea4s.http.GiteaEndpoint, long, java.lang.String);
+  public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$onComplete$$anonfun$4(io.worxbend.gitea4s.http.GiteaEndpoint, long, java.lang.String);
   public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$_$$anonfun$1();
   public static java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$_$$anonfun$adapted$1(java.lang.Object);
-  public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$onComplete$$anonfun$3(io.worxbend.gitea4s.http.GiteaEndpoint, long, java.lang.String, java.lang.String, io.worxbend.gitea4s.error.GiteaError);
-  public static final long io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$4();
-  public static final zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$5(scala.collection.immutable.Set, io.worxbend.gitea4s.observability.RequestEvent);
-  public static final zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$6(scala.collection.immutable.Set, io.worxbend.gitea4s.observability.RequestEvent);
+  public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$onComplete$$anonfun$5(io.worxbend.gitea4s.http.GiteaEndpoint, long, java.lang.String, java.lang.String, io.worxbend.gitea4s.error.GiteaError);
+  public static final long io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$6();
+  public static final zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$7(scala.collection.immutable.Set, io.worxbend.gitea4s.observability.RequestEvent);
+  public static final zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$8(scala.collection.immutable.Set, io.worxbend.gitea4s.observability.RequestEvent);
 }
 
 ## io.worxbend.gitea4s.observability.RequestEvent

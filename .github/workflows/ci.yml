@@ -37,9 +37,9 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # compatibility.check reads the pinned v1.0.0 tag
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Record validated commit
@@ -47,13 +47,13 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
       - name: Cache Scala dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/coursier
@@ -61,9 +61,11 @@ jobs:
           key: ${{ runner.os }}-java-${{ matrix.java }}-scala-${{ matrix.scala }}-${{ hashFiles('build.mill', 'mill') }}
 
       - name: Verify build configuration
+        env:
+          SCALA_VERSION: ${{ matrix.scala }}
         run: |
           test -x ./mill
-          grep -q 'val scala = "${{ matrix.scala }}"' build.mill
+          grep -Fq "val scala = \"${SCALA_VERSION}\"" build.mill
           java -version
           ./mill --version
 

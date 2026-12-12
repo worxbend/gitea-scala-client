@@ -79,6 +79,14 @@ object PaginationLinksSpec extends ZIOSpecDefault:
           "only a malformed link-value with an unterminated quote",
           """<https://gitea.example/y>; rel=next; title="open, <https://gitea.example/z>; rel=prev"""
         ),
+        announcesNoNext(
+          "unescaped internal quotes around next in rel",
+          """<https://gitea.example/x>; rel="foo" next "bar""""
+        ),
+        announcesNoNext(
+          "malformed target with trailing garbage before semicolon",
+          """<https://gitea.example/a> garbage <https://gitea.example/b>; rel=next"""
+        ),
         test("announces no next page when there is no Link header") {
           assertTrue(!PaginationLinks.hasNext(Nil))
         }

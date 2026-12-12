@@ -90,6 +90,17 @@ object GiteaConfigValidatedSpec extends ZIOSpecDefault:
 
         assertTrue(config.validated == Right(config))
       },
+      test("rejects Token and OAuth2 outside ISO-8859-1 and Basic username containing a colon") {
+        val token = valid.withAuth(Auth.Token("tok-\u4e2d")).validated
+        val oauth2 = valid.withAuth(Auth.OAuth2("tok-\u4e2d")).validated
+        val basicColon = valid.withAuth(Auth.Basic("a:b", "pw")).validated
+
+        assertTrue(
+          token == Left(invalid("auth.token", latin1Reason)),
+          oauth2 == Left(invalid("auth.token", latin1Reason)),
+          basicColon == Left(invalid("auth.username", "must not contain ':'"))
+        )
+      },
       test("Typesafe.settingKeys holds every Typesafe key except root") {
         val declaredKeys =
           GiteaConfig.Typesafe.getClass.getDeclaredMethods.toList

@@ -1219,10 +1219,10 @@ Value: map of string.
 
 ## `IssueFormField`
 
-- `attributes` — object (optional)
+- `attributes` — map of unspecified JSON value (optional)
 - `id` — string (optional)
 - `type` — string (optional)
-- `validations` — object (optional)
+- `validations` — map of unspecified JSON value (optional)
 - `visible` — list of string (optional)
 
 ## `IssueLabelsOption`

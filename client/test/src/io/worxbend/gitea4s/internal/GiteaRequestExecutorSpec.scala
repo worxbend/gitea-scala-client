@@ -588,6 +588,18 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         sendCurrentUser(backend, maxRetries = 0).map { case (_, events) =>
           assertTrue(events.size == 1, events.forall(_.status.isEmpty), events.headOption.map(_.attempts) == Some(1))
         }
+      },
+      test("propagates caller interruption while waiting on a stalling observer") {
+        val backend = taskStub.whenAnyRequest.thenRespond(ok(user))
+        for
+          observerStarted <- zio.Promise.make[Nothing, Unit]
+          stallingObserver = GiteaObserver.fromFunction(_ => observerStarted.succeed(()) *> ZIO.never)
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 0, stallingObserver)
+            .send(GiteaRequests.currentUser(config))
+            .fork
+          _ <- observerStarted.await
+          exit <- fiber.interrupt
+        yield assertTrue(exit.isInterrupted)
       }
     )
   ) @@ TestAspect.timeout(Duration.fromSeconds(60))

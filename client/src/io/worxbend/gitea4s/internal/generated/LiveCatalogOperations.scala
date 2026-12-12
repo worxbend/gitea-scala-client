@@ -8,7 +8,7 @@ import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
 
-trait LiveCatalogOperations extends CatalogOperations:
+private[gitea4s] trait LiveCatalogOperations extends CatalogOperations:
   protected def config: GiteaConfig
   protected def executor: GiteaRequestExecutor
 

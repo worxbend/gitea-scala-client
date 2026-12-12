@@ -14,9 +14,6 @@ import zio.IO
   * [[io.worxbend.gitea4s.http.GiteaRequestRunner]]: `GiteaRequestRunner.fromConfig(config, backend).send(...)`.
   * Interrupting the effect interrupts the call and any pending retry; it is not reported as a `GiteaError`.
   *
-  * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
-  * when they take `page` and `limit`.
-  *
   * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait ReleasesOperations:
@@ -30,6 +27,7 @@ trait ReleasesOperations:
       repo: String,
       body: contract.CreateReleaseOption
   ): IO[GiteaError, contract.Release]
+
   /** Delete a release by tag name. `DELETE /repos/{owner}/{repo}/releases/tags/{tag}`.
     *
     * @param owner owner of the repo
@@ -37,6 +35,7 @@ trait ReleasesOperations:
     * @param tag tag name of the release to delete
     */
   def repoDeleteReleaseByTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit]
+
   /** Delete a release. `DELETE /repos/{owner}/{repo}/releases/{id}`.
     *
     * @param owner owner of the repo
@@ -44,6 +43,7 @@ trait ReleasesOperations:
     * @param id id of the release to delete
     */
   def repoDeleteRelease(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
+
   /** Update a release. `PATCH /repos/{owner}/{repo}/releases/{id}`.
     *
     * @param owner owner of the repo
@@ -56,6 +56,7 @@ trait ReleasesOperations:
       id: Long,
       body: contract.EditReleaseOption
   ): IO[GiteaError, contract.Release]
+
   /** Delete a release attachment. `DELETE /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo
@@ -64,6 +65,7 @@ trait ReleasesOperations:
     * @param attachmentId id of the attachment to delete
     */
   def repoDeleteReleaseAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]
+
   /** Edit a release attachment. `PATCH /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`.
     *
     * @param owner owner of the repo

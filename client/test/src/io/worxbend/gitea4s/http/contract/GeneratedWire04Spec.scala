@@ -30,7 +30,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
   private def fixture[A: JsonDecoder](json: String): A =
     json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)
 
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("generated contract wire requests")(
       test("updateRepoSecret") {
         val built = GeneratedActionsRequests.updateRepoSecret(config, "space name", "space name", "space name", fixture[contract.CreateOrUpdateSecretOption]("{\"data\":\"example\",\"description\":\"example\"}"))

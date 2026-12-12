@@ -26,3 +26,6 @@ final case class WorkflowRunsParams(
     page: Option[Int] = None,
     limit: Option[Int] = None
 )
+
+object WorkflowRunsParams:
+  val default: WorkflowRunsParams = WorkflowRunsParams()

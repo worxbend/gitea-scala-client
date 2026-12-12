@@ -179,6 +179,7 @@ object OkHttpGiteaBackend:
     * guard; it is not part of the published Scala API.
     */
   private[okhttp] def proxyAuthenticator(auth: BackendOptions.ProxyAuth): Authenticator =
+    val credential = Credentials.basic(auth.username, auth.password)
     new Authenticator:
       override def authenticate(route: Route, response: OkHttpResponse): OkHttpRequest =
         val request = response.request()
@@ -190,7 +191,7 @@ object OkHttpGiteaBackend:
         else
           request
             .newBuilder()
-            .header(HeaderNames.ProxyAuthorization, Credentials.basic(auth.username, auth.password))
+            .header(HeaderNames.ProxyAuthorization, credential)
             .build()
 
   /** Applies gitea4s' required client settings to a caller-supplied client.
@@ -270,6 +271,7 @@ object OkHttpGiteaBackend:
     * documents on `OkHttpClient`.
     */
   private def shutdown(client: OkHttpClient): Unit =
+    client.dispatcher().cancelAll()
     client.dispatcher().executorService().shutdown()
     client.connectionPool().evictAll()
 

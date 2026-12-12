@@ -30,7 +30,7 @@ object GeneratedWire01Spec extends ZIOSpecDefault:
   private def fixture[A: JsonDecoder](json: String): A =
     json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)
 
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("generated contract wire requests")(
       test("adminRenameUser") {
         val built = GeneratedAdminRequests.adminRenameUser(config, "space name", fixture[contract.RenameUserOption]("{\"new_username\":\"example\"}"))

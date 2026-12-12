@@ -615,7 +615,56 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           config.jsonHeaders eq config.jsonHeaders,
           config.headersAccepting(Accept.Json) eq config.jsonHeaders,
           config.headersAccepting(Accept.OctetStream) eq config.octetStreamHeaders,
-          config.headersAccepting(Accept.TextPlain) eq config.textPlainHeaders
+          config.headersAccepting(Accept.TextPlain) eq config.textPlainHeaders,
+          config.headersAccepting(Accept.Html) eq config.htmlHeaders
+        )
+      },
+      test("withOAuth2 builds a default config with OAuth2 auth") {
+        val config = GiteaConfig.withOAuth2(uri, "oauth-secret")
+        assertTrue(
+          config.auth == Auth.OAuth2("oauth-secret"),
+          config.jsonHeaders.get("Authorization").contains("Bearer oauth-secret")
+        )
+      },
+      test("redacts fragment in baseUrl toString") {
+        val config = GiteaConfig.anonymous(Uri.unsafeParse("https://gitea.example/#access_token=topsecret"))
+        assertTrue(!config.toString.contains("topsecret"), config.toString.contains("#***"))
+      },
+      test("rejects non-ISO-8859-1 tokens and colon-containing basic usernames in env and HOCON") {
+        val envToken = GiteaConfig.fromEnv(Map("GITEA_URL" -> "https://gitea.example", "GITEA_TOKEN" -> "tok-\u4e2d"))
+        val envUser = GiteaConfig.fromEnv(
+          Map("GITEA_URL" -> "https://gitea.example", "GITEA_USERNAME" -> "a:b", "GITEA_PASSWORD" -> "pw")
+        )
+        val hoconToken = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "tok-\u4e2d" }"""
+        )
+        val hoconUser = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", username = "a:b", password = "pw" }"""
+        )
+        assertTrue(
+          envToken.isLeft,
+          envUser.isLeft,
+          hoconToken.isLeft,
+          hoconUser.isLeft,
+          !envToken.left.toOption.exists(_.message.contains("tok-\u4e2d")),
+          !hoconToken.left.toOption.exists(_.message.contains("tok-\u4e2d"))
+        )
+      },
+      test("rejects overflowing HOCON durations and fractional ints while treating blank strings as absent") {
+        val hugeDuration = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", timeout = "1000000 days" }"""
+        )
+        val fractionalPageSize = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", page-size = 1.5 }"""
+        )
+        val blankOptionalSettings = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", timeout = "", page-size = "  ", max-retries = "" }"""
+        )
+        assertTrue(
+          hugeDuration.isLeft,
+          fractionalPageSize == Left(GiteaConfigError.InvalidConfig("gitea4s.page-size", "must be an integer")),
+          blankOptionalSettings.map(c => (c.timeout, c.pageSize, c.maxRetries)) ==
+            Right((GiteaConfig.defaultTimeout, GiteaConfig.defaultPageSize, GiteaConfig.defaultMaxRetries))
         )
       },
       test("sends the Accept value asked for, alongside the credentials") {

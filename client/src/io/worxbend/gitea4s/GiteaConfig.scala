@@ -220,6 +220,10 @@ object GiteaConfig:
   def withToken(baseUrl: Uri, token: String): GiteaConfig =
     default(baseUrl, Auth.Token(token))
 
+  /** A [[default]] config authenticating with an OAuth2 bearer token. Performs no validation. */
+  def withOAuth2(baseUrl: Uri, token: String): GiteaConfig =
+    default(baseUrl, Auth.OAuth2(token))
+
   /** A [[default]] config authenticating with HTTP Basic credentials. Performs no validation. */
   def withBasic(baseUrl: Uri, username: String, password: String): GiteaConfig =
     default(baseUrl, Auth.Basic(username, password))

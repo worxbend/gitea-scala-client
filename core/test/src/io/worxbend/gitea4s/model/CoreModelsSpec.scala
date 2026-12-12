@@ -35,6 +35,7 @@ object CoreModelsSpec extends ZIOSpecDefault:
   private def definitionFields(document: String): Map[String, Set[String]] =
     val lines = VendoredSpecs.read(document).linesIterator.toVector
     val start = lines.indexWhere(_ == "definitions:")
+    if start < 0 then throw IllegalStateException(s"$document declares no definitions block")
     val end =
       lines.indexWhere(line => line.nonEmpty && !line.head.isWhitespace, start + 1) match
         case -1 => lines.length

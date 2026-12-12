@@ -25,7 +25,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
   private def utf8Body(text: String): ZStream[Any, Throwable, Byte] =
     ZStream.fromChunk(Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8)))
 
-  private def streamStub =
+  private def streamStub: StreamBackendStub[Task, ZioStreams]#WhenRequest =
     StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
 
   private def stubBackend(body: ZStream[Any, Throwable, Byte]): StreamBackend[Task, ZioStreams] =
@@ -59,7 +59,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
       request <- sent.get
     yield request
 
-  def spec =
+  def spec: Spec[TestEnvironment, Any] =
     suite("GiteaDownloads")(
       test("streams raw file bytes from a successful response") {
         val payload = Chunk[Byte](1, 2, 3, 4, 5)
@@ -262,6 +262,33 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           request.flatMap(_.header(HeaderNames.Authorization)) == Some("token secret"),
           request.map(_.options.readTimeout) == Some(config.timeout)
         )
+      },
+      test("streams an empty 2xx response body as an empty chunk") {
+        val body: ZStream[Any, Throwable, Byte] = ZStream.empty
+
+        ZioGiteaDownloads(config, stubBackend(body))
+          .rawFile("alice", "api", "README.md")
+          .runCollect
+          .map(bytes => assertTrue(bytes.isEmpty))
+      },
+      test("releases the response body when interrupted mid-stream on a stalled chunk") {
+        for
+          firstChunkRead <- Promise.make[Nothing, Unit]
+          released <- Ref.make(false)
+          body = ZStream
+            .acquireReleaseWith(ZIO.unit)(_ => released.set(true))
+            .flatMap(_ =>
+              ZStream.fromChunk(Chunk[Byte](1, 2)) ++
+                ZStream.fromZIO(firstChunkRead.succeed(()) *> ZIO.never)
+            )
+          fiber <- ZioGiteaDownloads(config, stubBackend(body))
+            .rawFile("alice", "api", "README.md")
+            .runDrain
+            .fork
+          _ <- firstChunkRead.await
+          _ <- fiber.interrupt
+          wasReleased <- released.get
+        yield assertTrue(wasReleased)
       },
       test("sends the media file and archive requests their descriptors name") {
         for

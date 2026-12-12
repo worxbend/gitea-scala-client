@@ -112,11 +112,12 @@ private[gitea4s] object GiteaConfigParsing:
         Left(invalid("must not contain control characters"))
       case other => Right(other)
 
-  /** [[headerSafe]] for a value sent verbatim as a header, such as the user agent or the one-time password.
+  /** [[headerSafe]] for a value sent verbatim as a header, such as an access token, user agent, or one-time password.
     *
     * Both backends refuse a header value outside ISO-8859-1 on every request,
-    * and OkHttp quotes the value in that exception. Credentials are excluded:
-    * basic-auth credentials are Base64-encoded, so any character works there.
+    * and OkHttp quotes the value in that exception. Basic-auth credentials are
+    * excluded because they are Base64-encoded, so any non-control character
+    * works there.
     */
   def rawHeaderSafe(
       value: Option[String],
@@ -126,6 +127,17 @@ private[gitea4s] object GiteaConfigParsing:
       case Some(raw) if raw.exists(_ > MaxIso88591Char) =>
         // Names the setting, never the value, like headerSafe.
         Left(invalid("must contain only ISO-8859-1 characters"))
+      case other => Right(other)
+    }
+
+  /** [[headerSafe]] for an HTTP Basic username, which RFC 7617 §2 forbids from containing `:`. */
+  def basicUsernameSafe(
+      value: Option[String],
+      invalid: String => GiteaConfigError
+  ): Either[GiteaConfigError, Option[String]] =
+    headerSafe(value, invalid).flatMap {
+      case Some(raw) if raw.contains(':') =>
+        Left(invalid("must not contain ':'"))
       case other => Right(other)
     }
 
@@ -161,18 +173,15 @@ private[gitea4s] object GiteaConfigParsing:
       auth: Auth,
       invalid: String => String => GiteaConfigError
   ): Either[GiteaConfigError, Auth] =
-    credentialFields(auth)
-      .map((field, value) => headerSafe(Some(value), invalid(field)))
-      .collectFirst { case Left(error) => error }
-      .toLeft(auth)
-
-  /** Each credential value that becomes header content, keyed by the name a validation error uses. */
-  private def credentialFields(auth: Auth): List[(String, String)] =
     auth match
-      case Auth.Token(value) => List("auth.token" -> value)
-      case Auth.OAuth2(token) => List("auth.token" -> token)
-      case Auth.Basic(username, password) => List("auth.username" -> username, "auth.password" -> password)
-      case Auth.Anonymous => Nil
+      case Auth.Token(value) => rawHeaderSafe(Some(value), invalid("auth.token")).map(_ => auth)
+      case Auth.OAuth2(token) => rawHeaderSafe(Some(token), invalid("auth.token")).map(_ => auth)
+      case Auth.Basic(username, password) =>
+        for
+          _ <- basicUsernameSafe(Some(username), invalid("auth.username"))
+          _ <- headerSafe(Some(password), invalid("auth.password"))
+        yield auth
+      case Auth.Anonymous => Right(auth)
 
   def safeMessage(error: Throwable): String =
     Option(error.getMessage).getOrElse(error.getClass.getName)
@@ -186,11 +195,12 @@ private[gitea4s] object GiteaConfigParsing:
       case None => uri
       case Some(_) => uri.copy(authority = uri.authority.map(_.userInfo(None)))
 
-  /** `uri` for a `toString`: no userinfo, and every query value replaced by `***`.
+  /** `uri` for a `toString`: no userinfo, and every query value and fragment replaced by `***`.
     *
-    * A base URL may carry a credential in its query, such as
-    * `?access_token=...`. Keys stay, so the shape of the URL is still visible.
-    * Display only: requests are built from the real URI.
+    * A base URL may carry a credential in its query or fragment, such as
+    * `?access_token=...` or `#access_token=...`. Query keys stay, so the shape
+    * of the URL is still visible. Display only: requests are built from the
+    * real URI.
     */
   def redactedForDisplay(uri: Uri): Uri =
     val redactedQuery = uri.querySegments.map {
@@ -198,6 +208,9 @@ private[gitea4s] object GiteaConfigParsing:
       case value: Uri.QuerySegment.Value => value.copy(v = Redacted)
       case plain: Uri.QuerySegment.Plain => plain.copy(v = Redacted)
     }
-    stripUserInfo(uri).copy(querySegments = redactedQuery)
+    stripUserInfo(uri).copy(
+      querySegments = redactedQuery,
+      fragmentSegment = uri.fragmentSegment.map(_ => Uri.FragmentSegment(Redacted))
+    )
 
   private val Redacted = "***"

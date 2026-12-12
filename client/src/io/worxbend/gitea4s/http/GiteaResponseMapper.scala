@@ -13,6 +13,7 @@ import java.time.format.{DateTimeFormatter, DateTimeFormatterBuilder}
 import java.time.temporal.ChronoField
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneOffset, ZonedDateTime}
 import java.util.Locale
+import scala.annotation.tailrec
 import scala.util.Try
 
 /** Turns sttp responses into `Either[GiteaError, A]`.
@@ -93,7 +94,7 @@ object GiteaResponseMapper:
       present: Set[StatusCode],
       absent: Set[StatusCode]
   ): Either[GiteaError, Option[A]] =
-    if absent.contains(response.code) then Right(None)
+    if isAcceptedAt(response, absent) then Right(None)
     else decodeJsonAt[A](response, present).map(Some(_))
 
   /** `decodeJson`, except that a 204 becomes `noContentError` instead of a decode failure on an empty body.
@@ -223,7 +224,7 @@ object GiteaResponseMapper:
       pageSize: Int,
       values: Chunk[A]
   ): Page[A] =
-    val totalCount = longHeader(response, totalCountHeader)
+    val totalCount = longHeader(response, totalCountHeader).filter(_ >= 0L)
     Page(
       data = values,
       totalCount = totalCount,
@@ -353,9 +354,20 @@ object GiteaResponseMapper:
       else utf8BoundaryAtOrBefore(bytes, errorBodyLimitBytes)
     response.copy(body = String(bytes, 0, keptLength, StandardCharsets.UTF_8))
 
-  /** The largest index `<= limit` that does not split a UTF-8 sequence; `bytes` must be longer than `limit`. */
+  /** The largest index `<= limit` that does not split a UTF-8 sequence; `bytes` must be longer than `limit`.
+    *
+    * A valid UTF-8 code point has at most 3 continuation bytes, so the scan is
+    * bounded to `limit - 3`; on non-UTF-8 binary bodies containing long runs of
+    * `0x80..0xBF` bytes it keeps the prefix up to `limit` instead of discarding it.
+    */
   private def utf8BoundaryAtOrBefore(bytes: Array[Byte], limit: Int): Int =
-    Iterator.iterate(limit)(_ - 1).find(index => index == 0 || !isUtf8Continuation(bytes(index))).getOrElse(0)
+    val floor = math.max(0, limit - 3)
+    @tailrec
+    def loop(index: Int): Int =
+      if index == 0 || !isUtf8Continuation(bytes(index)) then index
+      else if index <= floor then limit
+      else loop(index - 1)
+    loop(limit)
 
   private def isUtf8Continuation(byte: Byte): Boolean =
     (byte & 0xc0) == 0x80

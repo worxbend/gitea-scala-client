@@ -118,7 +118,7 @@ SENSITIVE_MODEL_FIELDS = {
 # Value-wrapper models whose whole value may carry a secret (hook config holds `secret`).
 SENSITIVE_ALIAS_MODELS = {"CreateHookOptionConfig"}
 # Property names that look secret; each match must be redacted or listed in NOT_SENSITIVE_FIELDS.
-SECRET_LOOKING_FIELD = re.compile(r"password|secret|token|authorization|private_key")
+SECRET_LOOKING_FIELD = re.compile(r"password|secret|token|authorization|private_key", re.IGNORECASE)
 # Secret-looking properties that carry no secret, each with the reason.
 NOT_SENSITIVE_FIELDS = {
     ("AccessToken", "token_last_eight"): "a display hint, not usable as a credential",
@@ -165,11 +165,15 @@ def scala_type(schema: dict, qualifier: str = "") -> str:
         return "Boolean"
     if kind == "array":
         return f"List[{scala_type(schema.get('items', {}), qualifier)}]"
-    if kind == "object" and schema.get("additionalProperties"):
-        return f"Map[String, {scala_type(schema['additionalProperties'], qualifier)}]"
-    if kind == "object" and "additionalProperties" in schema:
-        return "Map[String, Json]"
-    if kind is None or (kind == "object" and not schema.get("properties")):
+    if kind == "object":
+        additional = schema.get("additionalProperties")
+        if isinstance(additional, dict):
+            return f"Map[String, {scala_type(additional, qualifier)}]"
+        if additional is True:
+            return "Map[String, Json]"
+        if not schema.get("properties"):
+            return "Json"
+    if kind is None:
         return "Json"
     raise ValueError(f"no Scala type for schema {schema}: inline objects and unknown kinds need a definition")
 
@@ -274,8 +278,6 @@ def model_doc(name: str, schema: dict) -> str:
         for field, definition in schema.get("properties", {}).items()
         if (doc := property_doc(definition))
     )
-    if not paragraphs and not tags:
-        return ""
     if not paragraphs:
         paragraphs.append(fallback_summary(name, schema))
     if is_record(schema) and (note := required_fields_note(schema)):
@@ -550,8 +552,11 @@ def sample_value(schema: dict, visited: frozenset[str] = frozenset()) -> object:
         return sample_value(DEFINITIONS[name], visited | {name})
     kind = schema.get("type")
     if kind == "object":
-        if schema.get("additionalProperties") is not None:
-            return {"example": sample_value(schema["additionalProperties"], visited)}
+        additional = schema.get("additionalProperties")
+        if isinstance(additional, dict):
+            return {"example": sample_value(additional, visited)}
+        if additional is True:
+            return {"example": "example"}
         return {
             key: sample_value(value, visited)
             for key, value in schema.get("properties", {}).items()
@@ -596,7 +601,7 @@ class SpecFile:
         return (
             f"package {self.package}\n\n{imports}\n"
             f"object {self.name} extends ZIOSpecDefault:\n{self.members}"
-            "  def spec =\n"
+            "  def spec: Spec[Any, Any] =\n"
             f"    suite({scala_literal(self.suite)})(\n" + ",\n".join(cases) + "\n    )\n"
         )
 
@@ -1402,7 +1407,35 @@ def documented_operations() -> list[tuple[str, str, dict]]:
 def scaladoc(method: str, path: str, op: dict) -> str:
     summary = doc_text(op.get("summary", "")).rstrip(".")
     lead = f"{summary}. " if summary else ""
-    return doc_comment(f"{lead}`{method} {path}`.{optional_result_note(op)}", 2, param_tags(op))
+    notes = "".join((
+        optional_result_note(op),
+        runner_token_companion_note(op),
+        no_content_check_note(method, op),
+        override_doc_note(op),
+    ))
+    return doc_comment(f"{lead}`{method} {path}`.{notes}", 2, param_tags(op))
+
+
+def runner_token_companion_note(op: dict) -> str:
+    companion = RUNNER_TOKEN_COMPANIONS.get(op["operationId"])
+    if companion is None:
+        return ""
+    return f" Discards the response body; prefer [[{companion}]] to read the token."
+
+
+def no_content_check_note(method: str, op: dict) -> str:
+    if method != "GET" or success(op).scala_type != "Unit":
+        return ""
+    responses = op.get("responses", {})
+    if "204" in responses and "404" in responses:
+        return " Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404."
+    return ""
+
+
+def override_doc_note(op: dict) -> str:
+    if op["operationId"] == "repoCompareDiff":
+        return " Returns `Left` (`contract.Compare`) when `output` is `None`, or `Right` (raw diff/patch) when set."
+    return ""
 
 
 def param_tags(op: dict) -> tuple[str, ...]:
@@ -1428,7 +1461,7 @@ def extending_api(group: str) -> str | None:
     return f"{group}Api" if extends else None
 
 
-def operations_scaladoc(group: str) -> str:
+def operations_scaladoc(group: str, has_chunk: bool) -> str:
     """Scaladoc of a generated {group}Operations trait: where the client exposes it, then the shared run policy."""
     accessor = f"`client.{client_accessor(group)}`"
     api = extending_api(group)
@@ -1455,7 +1488,8 @@ def operations_scaladoc(group: str) -> str:
         "Implement this trait for test doubles only; see the implementation policy in "
         "[[io.worxbend.gitea4s.GiteaClient]]."
     )
-    return doc_comment("\n\n".join((lead, run_policy, paging, policy)), 0)
+    paragraphs = (lead, run_policy, paging, policy) if has_chunk else (lead, run_policy, policy)
+    return doc_comment("\n\n".join(paragraphs), 0)
 
 
 def requests_scaladoc(group: str) -> str:
@@ -1469,7 +1503,7 @@ def requests_scaladoc(group: str) -> str:
 
 def zio_import(source: str) -> str:
     """The zio import line, naming Chunk only where the source uses it (keeps -Wunused:all clean)."""
-    return "import zio.{Chunk, IO}\n" if re.search(r"\bChunk\b", source) else "import zio.IO\n"
+    return "import zio.{Chunk, IO}\n" if uses_type(source, "Chunk") else "import zio.IO\n"
 
 
 GENERATED_ENDPOINTS_DOC = (
@@ -1553,14 +1587,14 @@ def selector_import(prefix: str, names: list[str]) -> str:
 
 def used_names(source: str, candidates: tuple[str, ...]) -> list[str]:
     """The candidate simple names the source mentions, sorted as import selectors are."""
-    return sorted(name for name in candidates if re.search(rf"\b{name}\b", source))
+    return sorted(name for name in candidates if uses_type(source, name))
 
 
 def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     methods = "\n".join(request_method(p, o) for p, _, o in entries)
     gitea = used_names(methods, ("Accept", "GiteaConfig"))
     sttp_model = used_names(methods, ("MediaType", "StatusCode"))
-    chunk = "import zio.Chunk\n" if re.search(r"\bChunk\b", methods) else ""
+    chunk = "import zio.Chunk\n" if uses_type(methods, "Chunk") else ""
     return (
         "package io.worxbend.gitea4s.http\n\n"
         f"{java_imports(methods)}"
@@ -1587,10 +1621,11 @@ def operation_signature(op: dict, prefix: str, argument: Callable[[Arg], str], s
 
 
 def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
-    methods = ""
-    for path, method, op in entries:
-        signature = operation_signature(op, "def", Arg.declared, "")
-        methods += scaladoc(method, path, op) + f"  {render(signature, 2)}\n"
+    decls = [
+        scaladoc(method, path, op) + f"  {render(operation_signature(op, 'def', Arg.declared, ''), 2)}\n"
+        for path, method, op in entries
+    ]
+    methods = "\n".join(decls)
     return (
         "package io.worxbend.gitea4s.api.generated\n\n"
         f"{java_imports(methods)}"
@@ -1598,7 +1633,7 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{zio_import(methods)}"
         f"{type_imports(methods, 'zio.')}\n"
-        f"{operations_scaladoc(group)}"
+        f"{operations_scaladoc(group, uses_type(methods, 'Chunk'))}"
         f"trait {group}Operations:\n"
     ) + methods
 
@@ -1624,7 +1659,7 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
         f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{zio_import(body)}"
         f"{type_imports(body, 'zio.')}\n"
-        f"trait Live{group}Operations extends {group}Operations:\n"
+        f"private[gitea4s] trait Live{group}Operations extends {group}Operations:\n"
         "  protected def config: GiteaConfig\n"
         "  protected def executor: GiteaRequestExecutor\n\n"
     ) + body
@@ -1919,8 +1954,12 @@ def render_type(schema: dict) -> str:
         return "`contract." + ref_name(schema) + "`"
     if schema.get("type") == "array":
         return "list of " + render_type(schema.get("items", {}))
-    if schema.get("type") == "object" and schema.get("additionalProperties"):
-        return "map of " + render_type(schema["additionalProperties"])
+    if schema.get("type") == "object":
+        additional = schema.get("additionalProperties")
+        if isinstance(additional, dict):
+            return "map of " + render_type(additional)
+        if additional is True:
+            return "map of unspecified JSON value"
     if schema.get("format") == "date-time":
         return "timestamp"
     return schema.get("type", "unspecified JSON value")

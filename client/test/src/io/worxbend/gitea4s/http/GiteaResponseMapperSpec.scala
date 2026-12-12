@@ -275,6 +275,28 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
             GiteaResponseMapper.toError(withHeaders("", StatusCode.TooManyRequests, "x-ratelimit-reset" -> "soon"), fixedNow)
 
           assertTrue(error == GiteaError.RateLimited(None, ""))
+        },
+        test("decodeOptionalJsonAt rejects non-2xx statuses even when listed in absent") {
+          val response = ResponseStub("""{"message":"gone"}""", StatusCode.NotFound)
+          val decoded = GiteaResponseMapper.decodeOptionalJsonAt[String](
+            response,
+            present = Set(StatusCode.Ok),
+            absent = Set(StatusCode.NotFound)
+          )
+          assertTrue(decoded.isLeft)
+        },
+        test("negative x-total-count header is ignored in Page.totalCount") {
+          val response = withHeaders("[]", StatusCode.Ok, "x-total-count" -> "-5")
+          val page = GiteaResponseMapper.decodePage[String](response, page = 1, pageSize = 10)
+          assertTrue(page.map(_.totalCount) == Right(None))
+        },
+        test("bytesToError keeps prefix on binary bodies full of 0x80 continuation bytes") {
+          val bytes = Array.fill[Byte](GiteaResponseMapper.errorBodyLimitBytes + 64)(0x80.toByte)
+          val error = GiteaResponseMapper.bytesToError(ResponseStub(bytes, StatusCode.InternalServerError), fixedNow)
+          val keptBody = error match
+            case GiteaError.ServerError(500, rawBody) => Some(rawBody)
+            case _                                    => None
+          assertTrue(keptBody.exists(raw => raw.nonEmpty && raw.length <= GiteaError.maxBodyChars))
         }
       ),
       suite("list decoding")(

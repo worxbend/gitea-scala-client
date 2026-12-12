@@ -112,10 +112,29 @@ private[examples] object ExampleSupport:
   private def runConfiguredExample[A](failureLabel: String, hint: String, setting: Map[String, String] => Option[A])(
       use: (GiteaClient, A) => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    runWithEnvironment(failureLabel, hint) { (client, environment) =>
-      setting(environment) match
-        case None        => ZIO.succeed(Seq(hint))
-        case Some(value) => use(client, value)
+    ZIO.systemWith(_.envs).flatMap { environment =>
+      liveConfigFromEnv(environment) match
+        case Right(None) =>
+          printLines(Seq(referenceLine, credentialsHint, hint))
+        case Left(error) =>
+          Console.printLine(referenceLine) *>
+            Console.printLineError(s"Cannot read live Gitea config: ${ExampleFormat.printable(error.message)}") *>
+            ZIO.fail(error)
+        case Right(Some(config)) =>
+          setting(environment) match
+            case None =>
+              printLines(Seq(referenceLine, hint))
+            case Some(value) =>
+              Console.printLine(referenceLine) *>
+                ZIO
+                  .serviceWithZIO[GiteaClient](client => use(client, value))
+                  .provideLayer(ZioGiteaBackend.configured(config))
+                  .foldZIO(
+                    error =>
+                      Console.printLineError(s"$failureLabel failed: ${ExampleFormat.describeFailure(error)}") *>
+                        ZIO.fail(error),
+                    printLines
+                  )
     }
 
   /** The output edge: every line may hold server-controlled text, so each is made terminal-safe here. */

@@ -94,5 +94,8 @@ object ExampleFormatSpec extends ZIOSpecDefault:
       },
       test("an unusable response is described by its printable message") {
         assertTrue(ExampleFormat.describeFailure(UnusableResponse("no\u0007login")) == "no?login")
+      },
+      test("printable replaces Unicode bidi format and line/paragraph separator characters") {
+        assertTrue(ExampleFormat.printable("a\u202Eb\u2028c\u2029d") == "a?b?c?d")
       }
     )

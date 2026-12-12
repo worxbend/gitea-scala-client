@@ -57,7 +57,10 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   def parseFailureMessage(error: Throwable): String =
     error match
       case unresolved: ConfigException.UnresolvedSubstitution => safeMessage(unresolved)
-      case parse: ConfigException.Parse => s"could not parse HOCON at ${parse.origin.description}"
+      case parse: ConfigException.Parse =>
+        Option(parse.origin)
+          .map(origin => s"could not parse HOCON at ${origin.description}")
+          .getOrElse("could not parse HOCON")
       case other => safeMessage(other)
 
   private def typesafeSection(config: Config, path: String): Either[GiteaConfigError, Config] =
@@ -82,18 +85,20 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     * keep their own settings beside these, and failing on those would turn a
     * silent typo into a broken startup for configurations that work today.
     */
+  private def normaliseKey(key: String): String =
+    key.toLowerCase(Locale.ROOT).filter(_.isLetterOrDigit)
+
+  private val knownByNormalised: Map[String, String] =
+    Typesafe.settingKeys.map(key => normaliseKey(key) -> key).toMap
+
   private def misspelledKey(section: Config, path: String): Option[GiteaConfigError] =
-    def normalise(key: String): String = key.toLowerCase(Locale.ROOT).filter(_.isLetterOrDigit)
-
-    val knownByNormalised = Typesafe.settingKeys.map(key => normalise(key) -> key).toMap
-
     section
       .root()
       .keySet()
       .asScala
       .toList
       .sorted
-      .flatMap(key => knownByNormalised.get(normalise(key)).filterNot(_ == key).map(key -> _))
+      .flatMap(key => knownByNormalised.get(normaliseKey(key)).filterNot(_ == key).map(key -> _))
       .headOption
       .map { (written, known) =>
         GiteaConfigError.InvalidConfig(
@@ -118,8 +123,8 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     val labels = CredentialLabels(tokenKey.qualified, usernameKey.qualified, passwordKey.qualified)
 
     for
-      token <- optionalHeader(config, tokenKey)
-      username <- optionalHeader(config, usernameKey)
+      token <- optionalRawHeader(config, tokenKey)
+      username <- optionalBasicUsername(config, usernameKey)
       password <- optionalHeader(config, passwordKey)
       auth <- credentials(token, username, password, labels)
     yield auth
@@ -136,6 +141,9 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       case Some(_) => Left(GiteaConfigError.InvalidConfig(key.qualified, requirement.message))
     }
 
+  private val MinDuration = java.time.Duration.ofMillis(1L)
+  private val MaxDuration = java.time.Duration.ofMillis(Int.MaxValue.toLong)
+
   private def finiteDuration(
       config: Config,
       key: SettingKey,
@@ -143,10 +151,16 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   ): Either[GiteaConfigError, FiniteDuration] =
     val invalid = GiteaConfigError.InvalidConfig(key.qualified, durationRequirement)
     if !config.hasPath(key.local) then Right(defaultValue)
+    else if isBlankString(config, key.local) then Right(defaultValue)
     else if isUnitlessDuration(config, key.local) then Left(invalid)
     else
-      readSetting(key.qualified, _ => durationRequirement)(config.getDuration(key.local).toScala)
-        .flatMap(positiveFinite(_, invalid))
+      readSetting(key.qualified, _ => durationRequirement)(config.getDuration(key.local)).flatMap { parsed =>
+        if parsed.compareTo(MinDuration) >= 0 && parsed.compareTo(MaxDuration) <= 0 then Right(parsed.toScala)
+        else Left(invalid)
+      }
+
+  private def isBlankString(config: Config, localPath: String): Boolean =
+    config.getValue(localPath).valueType == ConfigValueType.STRING && config.getString(localPath).trim.isEmpty
 
   /** Whether a HOCON duration was written without a unit.
     *
@@ -175,6 +189,11 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     optionalString(config, key)
       .flatMap(value => headerSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
 
+  /** Reads a HOCON string for an HTTP Basic username. */
+  private def optionalBasicUsername(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
+    optionalString(config, key)
+      .flatMap(value => basicUsernameSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
+
   /** Reads a HOCON string that will be sent verbatim as a header value. */
   private def optionalRawHeader(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
     optionalString(config, key)
@@ -186,7 +205,20 @@ private[gitea4s] object GiteaConfigTypesafeReader:
 
   private def optionalInt(config: Config, key: SettingKey): Either[GiteaConfigError, Option[Int]] =
     if !config.hasPath(key.local) then Right(None)
-    else readSetting(key.qualified, _ => "must be an integer")(Some(config.getInt(key.local)))
+    else
+      val invalid = Left(GiteaConfigError.InvalidConfig(key.qualified, "must be an integer"))
+      readSetting(key.qualified, _ => "must be an integer")(config.getValue(key.local)).flatMap { value =>
+        value.valueType match
+          case ConfigValueType.NUMBER =>
+            value.unwrapped match
+              case n: java.lang.Integer => Right(Some(n.intValue))
+              case _ => invalid
+          case ConfigValueType.STRING =>
+            val trimmed = config.getString(key.local).trim
+            if trimmed.isEmpty then Right(None)
+            else trimmed.toIntOption.map(Some(_)).toRight(GiteaConfigError.InvalidConfig(key.qualified, "must be an integer"))
+          case _ => invalid
+      }
 
   /** Runs one Typesafe Config read, reporting a [[ConfigException]] against `qualifiedKey`. */
   private def readSetting[A](qualifiedKey: String, reason: ConfigException => String)(

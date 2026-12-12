@@ -4,7 +4,7 @@ import zio.json.*
 import zio.test.*
 
 object GeneratedRedactionSpec extends ZIOSpecDefault:
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("contract models carrying secrets never render them")(
       test("AccessToken") {
         val rendered = "{\"created_at\":\"2026-09-29T00:00:00Z\",\"id\":3,\"last_used_at\":\"2026-09-29T00:00:00Z\",\"name\":\"example\",\"scopes\":[\"example\"],\"sha1\":\"s3cr3t\",\"token_last_eight\":\"example\"}".fromJson[AccessToken].map(_.toString)

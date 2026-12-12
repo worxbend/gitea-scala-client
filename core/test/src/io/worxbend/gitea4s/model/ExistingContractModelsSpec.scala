@@ -10,7 +10,7 @@ object ExistingContractModelsSpec extends ZIOSpecDefault:
       case Json.Obj(values) => values.map(_._1).toSet
     }
 
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("handwritten response models retain every current field")(
       test("User") {
         val json = "{\"active\":false,\"avatar_url\":\"example\",\"created\":\"2026-09-29T00:00:00Z\",\"description\":\"example\",\"email\":\"example\",\"followers_count\":3,\"following_count\":3,\"full_name\":\"example\",\"html_url\":\"example\",\"id\":3,\"is_admin\":false,\"language\":\"example\",\"last_login\":\"2026-09-29T00:00:00Z\",\"location\":\"example\",\"login\":\"example\",\"login_name\":\"example\",\"prohibit_login\":false,\"restricted\":false,\"source_id\":3,\"starred_repos_count\":3,\"visibility\":\"public\",\"website\":\"example\"}"

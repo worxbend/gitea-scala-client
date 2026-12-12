@@ -114,7 +114,7 @@ trait ReposApi extends ReposOperations:
       repo: String,
       body: UpdateBranchProtectionPriorities
   ): IO[GiteaError, Unit]
-  /** Requests transfer of repository ownership to `newOwner`. */
+  /** Requests transfer of repository ownership to `body.newOwner`. */
   def transfer(owner: String, repo: String, body: TransferRepoOption): IO[GiteaError, Repository]
   def acceptTransfer(owner: String, repo: String): IO[GiteaError, Repository]
   def rejectTransfer(owner: String, repo: String): IO[GiteaError, Repository]

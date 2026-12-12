@@ -13,3 +13,6 @@ final case class WorkflowAttemptJobsParams(
     page: Option[Int] = None,
     limit: Option[Int] = None
 )
+
+object WorkflowAttemptJobsParams:
+  val default: WorkflowAttemptJobsParams = WorkflowAttemptJobsParams()

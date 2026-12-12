@@ -167,7 +167,7 @@ object compatibility extends Module:
   private def publicClassSignatures(jar: os.Path, classNames: Seq[String]): Seq[String] =
     classNames.grouped(JavapBatchSize).toSeq.flatMap { batch =>
       val output = os.proc("javap", "-classpath", jar.toString, "-public", batch)
-        .call()
+        .call(env = Map("LC_ALL" -> "C", "LANG" -> "C"))
         .out
         .text()
       val signatures = splitJavapOutput(output)
@@ -213,7 +213,12 @@ object compatibility extends Module:
     val baselineDir = workspaceRoot / "api-snapshot"
     os.makeDir.all(baselineDir)
 
-    for generatedFile <- os.list(generated().path) do
+    val generatedFiles = os.list(generated().path)
+    val expectedNames = generatedFiles.map(_.last).toSet
+    for existing <- os.list(baselineDir) if !expectedNames.contains(existing.last) do
+      os.remove(existing)
+
+    for generatedFile <- generatedFiles do
       os.write.over(baselineDir / generatedFile.last, os.read.bytes(generatedFile), createFolders = true)
   }
 

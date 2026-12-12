@@ -10,7 +10,7 @@ object GeneratedModelsSpec extends ZIOSpecDefault:
       case Json.Obj(values) => values.map(_._1).toSet
     }
 
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("every current-contract model round-trips all declared fields")(
       test("APIError") {
         val json = "{\"message\":\"example\",\"url\":\"example\"}"

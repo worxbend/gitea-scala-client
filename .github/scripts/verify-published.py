@@ -4,6 +4,7 @@
 import argparse
 import base64
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -56,7 +57,11 @@ def main() -> None:
     # One shared propagation deadline, not fifteen minutes per missing file.
     deadline = time.monotonic() + (900 if repository == CENTRAL else 120)
     for local, relative in files:
-        request = urllib.request.Request(f"{repository}/{relative}", headers=headers)
+        request = urllib.request.Request(f"{repository}/{relative}")
+        for header_name, header_value in headers.items():
+            # Unredirected headers are never forwarded across HTTP 3xx redirects,
+            # keeping credentials off CDN/blob-storage redirect targets.
+            request.add_unredirected_header(header_name, header_value)
         while True:
             try:
                 with urllib.request.urlopen(request, timeout=30) as response:
@@ -66,7 +71,7 @@ def main() -> None:
                 if error.code not in (404, 429, 500, 502, 503, 504) or time.monotonic() >= deadline:
                     raise
                 time.sleep(5)
-            except urllib.error.URLError:
+            except (urllib.error.URLError, TimeoutError, http.client.HTTPException):
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(5)

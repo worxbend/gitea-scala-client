@@ -38,12 +38,14 @@ trait NotificationsOperations:
       statusTypes: Option[List[String]] = None,
       toStatus: Option[String] = None
   ): IO[GiteaError, Chunk[contract.NotificationThread]]
+
   /** Mark notification thread as read by ID. `PATCH /notifications/threads/{id}`.
     *
     * @param id id of notification thread
     * @param toStatus Status to mark notifications as
     */
   def notifyReadThread(id: String, toStatus: Option[String] = None): IO[GiteaError, contract.NotificationThread]
+
   /** List users's notification threads on a specific repo. `GET /repos/{owner}/{repo}/notifications`.
     *
     * @param owner owner of the repo
@@ -68,6 +70,7 @@ trait NotificationsOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.NotificationThread]]
+
   /** Mark notification threads as read, pinned or unread on a specific repo. `PUT /repos/{owner}/{repo}/notifications`.
     *
     * @param owner owner of the repo

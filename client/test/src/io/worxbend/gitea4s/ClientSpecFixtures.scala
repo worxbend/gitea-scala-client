@@ -46,10 +46,15 @@ private[gitea4s] object ClientSpecFixtures:
 
   /** Whether the body of `request` is a JSON object holding every field of `expectedFields`, compared structurally. */
   def hasJsonFields(request: GenericRequest[?, ?], expectedFields: String): Boolean =
-    (jsonObjectBody(request), expectedFields.fromJson[Json.Obj]) match
-      case (Some(actual), Right(expected)) =>
-        expected.fields.forall((name, value) => actual.get(name).contains(value))
-      case _ => false
+    val expected = expectedFields
+      .fromJson[Json.Obj]
+      .fold(
+        error => throw IllegalArgumentException(s"Invalid expectedFields JSON in test fixture: $error"),
+        identity
+      )
+    jsonObjectBody(request).exists { actual =>
+      expected.fields.forall((name, value) => actual.get(name).contains(value))
+    }
 
   def recordingObserver(events: Ref[Chunk[RequestEvent]]): GiteaObserver =
     GiteaObserver.fromFunction(event => events.update(_ :+ event))

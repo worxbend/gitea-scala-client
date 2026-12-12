@@ -10,7 +10,7 @@ import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.contract
 import zio.{Chunk, IO}
 
-trait LiveNotificationsOperations extends NotificationsOperations:
+private[gitea4s] trait LiveNotificationsOperations extends NotificationsOperations:
   protected def config: GiteaConfig
   protected def executor: GiteaRequestExecutor
 

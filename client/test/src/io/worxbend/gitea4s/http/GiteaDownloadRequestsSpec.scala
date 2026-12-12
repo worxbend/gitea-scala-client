@@ -83,5 +83,27 @@ object GiteaDownloadRequestsSpec extends ZIOSpecDefault:
           // Same octet-stream envelope, so the server cannot answer them differently.
           pairs.forall((buffered, streamed) => buffered.request.header("Accept") == streamed.headers.get("Accept"))
         )
+      },
+      test("binaryGet disables redirects when descriptor carries X-Gitea-OTP and strips userinfo from uri") {
+        val descriptor = GiteaDownloadRequest(
+          endpoint = GiteaEndpoints.repoGetRawFile,
+          uri = sttp.model.Uri.unsafeParse("https://alice:hunter2@gitea.example/api/v1/repos/alice/api/raw/README.md"),
+          headers = Map("X-Gitea-OTP" -> "123456"),
+          timeout = config.timeout
+        )
+        val built = GiteaRequests.binaryGet(config, descriptor)
+        assertTrue(
+          !built.options.followRedirects,
+          built.uri.authority.flatMap(_.userInfo).isEmpty,
+          !built.uri.toString.contains("hunter2")
+        )
+      },
+      test("apiUri percent-encodes dot path segments so caller inputs cannot traverse paths") {
+        val singleUri = GiteaRequests.repository(config, ".", "repo").request.uri.toString
+        val doubleUri = GiteaRequests.repository(config, "..", "admin").request.uri.toString
+        assertTrue(
+          singleUri.endsWith("/api/v1/repos/%2E/repo"),
+          doubleUri.endsWith("/api/v1/repos/%2E%2E/admin")
+        )
       }
     )

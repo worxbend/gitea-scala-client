@@ -1,9 +1,10 @@
 package io.worxbend.gitea4s.internal.http
 
+import scala.annotation.tailrec
+
 /** Reads pagination relations from RFC 8288 Link fields without interpreting targets. */
 private[gitea4s] object PaginationLinks:
   private object Patterns:
-    val QuotedPair: scala.util.matching.Regex = """\\(.)""".r
     val Spaces: scala.util.matching.Regex = " +".r
 
   def hasNext(headers: Iterable[String]): Boolean =
@@ -27,7 +28,7 @@ private[gitea4s] object PaginationLinks:
     split.trailing.fold(Nil)(trailing => split.closed :+ trailing)
 
   private def isUriReference(segment: String): Boolean =
-    segment.startsWith("<") && segment.endsWith(">")
+    segment.startsWith("<") && segment.endsWith(">") && segment.indexOf('>', 1) == segment.length - 1
 
   private def relParameter(parameters: List[String]): Option[String] =
     parameters.iterator
@@ -36,9 +37,29 @@ private[gitea4s] object PaginationLinks:
 
   private def relationTypes(value: String): List[String] =
     if value.startsWith("\"") && value.endsWith("\"") && value.length >= 2 then
-      Patterns.Spaces.split(Patterns.QuotedPair.replaceAllIn(value.substring(1, value.length - 1), "$1")).toList
+      unescapeQuotedString(value.substring(1, value.length - 1))
+        .map(Patterns.Spaces.split(_).toList)
+        .getOrElse(Nil)
     else if value.nonEmpty && !value.exists(_.isWhitespace) && !value.contains('"') then List(value)
     else Nil
+
+  private def unescapeQuotedString(inner: String): Option[String] =
+    val out = StringBuilder(inner.length)
+    @tailrec
+    def loop(index: Int): Option[String] =
+      if index >= inner.length then Some(out.toString)
+      else
+        inner.charAt(index) match
+          case '"' => None
+          case '\\' =>
+            if index + 1 < inner.length then
+              out.append(inner.charAt(index + 1))
+              loop(index + 2)
+            else None
+          case ch =>
+            out.append(ch)
+            loop(index + 1)
+    loop(0)
 
   private enum ScanMode:
     case Outside

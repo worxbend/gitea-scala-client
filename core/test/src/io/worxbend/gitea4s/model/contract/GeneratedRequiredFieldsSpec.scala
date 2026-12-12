@@ -4,7 +4,7 @@ import zio.json.*
 import zio.test.*
 
 object GeneratedRequiredFieldsSpec extends ZIOSpecDefault:
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("contract models reject a missing or null required field")(
       test("AddTimeOption.time missing") {
         assertTrue("{}".fromJson[AddTimeOption] == Left(".time(missing)"))

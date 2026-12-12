@@ -104,4 +104,7 @@ private[examples] object ExampleFormat:
     String(safe, 0, safe.length)
 
   private def isUnprintable(codePoint: Int): Boolean =
-    Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.SURROGATE
+    Character.isISOControl(codePoint) || (Character.getType(codePoint) match
+      case Character.SURROGATE | Character.FORMAT | Character.LINE_SEPARATOR | Character.PARAGRAPH_SEPARATOR => true
+      case _                                                                                               => false
+    )

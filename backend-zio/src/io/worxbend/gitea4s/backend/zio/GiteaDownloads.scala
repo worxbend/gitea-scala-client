@@ -11,6 +11,7 @@ import io.worxbend.gitea4s.http.{
 }
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
+import sttp.model.HeaderNames
 import zio.{Chunk, Clock, Duration, Exit, Fiber, IO, Scope, Task, Unsafe, ZIO, durationInt}
 import zio.stream.ZStream
 
@@ -205,16 +206,27 @@ final class ZioGiteaDownloads private (
     // The unsafe response description transfers the open body to the returned stream.
     // Safe variants close it when their callback returns. The "always" variant hands
     // over non-2xx bodies too, so openResponse reads them with a cap and a stall
-    // budget instead of sttp buffering them whole. Suspended so a backend whose
-    // send throws fails the stream with a TransportError instead of a defect.
+    // budget instead of sttp buffering them whole. Followed 3xx redirects are
+    // drained with `ignore` so FollowRedirectsBackend never discards an unsubscribed
+    // JDK publisher and leaks its connection. Suspended so a backend whose send
+    // throws fails the stream with a TransportError instead of a defect.
     ZIO
-      .suspend(
-        GiteaRequests
-          .binaryGet(config, descriptor)
-          .response(asStreamAlwaysUnsafe(ZioStreams))
+      .suspend {
+        val request = GiteaRequests.binaryGet(config, descriptor)
+        request
+          .response(downloadResponse(request.options.followRedirects))
           .send(backend)
-      )
+      }
       .mapError(GiteaError.TransportError.apply)
+
+  private def downloadResponse(followRedirects: Boolean): StreamResponseAs[ResponseBytes, ZioStreams] =
+    fromMetadata(
+      ignore.map(_ => ZStream.empty: ResponseBytes),
+      ConditionalResponseAs(
+        meta => !(followRedirects && meta.isRedirect && meta.header(HeaderNames.Location).isDefined),
+        asStreamAlwaysUnsafe(ZioStreams)
+      )
+    )
 
   private def protectBody(bytes: ZStream[Any, GiteaError, Byte]): ZStream[Any, GiteaError, Byte] =
     // The JDK request timeout stops applying once headers arrive. Bound each

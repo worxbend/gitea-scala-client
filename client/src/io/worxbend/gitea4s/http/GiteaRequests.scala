@@ -2,7 +2,7 @@ package io.worxbend.gitea4s.http
 
 import java.time.Instant
 
-import io.worxbend.gitea4s.{Accept, GiteaConfig, GiteaConfigParsing}
+import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig, GiteaConfigParsing}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
 import io.worxbend.gitea4s.model.{
@@ -411,7 +411,7 @@ object GiteaRequests:
       owner: String,
       repo: String,
       workflowId: String,
-      params: WorkflowRunsParams = WorkflowRunsParams()
+      params: WorkflowRunsParams = WorkflowRunsParams.default
   ): GiteaRequest[ActionWorkflowRunsResponse] =
     get(
       config,
@@ -442,7 +442,7 @@ object GiteaRequests:
       repo: String,
       run: Long,
       attempt: Long,
-      params: WorkflowAttemptJobsParams = WorkflowAttemptJobsParams()
+      params: WorkflowAttemptJobsParams = WorkflowAttemptJobsParams.default
   ): GiteaRequest[ActionWorkflowJobsResponse] =
     get(
       config,
@@ -2272,8 +2272,10 @@ object GiteaRequests:
       config: GiteaConfig,
       descriptor: GiteaDownloadRequest
   ): Request[Either[String, String]] =
+    val hasOtp = config.otp.isDefined || descriptor.headers.keys.exists(_.equalsIgnoreCase(CredentialHeaders.Otp))
     binaryRequest(config)
-      .method(descriptor.endpoint.httpMethod, descriptor.uri)
+      .followRedirects(!hasOtp)
+      .method(descriptor.endpoint.httpMethod, GiteaConfigParsing.stripUserInfo(descriptor.uri))
       .headers(descriptor.headers)
       .readTimeout(descriptor.timeout)
 
@@ -2356,9 +2358,19 @@ object GiteaRequests:
 
   /** Userinfo is stripped because sttp renders the URI into exception messages
     * and a programmatic `baseUrl` may carry `user:password@`; no backend sends it.
+    * Dot segments (`"."` and `".."`) are percent-encoded so caller-supplied path
+    * parameters cannot trigger RFC 3986 path traversal on proxies or servers.
     */
+  private val pathSegmentEncoding: String => String =
+    case "."   => "%2E"
+    case ".."  => "%2E%2E"
+    case other => Uri.PathSegmentEncoding.Standard(other)
+
   private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
-    GiteaConfigParsing.stripUserInfo(baseUrl).addPath(List("api", "v1") ++ path).addParams(query*)
+    GiteaConfigParsing
+      .stripUserInfo(baseUrl)
+      .addPathSegments((List("api", "v1") ++ path).map(Uri.Segment(_, pathSegmentEncoding)))
+      .addParams(query*)
 
   private def issueQuery(params: IssueListParams, window: PageWindow): List[(String, String)] =
     List(

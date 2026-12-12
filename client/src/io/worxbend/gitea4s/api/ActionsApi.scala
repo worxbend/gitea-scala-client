@@ -35,7 +35,7 @@ trait ActionsApi extends ActionsOperations:
       owner: String,
       repo: String,
       workflowId: String,
-      params: WorkflowRunsParams = WorkflowRunsParams()
+      params: WorkflowRunsParams = WorkflowRunsParams.default
   ): IO[GiteaError, ActionWorkflowRunsResponse]
 
   def runAttempt(owner: String, repo: String, run: Long, attempt: Long): IO[GiteaError, ActionWorkflowRun]
@@ -45,5 +45,5 @@ trait ActionsApi extends ActionsOperations:
       repo: String,
       run: Long,
       attempt: Long,
-      params: WorkflowAttemptJobsParams = WorkflowAttemptJobsParams()
+      params: WorkflowAttemptJobsParams = WorkflowAttemptJobsParams.default
   ): IO[GiteaError, ActionWorkflowJobsResponse]

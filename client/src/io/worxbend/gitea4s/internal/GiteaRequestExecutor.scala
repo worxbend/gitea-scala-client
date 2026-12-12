@@ -81,7 +81,7 @@ final class GiteaRequestExecutor(
       request: GiteaRequest[A],
       recorder: GiteaRequestExecutor.AttemptRecorder
   ): IO[GiteaError, A] =
-    if request.retryable && retryBudget > 0 then sendWithRetries(request, attempt = 1, recorder)
+    if request.retryable && retryBudget > 0 then sendWithRetries(request, attempt = 1L, recorder)
     else sendOnce(request, recorder)
 
   private def observed[A](
@@ -108,35 +108,36 @@ final class GiteaRequestExecutor(
     yield value
 
   /** The observer runs disconnected under `observerBudget` so a slow or
-    * blocked callback cannot delay the result. `catchAllCause` covers an
-    * observer that fails; the budget covers one that never finishes, such as
+    * blocked callback cannot delay the result. `catchAllDefect` covers an
+    * observer that dies; the budget covers one that never finishes, such as
     * an offer to a full `Queue`. `disconnect` puts the callback on its own
     * fiber so the timeout can interrupt it rather than wait for the next yield.
-    * Observer failures are swallowed: telemetry must not change the result.
-    * `suspendSucceed` turns an observer that throws while building its effect
-    * into a defect the same `catchAllCause` swallows.
+    * Observer defects are swallowed: telemetry must not change the result, while
+    * external interruption of the caller still propagates. `suspendSucceed`
+    * turns an observer that throws while building its effect into a defect the
+    * same `catchAllDefect` swallows.
     */
   private def notifyObserver(event: RequestEvent): UIO[Unit] =
     ZIO
       .suspendSucceed(observer.onComplete(event))
       .disconnect
       .timeout(GiteaRequestExecutor.observerBudget)
-      .catchAllCause(_ => ZIO.unit)
+      .catchAllDefect(_ => ZIO.unit)
       .unit
 
   private def sendWithRetries[A](
       request: GiteaRequest[A],
-      attempt: Int,
+      attempt: Long,
       recorder: GiteaRequestExecutor.AttemptRecorder
   ): IO[GiteaError, A] =
     sendOnce(request, recorder).catchAll { error =>
-      // Compared against the budget rather than `retryBudget + 1` attempts so
-      // `maxRetries = Int.MaxValue` cannot overflow into "never retry".
-      if attempt > retryBudget then ZIO.fail(error)
+      // Widened to Long and compared against `retryBudget` so `maxRetries = Int.MaxValue`
+      // cannot overflow on `attempt + 1`.
+      if attempt > retryBudget.toLong then ZIO.fail(error)
       else
         retryDelay(error, attempt).flatMap {
           case Some(delay) =>
-            ZIO.sleep(delay) *> sendWithRetries(request, attempt + 1, recorder)
+            ZIO.sleep(delay) *> sendWithRetries(request, attempt + 1L, recorder)
           case None =>
             ZIO.fail(error)
         }
@@ -174,7 +175,7 @@ final class GiteaRequestExecutor(
         }
       case decoded => ZIO.fromEither(decoded)
 
-  private def retryDelay(error: GiteaError, attempt: Int): UIO[Option[Duration]] =
+  private def retryDelay(error: GiteaError, attempt: Long): UIO[Option[Duration]] =
     error match
       case GiteaError.TransportError(cause) if GiteaRequestExecutor.isPermanentTransportFailure(cause) =>
         ZIO.succeed(None)
@@ -187,8 +188,9 @@ final class GiteaRequestExecutor(
       case _: (GiteaError.StatusFailure | GiteaError.DecodeError | GiteaError.ServerError) =>
         ZIO.succeed(None)
 
-  private def jitteredBackoff(attempt: Int): UIO[Duration] =
-    val multiplier = 1L << math.min(math.max(attempt - 1, 0), GiteaRequestExecutor.maxBackoffDoublings)
+  private def jitteredBackoff(attempt: Long): UIO[Duration] =
+    val doublings = math.min(math.max(attempt - 1L, 0L), GiteaRequestExecutor.maxBackoffDoublings.toLong).toInt
+    val multiplier = 1L << doublings
     val baseMillis =
       math.min(GiteaRequestExecutor.baseBackoff.toMillis * multiplier, GiteaRequestExecutor.maxBackoff.toMillis)
 

@@ -24,6 +24,7 @@ import zio.{Chunk, IO}
 trait ReposOperations:
   /** Migrate a remote git repository. `POST /repos/migrate`. */
   def repoMigrate(body: contract.MigrateRepoOptions): IO[GiteaError, contract.Repository]
+
   /** Search for repositories. `GET /repos/search`.
     *
     * @param q keyword
@@ -65,6 +66,7 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, contract.SearchResults]
+
   /** List a repository's activity feeds. `GET /repos/{owner}/{repo}/activities/feeds`.
     *
     * @param owner owner of the repo
@@ -80,18 +82,21 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Activity]]
+
   /** Update avatar. `POST /repos/{owner}/{repo}/avatar`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoUpdateAvatar(owner: String, repo: String, body: contract.UpdateRepoAvatarOption): IO[GiteaError, Unit]
+
   /** Delete avatar. `DELETE /repos/{owner}/{repo}/avatar`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoDeleteAvatar(owner: String, repo: String): IO[GiteaError, Unit]
+
   /** Add or Update a collaborator to a repository. `PUT /repos/{owner}/{repo}/collaborators/{collaborator}`.
     *
     * @param owner owner of the repo
@@ -104,6 +109,7 @@ trait ReposOperations:
       collaborator: String,
       body: contract.AddCollaboratorOption
   ): IO[GiteaError, Unit]
+
   /** Delete a collaborator from a repository. `DELETE /repos/{owner}/{repo}/collaborators/{collaborator}`.
     *
     * @param owner owner of the repo
@@ -111,6 +117,7 @@ trait ReposOperations:
     * @param collaborator username of the collaborator to delete
     */
   def repoDeleteCollaborator(owner: String, repo: String, collaborator: String): IO[GiteaError, Unit]
+
   /** Get a list of all commits from a repository. `GET /repos/{owner}/{repo}/commits`.
     *
     * @param owner owner of the repo
@@ -140,7 +147,9 @@ trait ReposOperations:
       limit: Option[Int] = None,
       not: Option[String] = None
   ): IO[GiteaError, Chunk[contract.Commit]]
-  /** Get commit comparison information. `GET /repos/{owner}/{repo}/compare/{basehead}`.
+
+  /** Get commit comparison information. `GET /repos/{owner}/{repo}/compare/{basehead}`. Returns `Left`
+    * (`contract.Compare`) when `output` is `None`, or `Right` (raw diff/patch) when set.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
@@ -154,6 +163,7 @@ trait ReposOperations:
       basehead: String,
       output: Option[contract.CompareOutput] = None
   ): IO[GiteaError, Either[contract.Compare, String]]
+
   /** Modify multiple files in a repository. `POST /repos/{owner}/{repo}/contents`.
     *
     * @param owner owner of the repo
@@ -164,6 +174,7 @@ trait ReposOperations:
       repo: String,
       body: contract.ChangeFilesOptions
   ): IO[GiteaError, contract.FilesResponse]
+
   /** The extended "contents" API, to get file metadata and/or content, or list a directory. `GET
     * /repos/{owner}/{repo}/contents-ext/{filepath}`.
     *
@@ -184,6 +195,7 @@ trait ReposOperations:
       ref: Option[String] = None,
       includes: Option[String] = None
   ): IO[GiteaError, contract.ContentsExtResponse]
+
   /** Update a file in a repository if SHA is set, or create the file if SHA is not set. `PUT
     * /repos/{owner}/{repo}/contents/{filepath}`.
     *
@@ -197,6 +209,7 @@ trait ReposOperations:
       filepath: String,
       body: contract.UpdateFileOptions
   ): IO[GiteaError, contract.FileResponse]
+
   /** Create a file in a repository. `POST /repos/{owner}/{repo}/contents/{filepath}`.
     *
     * @param owner owner of the repo
@@ -209,6 +222,7 @@ trait ReposOperations:
       filepath: String,
       body: contract.CreateFileOptions
   ): IO[GiteaError, contract.FileResponse]
+
   /** Delete a file in a repository. `DELETE /repos/{owner}/{repo}/contents/{filepath}`.
     *
     * @param owner owner of the repo
@@ -221,6 +235,7 @@ trait ReposOperations:
       filepath: String,
       body: contract.DeleteFileOptions
   ): IO[GiteaError, contract.FileDeleteResponse]
+
   /** Apply diff patch to repository. `POST /repos/{owner}/{repo}/diffpatch`.
     *
     * @param owner owner of the repo
@@ -231,6 +246,7 @@ trait ReposOperations:
       repo: String,
       body: contract.ApplyDiffPatchFileOptions
   ): IO[GiteaError, contract.FileResponse]
+
   /** Get the EditorConfig definitions of a file in a repository. `GET /repos/{owner}/{repo}/editorconfig/{filepath}`.
     *
     * @param owner owner of the repo
@@ -244,6 +260,7 @@ trait ReposOperations:
       filepath: String,
       ref: Option[String] = None
   ): IO[GiteaError, String]
+
   /** Get the metadata and contents of requested files. `GET /repos/{owner}/{repo}/file-contents`.
     *
     * @param owner owner of the repo
@@ -257,6 +274,7 @@ trait ReposOperations:
       ref: Option[String] = None,
       body: String
   ): IO[GiteaError, Chunk[contract.ContentsResponse]]
+
   /** Get the metadata and contents of requested files. `POST /repos/{owner}/{repo}/file-contents`.
     *
     * @param owner owner of the repo
@@ -269,6 +287,7 @@ trait ReposOperations:
       body: contract.GetFilesOptions,
       ref: Option[String] = None
   ): IO[GiteaError, Chunk[contract.ContentsResponse]]
+
   /** List a repository's forks. `GET /repos/{owner}/{repo}/forks`.
     *
     * @param owner owner of the repo
@@ -282,6 +301,7 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Repository]]
+
   /** List the hooks in a repository. `GET /repos/{owner}/{repo}/hooks`.
     *
     * @param owner owner of the repo
@@ -295,12 +315,14 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Hook]]
+
   /** Create a hook. `POST /repos/{owner}/{repo}/hooks`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoCreateHook(owner: String, repo: String, body: contract.CreateHookOption): IO[GiteaError, contract.Hook]
+
   /** Get a hook. `GET /repos/{owner}/{repo}/hooks/{id}`.
     *
     * @param owner owner of the repo
@@ -308,6 +330,7 @@ trait ReposOperations:
     * @param id id of the hook to get
     */
   def repoGetHook(owner: String, repo: String, id: Long): IO[GiteaError, contract.Hook]
+
   /** Delete a hook in a repository. `DELETE /repos/{owner}/{repo}/hooks/{id}`.
     *
     * @param owner owner of the repo
@@ -315,6 +338,7 @@ trait ReposOperations:
     * @param id id of the hook to delete
     */
   def repoDeleteHook(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
+
   /** Edit a hook in a repository. `PATCH /repos/{owner}/{repo}/hooks/{id}`.
     *
     * @param owner owner of the repo
@@ -322,6 +346,7 @@ trait ReposOperations:
     * @param id index of the hook
     */
   def repoEditHook(owner: String, repo: String, id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]
+
   /** Test a push webhook. `POST /repos/{owner}/{repo}/hooks/{id}/tests`.
     *
     * @param owner owner of the repo
@@ -330,24 +355,28 @@ trait ReposOperations:
     * @param ref The name of the commit/branch/tag, indicates which commit will be loaded to the webhook payload.
     */
   def repoTestHook(owner: String, repo: String, id: Long, ref: Option[String] = None): IO[GiteaError, Unit]
+
   /** Returns the issue config for a repo. `GET /repos/{owner}/{repo}/issue_config`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoGetIssueConfig(owner: String, repo: String): IO[GiteaError, contract.IssueConfig]
+
   /** Returns the validation information for a issue config. `GET /repos/{owner}/{repo}/issue_config/validate`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoValidateIssueConfig(owner: String, repo: String): IO[GiteaError, contract.IssueConfigValidation]
+
   /** Get available issue templates for a repository. `GET /repos/{owner}/{repo}/issue_templates`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoGetIssueTemplates(owner: String, repo: String): IO[GiteaError, Chunk[contract.IssueTemplate]]
+
   /** List a repository's keys. `GET /repos/{owner}/{repo}/keys`.
     *
     * @param owner owner of the repo
@@ -365,12 +394,14 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.DeployKey]]
+
   /** Add a key to a repository. `POST /repos/{owner}/{repo}/keys`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoCreateKey(owner: String, repo: String, body: contract.CreateKeyOption): IO[GiteaError, contract.DeployKey]
+
   /** Get a repository's key by id. `GET /repos/{owner}/{repo}/keys/{id}`.
     *
     * @param owner owner of the repo
@@ -378,6 +409,7 @@ trait ReposOperations:
     * @param id id of the key to get
     */
   def repoGetKey(owner: String, repo: String, id: Long): IO[GiteaError, contract.DeployKey]
+
   /** Delete a key from a repository. `DELETE /repos/{owner}/{repo}/keys/{id}`.
     *
     * @param owner owner of the repo
@@ -385,6 +417,7 @@ trait ReposOperations:
     * @param id id of the key to delete
     */
   def repoDeleteKey(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
+
   /** Get all of a repository's labels. `GET /repos/{owner}/{repo}/labels`.
     *
     * @param owner owner of the repo
@@ -398,12 +431,14 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Label]]
+
   /** Create a label. `POST /repos/{owner}/{repo}/labels`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def issueCreateLabel(owner: String, repo: String, body: contract.CreateLabelOption): IO[GiteaError, contract.Label]
+
   /** Get a single label. `GET /repos/{owner}/{repo}/labels/{id}`.
     *
     * @param owner owner of the repo
@@ -411,6 +446,7 @@ trait ReposOperations:
     * @param id id of the label to get
     */
   def issueGetLabel(owner: String, repo: String, id: Long): IO[GiteaError, contract.Label]
+
   /** Delete a label. `DELETE /repos/{owner}/{repo}/labels/{id}`.
     *
     * @param owner owner of the repo
@@ -418,6 +454,7 @@ trait ReposOperations:
     * @param id id of the label to delete
     */
   def issueDeleteLabel(owner: String, repo: String, id: Long): IO[GiteaError, Unit]
+
   /** Update a label. `PATCH /repos/{owner}/{repo}/labels/{id}`.
     *
     * @param owner owner of the repo
@@ -430,12 +467,14 @@ trait ReposOperations:
       id: Long,
       body: contract.EditLabelOption
   ): IO[GiteaError, contract.Label]
+
   /** Get repo licenses. `GET /repos/{owner}/{repo}/licenses`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoGetLicenses(owner: String, repo: String): IO[GiteaError, Chunk[String]]
+
   /** Merge a branch from upstream. `POST /repos/{owner}/{repo}/merge-upstream`.
     *
     * @param owner owner of the repo
@@ -446,6 +485,7 @@ trait ReposOperations:
       repo: String,
       body: contract.MergeUpstreamRequest
   ): IO[GiteaError, contract.MergeUpstreamResponse]
+
   /** Get all of a repository's opened milestones. `GET /repos/{owner}/{repo}/milestones`.
     *
     * @param owner owner of the repo
@@ -463,6 +503,7 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.Milestone]]
+
   /** Create a milestone. `POST /repos/{owner}/{repo}/milestones`.
     *
     * @param owner owner of the repo
@@ -473,6 +514,7 @@ trait ReposOperations:
       repo: String,
       body: contract.CreateMilestoneOption
   ): IO[GiteaError, contract.Milestone]
+
   /** Get a milestone. `GET /repos/{owner}/{repo}/milestones/{id}`.
     *
     * @param owner owner of the repo
@@ -480,6 +522,7 @@ trait ReposOperations:
     * @param id the milestone to get, identified by ID and if not available by name
     */
   def issueGetMilestone(owner: String, repo: String, id: String): IO[GiteaError, contract.Milestone]
+
   /** Delete a milestone. `DELETE /repos/{owner}/{repo}/milestones/{id}`.
     *
     * @param owner owner of the repo
@@ -487,6 +530,7 @@ trait ReposOperations:
     * @param id the milestone to delete, identified by ID and if not available by name
     */
   def issueDeleteMilestone(owner: String, repo: String, id: String): IO[GiteaError, Unit]
+
   /** Update a milestone. `PATCH /repos/{owner}/{repo}/milestones/{id}`.
     *
     * @param owner owner of the repo
@@ -499,12 +543,14 @@ trait ReposOperations:
       id: String,
       body: contract.EditMilestoneOption
   ): IO[GiteaError, contract.Milestone]
+
   /** Sync a mirrored repository. `POST /repos/{owner}/{repo}/mirror-sync`.
     *
     * @param owner owner of the repo to sync
     * @param repo name of the repo to sync
     */
   def repoMirrorSync(owner: String, repo: String): IO[GiteaError, Unit]
+
   /** Get all push mirrors of the repository. `GET /repos/{owner}/{repo}/push_mirrors`.
     *
     * @param owner owner of the repo
@@ -518,6 +564,7 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.PushMirror]]
+
   /** add a push mirror to the repository. `POST /repos/{owner}/{repo}/push_mirrors`.
     *
     * @param owner owner of the repo
@@ -528,12 +575,14 @@ trait ReposOperations:
       repo: String,
       body: contract.CreatePushMirrorOption
   ): IO[GiteaError, contract.PushMirror]
+
   /** Sync all push mirrored repository. `POST /repos/{owner}/{repo}/push_mirrors-sync`.
     *
     * @param owner owner of the repo to sync
     * @param repo name of the repo to sync
     */
   def repoPushMirrorSync(owner: String, repo: String): IO[GiteaError, Unit]
+
   /** Get push mirror of the repository by remoteName. `GET /repos/{owner}/{repo}/push_mirrors/{name}`.
     *
     * @param owner owner of the repo
@@ -541,6 +590,7 @@ trait ReposOperations:
     * @param name remote name of push mirror
     */
   def repoGetPushMirrorByRemoteName(owner: String, repo: String, name: String): IO[GiteaError, contract.PushMirror]
+
   /** deletes a push mirror from a repository by remoteName. `DELETE /repos/{owner}/{repo}/push_mirrors/{name}`.
     *
     * @param owner owner of the repo
@@ -548,36 +598,42 @@ trait ReposOperations:
     * @param name remote name of the pushMirror
     */
   def repoDeletePushMirror(owner: String, repo: String, name: String): IO[GiteaError, Unit]
+
   /** Get signing-key.pub for given repository. `GET /repos/{owner}/{repo}/signing-key.pub`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoSigningKeySSH(owner: String, repo: String): IO[GiteaError, String]
+
   /** Check if the current user is watching a repo. `GET /repos/{owner}/{repo}/subscription`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def userCurrentCheckSubscription(owner: String, repo: String): IO[GiteaError, contract.WatchInfo]
+
   /** Watch a repo. `PUT /repos/{owner}/{repo}/subscription`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def userCurrentPutSubscription(owner: String, repo: String): IO[GiteaError, contract.WatchInfo]
+
   /** Unwatch a repo. `DELETE /repos/{owner}/{repo}/subscription`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def userCurrentDeleteSubscription(owner: String, repo: String): IO[GiteaError, Unit]
+
   /** Create a new git tag in a repository. `POST /repos/{owner}/{repo}/tags`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoCreateTag(owner: String, repo: String, body: contract.CreateTagOption): IO[GiteaError, contract.Tag]
+
   /** Delete a repository's tag by name. `DELETE /repos/{owner}/{repo}/tags/{tag}`.
     *
     * @param owner owner of the repo
@@ -585,6 +641,7 @@ trait ReposOperations:
     * @param tag name of tag to delete
     */
   def repoDeleteTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit]
+
   /** Add a team to a repository. `PUT /repos/{owner}/{repo}/teams/{team}`.
     *
     * @param owner owner of the repo
@@ -592,6 +649,7 @@ trait ReposOperations:
     * @param team team name
     */
   def repoAddTeam(owner: String, repo: String, team: String): IO[GiteaError, Unit]
+
   /** Delete a team from a repository. `DELETE /repos/{owner}/{repo}/teams/{team}`.
     *
     * @param owner owner of the repo
@@ -599,6 +657,7 @@ trait ReposOperations:
     * @param team team name
     */
   def repoDeleteTeam(owner: String, repo: String, team: String): IO[GiteaError, Unit]
+
   /** List a repo's tracked times. `GET /repos/{owner}/{repo}/times`.
     *
     * @param owner owner of the repo
@@ -618,6 +677,7 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.TrackedTime]]
+
   /** List a user's tracked times in a repo. `GET /repos/{owner}/{repo}/times/{user}`.
     *
     * @param owner owner of the repo
@@ -625,12 +685,14 @@ trait ReposOperations:
     * @param user username of the user whose tracked times are to be listed
     */
   def userTrackedTimes(owner: String, repo: String, user: String): IO[GiteaError, Chunk[contract.TrackedTime]]
+
   /** Replace list of topics for a repository. `PUT /repos/{owner}/{repo}/topics`.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
     */
   def repoUpdateTopics(owner: String, repo: String, body: contract.RepoTopicOptions): IO[GiteaError, Unit]
+
   /** Add a topic to a repository. `PUT /repos/{owner}/{repo}/topics/{topic}`.
     *
     * @param owner owner of the repo
@@ -638,6 +700,7 @@ trait ReposOperations:
     * @param topic name of the topic to add
     */
   def repoAddTopic(owner: String, repo: String, topic: String): IO[GiteaError, Unit]
+
   /** Delete a topic from a repository. `DELETE /repos/{owner}/{repo}/topics/{topic}`.
     *
     * @param owner owner of the repo
@@ -645,6 +708,7 @@ trait ReposOperations:
     * @param topic name of the topic to delete
     */
   def repoDeleteTopic(owner: String, repo: String, topic: String): IO[GiteaError, Unit]
+
   /** Create a wiki page. `POST /repos/{owner}/{repo}/wiki/new`.
     *
     * @param owner owner of the repo
@@ -655,6 +719,7 @@ trait ReposOperations:
       repo: String,
       body: contract.CreateWikiPageOptions
   ): IO[GiteaError, contract.WikiPage]
+
   /** Get a wiki page. `GET /repos/{owner}/{repo}/wiki/page/{pageName}`.
     *
     * @param owner owner of the repo
@@ -662,6 +727,7 @@ trait ReposOperations:
     * @param pageName name of the page
     */
   def repoGetWikiPage(owner: String, repo: String, pageName: String): IO[GiteaError, contract.WikiPage]
+
   /** Delete a wiki page. `DELETE /repos/{owner}/{repo}/wiki/page/{pageName}`.
     *
     * @param owner owner of the repo
@@ -669,6 +735,7 @@ trait ReposOperations:
     * @param pageName name of the page
     */
   def repoDeleteWikiPage(owner: String, repo: String, pageName: String): IO[GiteaError, Unit]
+
   /** Edit a wiki page. `PATCH /repos/{owner}/{repo}/wiki/page/{pageName}`.
     *
     * @param owner owner of the repo
@@ -681,6 +748,7 @@ trait ReposOperations:
       pageName: String,
       body: contract.CreateWikiPageOptions
   ): IO[GiteaError, contract.WikiPage]
+
   /** Get all wiki pages. `GET /repos/{owner}/{repo}/wiki/pages`.
     *
     * @param owner owner of the repo
@@ -694,6 +762,7 @@ trait ReposOperations:
       page: Option[Int] = None,
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.WikiPageMetaData]]
+
   /** Get revisions of a wiki page. `GET /repos/{owner}/{repo}/wiki/revisions/{pageName}`.
     *
     * @param owner owner of the repo
@@ -707,6 +776,7 @@ trait ReposOperations:
       pageName: String,
       page: Option[Int] = None
   ): IO[GiteaError, contract.WikiCommitList]
+
   /** Create a repository using a template. `POST /repos/{template_owner}/{template_repo}/generate`.
     *
     * @param templateOwner owner of the template repository
