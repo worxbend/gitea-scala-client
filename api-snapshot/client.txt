@@ -762,7 +762,8 @@ public interface io.worxbend.gitea4s.api.IssuesApi extends io.worxbend.gitea4s.a
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> unpin(java.lang.String, java.lang.String, long);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, scala.runtime.BoxedUnit> movePin(java.lang.String, java.lang.String, long, long);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.Issue> edit(java.lang.String, java.lang.String, long, io.worxbend.gitea4s.model.EditIssue);
-  public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.Issue> close(java.lang.String, java.lang.String, long);
+  public static zio.ZIO close$(io.worxbend.gitea4s.api.IssuesApi, java.lang.String, java.lang.String, long);
+  public default zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.Issue> close(java.lang.String, java.lang.String, long);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.Label>> labels(java.lang.String, java.lang.String, long);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.Label>> replaceLabels(java.lang.String, java.lang.String, long, zio.Chunk<java.lang.Object>);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.Label>> addLabels(java.lang.String, java.lang.String, long, zio.Chunk<java.lang.Object>);

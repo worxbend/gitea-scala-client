@@ -10,6 +10,17 @@ import zio.Chunk
   * sends nothing by itself; the client facades run it through the executor.
   */
 object GeneratedPackagesRequests:
+  /** Gets all packages of an owner. `GET /packages/{owner}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the packages
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param type package type filter. Allowed values: `alpine`, `cargo`, `chef`, `composer`, `conan`, `conda`,
+    *   `container`, `cran`, `debian`, `generic`, `go`, `helm`, `maven`, `npm`, `nuget`, `pub`, `pypi`, `rpm`,
+    *   `rubygems`, `swift`, `terraform`, `vagrant`.
+    * @param q name filter
+    */
   def listPackages(
       config: GiteaConfig,
       owner: String,
@@ -32,6 +43,15 @@ object GeneratedPackagesRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Package]](response, StatusCode.Ok)
     )
 
+  /** Gets all versions of a package. `GET /packages/{owner}/{type}/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def listPackageVersions(
       config: GiteaConfig,
       owner: String,
@@ -49,6 +69,13 @@ object GeneratedPackagesRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Package]](response, StatusCode.Ok)
     )
 
+  /** Delete a package. `DELETE /packages/{owner}/{type}/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    */
   def deletePackage(config: GiteaConfig, owner: String, `type`: String, name: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -59,6 +86,13 @@ object GeneratedPackagesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Gets the latest version of a package. `GET /packages/{owner}/{type}/{name}/-/latest`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    */
   def getLatestPackageVersion(
       config: GiteaConfig,
       owner: String,
@@ -74,6 +108,14 @@ object GeneratedPackagesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Package](response, StatusCode.Ok)
     )
 
+  /** Link a package to a repository. `POST /packages/{owner}/{type}/{name}/-/link/{repo_name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param repoName name of the repository to link.
+    */
   def linkPackage(
       config: GiteaConfig,
       owner: String,
@@ -90,6 +132,13 @@ object GeneratedPackagesRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
+  /** Unlink a package from a repository. `POST /packages/{owner}/{type}/{name}/-/unlink`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    */
   def unlinkPackage(config: GiteaConfig, owner: String, `type`: String, name: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -100,6 +149,14 @@ object GeneratedPackagesRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
+  /** Gets a package. `GET /packages/{owner}/{type}/{name}/{version}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param version version of the package
+    */
   def getPackage(
       config: GiteaConfig,
       owner: String,
@@ -116,6 +173,14 @@ object GeneratedPackagesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Package](response, StatusCode.Ok)
     )
 
+  /** Delete a package version. `DELETE /packages/{owner}/{type}/{name}/{version}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param version version of the package
+    */
   def deletePackageVersion(
       config: GiteaConfig,
       owner: String,
@@ -132,6 +197,14 @@ object GeneratedPackagesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Gets all files of a package. `GET /packages/{owner}/{type}/{name}/{version}/files`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the package
+    * @param type type of the package
+    * @param name name of the package
+    * @param version version of the package
+    */
   def listPackageFiles(
       config: GiteaConfig,
       owner: String,

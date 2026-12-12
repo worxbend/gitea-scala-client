@@ -12,6 +12,16 @@ import zio.Chunk
   * that sends nothing by itself; the client facades run it through the executor.
   */
 object GeneratedNotificationsRequests:
+  /** Mark notification threads as read, pinned or unread. `PUT /notifications`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param lastReadAt Describes the last point that notifications were checked. Anything updated since this time will
+    *   not be updated.
+    * @param all If true, mark all notifications on this repo. Default value is false
+    * @param statusTypes Mark notifications with the provided status types. Options are: unread, read and/or pinned.
+    *   Defaults to unread.
+    * @param toStatus Status to mark notifications as, Defaults to read.
+    */
   def notifyReadList(
       config: GiteaConfig,
       lastReadAt: Option[Instant] = None,
@@ -35,6 +45,12 @@ object GeneratedNotificationsRequests:
       )
     )
 
+  /** Mark notification thread as read by ID. `PATCH /notifications/threads/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of notification thread
+    * @param toStatus Status to mark notifications as
+    */
   def notifyReadThread(
       config: GiteaConfig,
       id: String,
@@ -49,6 +65,20 @@ object GeneratedNotificationsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.NotificationThread](response, StatusCode.ResetContent)
     )
 
+  /** List users's notification threads on a specific repo. `GET /repos/{owner}/{repo}/notifications`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param all If true, show notifications marked as read. Default value is false
+    * @param statusTypes Show notifications with the provided status types. Options are: unread, read and/or pinned.
+    *   Defaults to unread & pinned
+    * @param subjectType filter notifications by subject type. Allowed values: `issue`, `pull`, `commit`, `repository`.
+    * @param since Only show notifications updated after the given time. This is a timestamp in RFC 3339 format
+    * @param before Only show notifications updated before the given time. This is a timestamp in RFC 3339 format
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def notifyGetRepoList(
       config: GiteaConfig,
       owner: String,
@@ -80,6 +110,18 @@ object GeneratedNotificationsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode.Ok)
     )
 
+  /** Mark notification threads as read, pinned or unread on a specific repo. `PUT /repos/{owner}/{repo}/notifications`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param all If true, mark all notifications on this repo. Default value is false
+    * @param statusTypes Mark notifications with the provided status types. Options are: unread, read and/or pinned.
+    *   Defaults to unread.
+    * @param toStatus Status to mark notifications as. Defaults to read.
+    * @param lastReadAt Describes the last point that notifications were checked. Anything updated since this time will
+    *   not be updated.
+    */
   def notifyReadRepoList(
       config: GiteaConfig,
       owner: String,

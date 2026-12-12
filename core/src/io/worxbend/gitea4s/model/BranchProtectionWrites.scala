@@ -3,6 +3,7 @@ package io.worxbend.gitea4s.model
 import zio.Chunk
 import zio.json.*
 import zio.json.ast.Json
+import zio.json.internal.Write
 
 /** Fields shared by the create and edit contracts; absent values are omitted on the wire. */
 final case class BranchProtectionSettings(
@@ -49,22 +50,76 @@ final case class CreateBranchProtectionOption(
     branchName: Option[String] = None,
     ruleName: Option[String] = None
 ):
-  def toJsonBody: String =
-    val nameFields = List(
-      branchName.map(value => "branch_name" -> Json.Str(value)),
-      ruleName.map(value => "rule_name" -> Json.Str(value))
-    ).flatten
-    Json.Obj(settingsFields ++ nameFields).toJson
+  def toJsonBody: String = this.toJson
 
-  // A derived case-class encoder always yields an object, so any other result is a defect.
-  private def settingsFields: Chunk[(String, Json)] =
-    settings.toJsonAST match
-      case Right(Json.Obj(fields)) => fields
-      case other =>
-        throw new IllegalStateException(s"BranchProtectionSettings did not encode to a JSON object: $other")
+object CreateBranchProtectionOption:
+  private val settingsCodec: JsonCodec[BranchProtectionSettings] = summon[JsonCodec[BranchProtectionSettings]]
+
+  private val encoder: JsonEncoder[CreateBranchProtectionOption] = new JsonEncoder[CreateBranchProtectionOption]:
+    override def unsafeEncode(option: CreateBranchProtectionOption, indent: Option[Int], out: Write): Unit =
+      if option.branchName.isEmpty && option.ruleName.isEmpty then
+        settingsCodec.encoder.unsafeEncode(option.settings, indent, out)
+      else
+        val hasSettingsFields = writeObjectOpen(option.settings, indent, out)
+        val nextIndent = JsonEncoder.bump(indent)
+        option.branchName.foreach { branch =>
+          if hasSettingsFields then out.write(',')
+          writeStringField("branch_name", branch, nextIndent, out)
+        }
+        option.ruleName.foreach { rule =>
+          if hasSettingsFields || option.branchName.isDefined then out.write(',')
+          writeStringField("rule_name", rule, nextIndent, out)
+        }
+        if indent.isDefined then JsonEncoder.pad(indent, out)
+        out.write('}')
+
+  private val decoder: JsonDecoder[CreateBranchProtectionOption] =
+    summon[JsonDecoder[Json]].mapOrFail {
+      case jsonObject @ Json.Obj(fields) =>
+        for
+          settings <- settingsCodec.decoder.fromJsonAST(jsonObject)
+          branchName <- extractOptionalString(fields, "branch_name")
+          ruleName <- extractOptionalString(fields, "rule_name")
+        yield CreateBranchProtectionOption(settings, branchName, ruleName)
+      case _ =>
+        Left("CreateBranchProtectionOption must be a JSON object")
+    }
+
+  private def writeObjectOpen(settings: BranchProtectionSettings, indent: Option[Int], out: Write): Boolean =
+    if settings == BranchProtectionSettings() then
+      out.write('{')
+      false
+    else
+      val settingsJson = settingsCodec.encoder.encodeJson(settings, indent).toString
+      val closeIndex =
+        if indent.isDefined then
+          val newlineIdx = settingsJson.lastIndexOf('\n')
+          if newlineIdx >= 0 then newlineIdx else settingsJson.length - 1
+        else settingsJson.length - 1
+      out.write(settingsJson.substring(0, closeIndex))
+      true
+
+  private def writeStringField(name: String, text: String, indent: Option[Int], out: Write): Unit =
+    if indent.isDefined then JsonEncoder.pad(indent, out)
+    out.write('"')
+    out.write(name)
+    out.write(if indent.isDefined then "\" : " else "\":")
+    JsonEncoder.string.unsafeEncode(text, indent, out)
+
+  private def extractOptionalString(fields: Chunk[(String, Json)], key: String): Either[String, Option[String]] =
+    fields.collect { case (`key`, json) => json }.lastOption match
+      case None | Some(Json.Null) => Right(None)
+      case Some(Json.Str(text)) => Right(Some(text))
+      case Some(_) => Left(s"expected a string for '$key'")
+
+  given JsonCodec[CreateBranchProtectionOption] = JsonCodec(encoder, decoder)
 
 final case class EditBranchProtectionOption(settings: BranchProtectionSettings = BranchProtectionSettings()):
-  def toJsonBody: String = settings.toJson
+  def toJsonBody: String = this.toJson
+
+object EditBranchProtectionOption:
+  given JsonCodec[EditBranchProtectionOption] =
+    summon[JsonCodec[BranchProtectionSettings]].transform(EditBranchProtectionOption.apply, _.settings)
 
 final case class UpdateBranchProtectionPriorities(ids: List[Long])
 

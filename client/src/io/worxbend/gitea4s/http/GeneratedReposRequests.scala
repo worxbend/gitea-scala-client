@@ -13,6 +13,10 @@ import zio.json.*
   * nothing by itself; the client facades run it through the executor.
   */
 object GeneratedReposRequests:
+  /** Migrate a remote git repository. `POST /repos/migrate`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def repoMigrate(config: GiteaConfig, body: contract.MigrateRepoOptions): GiteaRequest[contract.Repository] =
     GiteaRequests.fromContract(
       config,
@@ -23,6 +27,29 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode.Created)
     )
 
+  /** Search for repositories. `GET /repos/search`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param q keyword
+    * @param topic Limit search to repositories with keyword as topic
+    * @param includeDesc include search of keyword within repository description
+    * @param uid search only for repos that the user with the given id owns or contributes to
+    * @param priorityOwnerId repo owner to prioritize in the results
+    * @param teamId search only for repos that belong to the given team id
+    * @param starredBy search only for repos that the user with the given id has starred
+    * @param private include private repositories this user has access to (defaults to true)
+    * @param isPrivate show only pubic, private or all repositories (defaults to all)
+    * @param template include template repositories this user has access to (defaults to true)
+    * @param archived show only archived, non-archived or all repositories (defaults to all)
+    * @param mode type of repository to search for. Supported values are "fork", "source", "mirror" and "collaborative"
+    * @param exclusive if `uid` is given, search only for repos that the user owns
+    * @param sort sort repos by attribute. Supported values are "alpha", "created", "updated", "size", "git_size",
+    *   "lfs_size", "stars", "forks" and "id". Default is "alpha"
+    * @param order sort order, either "asc" (ascending) or "desc" (descending). Default is "asc", ignored if "sort" is
+    *   not specified.
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoSearch(
       config: GiteaConfig,
       q: Option[String] = None,
@@ -70,6 +97,15 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.SearchResults](response, StatusCode.Ok)
     )
 
+  /** List a repository's activity feeds. `GET /repos/{owner}/{repo}/activities/feeds`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param date the date of the activities to be found
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoListActivityFeeds(
       config: GiteaConfig,
       owner: String,
@@ -91,6 +127,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode.Ok)
     )
 
+  /** Update avatar. `POST /repos/{owner}/{repo}/avatar`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoUpdateAvatar(
       config: GiteaConfig,
       owner: String,
@@ -106,6 +148,12 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete avatar. `DELETE /repos/{owner}/{repo}/avatar`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoDeleteAvatar(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -116,6 +164,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Add or Update a collaborator to a repository. `PUT /repos/{owner}/{repo}/collaborators/{collaborator}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param collaborator username of the user to add or update as a collaborator
+    */
   def repoAddCollaborator(
       config: GiteaConfig,
       owner: String,
@@ -132,6 +187,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete a collaborator from a repository. `DELETE /repos/{owner}/{repo}/collaborators/{collaborator}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param collaborator username of the collaborator to delete
+    */
   def repoDeleteCollaborator(
       config: GiteaConfig,
       owner: String,
@@ -147,6 +209,22 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get a list of all commits from a repository. `GET /repos/{owner}/{repo}/commits`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param sha SHA or branch to start listing commits from (usually 'master')
+    * @param path filepath of a file/dir
+    * @param since Only commits after this date will be returned (ISO 8601 format)
+    * @param until Only commits before this date will be returned (ISO 8601 format)
+    * @param stat include diff stats for every commit (disable for speedup, default 'true')
+    * @param verification include verification for every commit (disable for speedup, default 'true')
+    * @param files include a list of affected files for every commit (disable for speedup, default 'true')
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results (ignored if used with 'path')
+    * @param not commits that match the given specifier will not be listed.
+    */
   def repoGetAllCommits(
       config: GiteaConfig,
       owner: String,
@@ -182,6 +260,16 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Commit]](response, StatusCode.Ok)
     )
 
+  /** Get commit comparison information. `GET /repos/{owner}/{repo}/compare/{basehead}`. Returns `Left`
+    * (`contract.Compare`) when `output` is `None`, or `Right` (raw diff/patch) when set.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param basehead compare two refs as `base...head` (or `base..head`); refs may be branches, tags, full or short
+    *   SHAs (including branch names that contain slashes), optionally with a `^` or `~N` revision suffix.
+    * @param output return the raw comparison as `diff` or `patch` instead of JSON. Allowed values: `diff`, `patch`.
+    */
   def repoCompareDiff(
       config: GiteaConfig,
       owner: String,
@@ -201,6 +289,12 @@ object GeneratedReposRequests:
       accept = if output.isDefined then Accept.TextPlain else Accept.Json
     )
 
+  /** Modify multiple files in a repository. `POST /repos/{owner}/{repo}/contents`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoChangeFiles(
       config: GiteaConfig,
       owner: String,
@@ -216,6 +310,20 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.FilesResponse](response, StatusCode.Created)
     )
 
+  /** The extended "contents" API, to get file metadata and/or content, or list a directory. `GET
+    * /repos/{owner}/{repo}/contents-ext/{filepath}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param filepath path of the dir, file, symlink or submodule in the repo. Swagger requires path parameter to be
+    *   "required", you can leave it empty or pass a single dot (".") to get the root directory.
+    * @param ref the name of the commit/branch/tag, default to the repository’s default branch.
+    * @param includes By default this API's response only contains file's metadata. Use comma-separated "includes"
+    *   options to retrieve more fields. Option "file_content" will try to retrieve the file content, "lfs_metadata"
+    *   will try to retrieve LFS metadata, "commit_metadata" will try to retrieve commit metadata, and "commit_message"
+    *   will try to retrieve commit message.
+    */
   def repoGetContentsExt(
       config: GiteaConfig,
       owner: String,
@@ -233,6 +341,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ContentsExtResponse](response, StatusCode.Ok)
     )
 
+  /** Update a file in a repository if SHA is set, or create the file if SHA is not set. `PUT
+    * /repos/{owner}/{repo}/contents/{filepath}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param filepath path of the file to update
+    */
   def repoUpdateFile(
       config: GiteaConfig,
       owner: String,
@@ -252,6 +368,13 @@ object GeneratedReposRequests:
       )
     )
 
+  /** Create a file in a repository. `POST /repos/{owner}/{repo}/contents/{filepath}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param filepath path of the file to create
+    */
   def repoCreateFile(
       config: GiteaConfig,
       owner: String,
@@ -268,6 +391,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](response, StatusCode.Created)
     )
 
+  /** Delete a file in a repository. `DELETE /repos/{owner}/{repo}/contents/{filepath}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param filepath path of the file to delete
+    */
   def repoDeleteFile(
       config: GiteaConfig,
       owner: String,
@@ -284,6 +414,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.FileDeleteResponse](response, StatusCode.Ok)
     )
 
+  /** Apply diff patch to repository. `POST /repos/{owner}/{repo}/diffpatch`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoApplyDiffPatch(
       config: GiteaConfig,
       owner: String,
@@ -299,6 +435,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.FileResponse](response, StatusCode.Ok)
     )
 
+  /** Get the EditorConfig definitions of a file in a repository. `GET /repos/{owner}/{repo}/editorconfig/{filepath}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param filepath filepath of file to get
+    * @param ref The name of the commit/branch/tag. Default to the repository’s default branch.
+    */
   def repoGetEditorConfig(
       config: GiteaConfig,
       owner: String,
@@ -315,6 +459,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode.Ok)
     )
 
+  /** Get the metadata and contents of requested files. `GET /repos/{owner}/{repo}/file-contents`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param ref The name of the commit/branch/tag. Default to the repository’s default branch.
+    * @param body The JSON encoded body (see the POST request): {"files": ["filename1", "filename2"]}
+    */
   def repoGetFileContents(
       config: GiteaConfig,
       owner: String,
@@ -331,6 +483,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ContentsResponse]](response, StatusCode.Ok)
     )
 
+  /** Get the metadata and contents of requested files. `POST /repos/{owner}/{repo}/file-contents`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param ref The name of the commit/branch/tag. Default to the repository’s default branch.
+    */
   def repoGetFileContentsPost(
       config: GiteaConfig,
       owner: String,
@@ -347,6 +506,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ContentsResponse]](response, StatusCode.Ok)
     )
 
+  /** List a repository's forks. `GET /repos/{owner}/{repo}/forks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def listForks(
       config: GiteaConfig,
       owner: String,
@@ -363,6 +530,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** List the hooks in a repository. `GET /repos/{owner}/{repo}/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoListHooks(
       config: GiteaConfig,
       owner: String,
@@ -379,6 +554,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode.Ok)
     )
 
+  /** Create a hook. `POST /repos/{owner}/{repo}/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateHook(
       config: GiteaConfig,
       owner: String,
@@ -394,6 +575,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Created)
     )
 
+  /** Get a hook. `GET /repos/{owner}/{repo}/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the hook to get
+    */
   def repoGetHook(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -404,6 +592,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** Delete a hook in a repository. `DELETE /repos/{owner}/{repo}/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the hook to delete
+    */
   def repoDeleteHook(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -414,6 +609,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit a hook in a repository. `PATCH /repos/{owner}/{repo}/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id index of the hook
+    */
   def repoEditHook(
       config: GiteaConfig,
       owner: String,
@@ -430,6 +632,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** Test a push webhook. `POST /repos/{owner}/{repo}/hooks/{id}/tests`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the hook to test
+    * @param ref The name of the commit/branch/tag, indicates which commit will be loaded to the webhook payload.
+    */
   def repoTestHook(
       config: GiteaConfig,
       owner: String,
@@ -446,6 +656,12 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Returns the issue config for a repo. `GET /repos/{owner}/{repo}/issue_config`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoGetIssueConfig(config: GiteaConfig, owner: String, repo: String): GiteaRequest[contract.IssueConfig] =
     GiteaRequests.fromContract(
       config,
@@ -456,6 +672,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.IssueConfig](response, StatusCode.Ok)
     )
 
+  /** Returns the validation information for a issue config. `GET /repos/{owner}/{repo}/issue_config/validate`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoValidateIssueConfig(
       config: GiteaConfig,
       owner: String,
@@ -470,6 +692,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.IssueConfigValidation](response, StatusCode.Ok)
     )
 
+  /** Get available issue templates for a repository. `GET /repos/{owner}/{repo}/issue_templates`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoGetIssueTemplates(
       config: GiteaConfig,
       owner: String,
@@ -484,6 +712,16 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.IssueTemplate]](response, StatusCode.Ok)
     )
 
+  /** List a repository's keys. `GET /repos/{owner}/{repo}/keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param keyId the key_id to search for
+    * @param fingerprint fingerprint of the key
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoListKeys(
       config: GiteaConfig,
       owner: String,
@@ -507,6 +745,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.DeployKey]](response, StatusCode.Ok)
     )
 
+  /** Add a key to a repository. `POST /repos/{owner}/{repo}/keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateKey(
       config: GiteaConfig,
       owner: String,
@@ -522,6 +766,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.DeployKey](response, StatusCode.Created)
     )
 
+  /** Get a repository's key by id. `GET /repos/{owner}/{repo}/keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the key to get
+    */
   def repoGetKey(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.DeployKey] =
     GiteaRequests.fromContract(
       config,
@@ -532,6 +783,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.DeployKey](response, StatusCode.Ok)
     )
 
+  /** Delete a key from a repository. `DELETE /repos/{owner}/{repo}/keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the key to delete
+    */
   def repoDeleteKey(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -542,6 +800,14 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get all of a repository's labels. `GET /repos/{owner}/{repo}/labels`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def issueListLabels(
       config: GiteaConfig,
       owner: String,
@@ -558,6 +824,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Label]](response, StatusCode.Ok)
     )
 
+  /** Create a label. `POST /repos/{owner}/{repo}/labels`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def issueCreateLabel(
       config: GiteaConfig,
       owner: String,
@@ -573,6 +845,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode.Created)
     )
 
+  /** Get a single label. `GET /repos/{owner}/{repo}/labels/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the label to get
+    */
   def issueGetLabel(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[contract.Label] =
     GiteaRequests.fromContract(
       config,
@@ -583,6 +862,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode.Ok)
     )
 
+  /** Delete a label. `DELETE /repos/{owner}/{repo}/labels/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the label to delete
+    */
   def issueDeleteLabel(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -593,6 +879,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a label. `PATCH /repos/{owner}/{repo}/labels/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the label to edit
+    */
   def issueEditLabel(
       config: GiteaConfig,
       owner: String,
@@ -609,6 +902,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode.Ok)
     )
 
+  /** Get repo licenses. `GET /repos/{owner}/{repo}/licenses`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoGetLicenses(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
@@ -619,6 +918,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode.Ok)
     )
 
+  /** Merge a branch from upstream. `POST /repos/{owner}/{repo}/merge-upstream`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoMergeUpstream(
       config: GiteaConfig,
       owner: String,
@@ -634,6 +939,16 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.MergeUpstreamResponse](response, StatusCode.Ok)
     )
 
+  /** Get all of a repository's opened milestones. `GET /repos/{owner}/{repo}/milestones`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param state Milestone state, Recognized values are open, closed and all. Defaults to "open"
+    * @param name filter by milestone name
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def issueGetMilestonesList(
       config: GiteaConfig,
       owner: String,
@@ -657,6 +972,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Milestone]](response, StatusCode.Ok)
     )
 
+  /** Create a milestone. `POST /repos/{owner}/{repo}/milestones`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def issueCreateMilestone(
       config: GiteaConfig,
       owner: String,
@@ -672,6 +993,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode.Created)
     )
 
+  /** Get a milestone. `GET /repos/{owner}/{repo}/milestones/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id the milestone to get, identified by ID and if not available by name
+    */
   def issueGetMilestone(
       config: GiteaConfig,
       owner: String,
@@ -687,6 +1015,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode.Ok)
     )
 
+  /** Delete a milestone. `DELETE /repos/{owner}/{repo}/milestones/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id the milestone to delete, identified by ID and if not available by name
+    */
   def issueDeleteMilestone(config: GiteaConfig, owner: String, repo: String, id: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -697,6 +1032,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a milestone. `PATCH /repos/{owner}/{repo}/milestones/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id the milestone to edit, identified by ID and if not available by name
+    */
   def issueEditMilestone(
       config: GiteaConfig,
       owner: String,
@@ -713,6 +1055,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Milestone](response, StatusCode.Ok)
     )
 
+  /** Sync a mirrored repository. `POST /repos/{owner}/{repo}/mirror-sync`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo to sync
+    * @param repo name of the repo to sync
+    */
   def repoMirrorSync(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -723,6 +1071,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
+  /** Get all push mirrors of the repository. `GET /repos/{owner}/{repo}/push_mirrors`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoListPushMirrors(
       config: GiteaConfig,
       owner: String,
@@ -739,6 +1095,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PushMirror]](response, StatusCode.Ok)
     )
 
+  /** add a push mirror to the repository. `POST /repos/{owner}/{repo}/push_mirrors`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoAddPushMirror(
       config: GiteaConfig,
       owner: String,
@@ -754,6 +1116,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.PushMirror](response, StatusCode.Ok)
     )
 
+  /** Sync all push mirrored repository. `POST /repos/{owner}/{repo}/push_mirrors-sync`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo to sync
+    * @param repo name of the repo to sync
+    */
   def repoPushMirrorSync(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -764,6 +1132,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
+  /** Get push mirror of the repository by remoteName. `GET /repos/{owner}/{repo}/push_mirrors/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param name remote name of push mirror
+    */
   def repoGetPushMirrorByRemoteName(
       config: GiteaConfig,
       owner: String,
@@ -779,6 +1154,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.PushMirror](response, StatusCode.Ok)
     )
 
+  /** deletes a push mirror from a repository by remoteName. `DELETE /repos/{owner}/{repo}/push_mirrors/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param name remote name of the pushMirror
+    */
   def repoDeletePushMirror(config: GiteaConfig, owner: String, repo: String, name: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -789,6 +1171,12 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get signing-key.pub for given repository. `GET /repos/{owner}/{repo}/signing-key.pub`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoSigningKeySSH(config: GiteaConfig, owner: String, repo: String): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -800,6 +1188,12 @@ object GeneratedReposRequests:
       accept = Accept.TextPlain
     )
 
+  /** Check if the current user is watching a repo. `GET /repos/{owner}/{repo}/subscription`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def userCurrentCheckSubscription(config: GiteaConfig, owner: String, repo: String): GiteaRequest[contract.WatchInfo] =
     GiteaRequests.fromContract(
       config,
@@ -810,6 +1204,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.WatchInfo](response, StatusCode.Ok)
     )
 
+  /** Watch a repo. `PUT /repos/{owner}/{repo}/subscription`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def userCurrentPutSubscription(config: GiteaConfig, owner: String, repo: String): GiteaRequest[contract.WatchInfo] =
     GiteaRequests.fromContract(
       config,
@@ -820,6 +1220,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.WatchInfo](response, StatusCode.Ok)
     )
 
+  /** Unwatch a repo. `DELETE /repos/{owner}/{repo}/subscription`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def userCurrentDeleteSubscription(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -830,6 +1236,12 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Create a new git tag in a repository. `POST /repos/{owner}/{repo}/tags`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateTag(
       config: GiteaConfig,
       owner: String,
@@ -845,6 +1257,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Tag](response, StatusCode.Ok)
     )
 
+  /** Delete a repository's tag by name. `DELETE /repos/{owner}/{repo}/tags/{tag}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param tag name of tag to delete
+    */
   def repoDeleteTag(config: GiteaConfig, owner: String, repo: String, tag: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -855,6 +1274,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Add a team to a repository. `PUT /repos/{owner}/{repo}/teams/{team}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param team team name
+    */
   def repoAddTeam(config: GiteaConfig, owner: String, repo: String, team: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -865,6 +1291,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete a team from a repository. `DELETE /repos/{owner}/{repo}/teams/{team}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param team team name
+    */
   def repoDeleteTeam(config: GiteaConfig, owner: String, repo: String, team: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -875,6 +1308,17 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List a repo's tracked times. `GET /repos/{owner}/{repo}/times`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param user optional filter by user (available for issue managers)
+    * @param since Only show times updated after the given time. This is a timestamp in RFC 3339 format
+    * @param before Only show times updated before the given time. This is a timestamp in RFC 3339 format
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoTrackedTimes(
       config: GiteaConfig,
       owner: String,
@@ -900,6 +1344,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TrackedTime]](response, StatusCode.Ok)
     )
 
+  /** List a user's tracked times in a repo. `GET /repos/{owner}/{repo}/times/{user}`. Deprecated in Gitea's API.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param user username of the user whose tracked times are to be listed
+    */
   def userTrackedTimes(
       config: GiteaConfig,
       owner: String,
@@ -915,6 +1366,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TrackedTime]](response, StatusCode.Ok)
     )
 
+  /** Replace list of topics for a repository. `PUT /repos/{owner}/{repo}/topics`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoUpdateTopics(
       config: GiteaConfig,
       owner: String,
@@ -930,6 +1387,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Add a topic to a repository. `PUT /repos/{owner}/{repo}/topics/{topic}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param topic name of the topic to add
+    */
   def repoAddTopic(config: GiteaConfig, owner: String, repo: String, topic: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -940,6 +1404,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete a topic from a repository. `DELETE /repos/{owner}/{repo}/topics/{topic}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param topic name of the topic to delete
+    */
   def repoDeleteTopic(config: GiteaConfig, owner: String, repo: String, topic: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -950,6 +1421,12 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Create a wiki page. `POST /repos/{owner}/{repo}/wiki/new`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateWikiPage(
       config: GiteaConfig,
       owner: String,
@@ -965,6 +1442,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode.Created)
     )
 
+  /** Get a wiki page. `GET /repos/{owner}/{repo}/wiki/page/{pageName}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param pageName name of the page
+    */
   def repoGetWikiPage(
       config: GiteaConfig,
       owner: String,
@@ -980,6 +1464,13 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode.Ok)
     )
 
+  /** Delete a wiki page. `DELETE /repos/{owner}/{repo}/wiki/page/{pageName}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param pageName name of the page
+    */
   def repoDeleteWikiPage(config: GiteaConfig, owner: String, repo: String, pageName: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -990,6 +1481,13 @@ object GeneratedReposRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit a wiki page. `PATCH /repos/{owner}/{repo}/wiki/page/{pageName}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param pageName name of the page
+    */
   def repoEditWikiPage(
       config: GiteaConfig,
       owner: String,
@@ -1006,6 +1504,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.WikiPage](response, StatusCode.Ok)
     )
 
+  /** Get all wiki pages. `GET /repos/{owner}/{repo}/wiki/pages`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoGetWikiPages(
       config: GiteaConfig,
       owner: String,
@@ -1022,6 +1528,14 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.WikiPageMetaData]](response, StatusCode.Ok)
     )
 
+  /** Get revisions of a wiki page. `GET /repos/{owner}/{repo}/wiki/revisions/{pageName}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param pageName name of the page
+    * @param page page number of results to return (1-based)
+    */
   def repoGetWikiPageRevisions(
       config: GiteaConfig,
       owner: String,
@@ -1038,6 +1552,12 @@ object GeneratedReposRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.WikiCommitList](response, StatusCode.Ok)
     )
 
+  /** Create a repository using a template. `POST /repos/{template_owner}/{template_repo}/generate`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param templateOwner owner of the template repository
+    * @param templateRepo name of the template repository
+    */
   def generateRepo(
       config: GiteaConfig,
       templateOwner: String,

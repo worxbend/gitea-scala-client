@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.internal.http.HttpEnumLookup
+import io.worxbend.gitea4s.internal.WireEnumLookup
 
 /** Fills the `sort` query parameter when listing commit statuses by ref or by SHA. */
 enum CommitStatusSort(val queryValue: String):
@@ -11,6 +11,6 @@ enum CommitStatusSort(val queryValue: String):
   case HighestIndex extends CommitStatusSort("highestindex")
 
 object CommitStatusSort:
-  private val lookup = HttpEnumLookup(values, "commit status sort", _.queryValue)
+  private val lookup = WireEnumLookup(values, "commit status sort", _.queryValue)
 
   def fromString(value: String): Either[String, CommitStatusSort] = lookup.fromString(value)

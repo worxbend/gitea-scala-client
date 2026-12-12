@@ -321,7 +321,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           !failureText(otp).contains("12\n34")
         )
       },
-      test("rejects a user agent and a one-time password outside ISO-8859-1 without echoing them") {
+      test("rejects a user agent and a one-time password outside printable US-ASCII without echoing them") {
         val agentEnv = GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.userAgent -> "agent-\u4e2d"))
         val otpEnv = GiteaConfig.fromEnv(baseEnv ++ Map(GiteaConfig.Env.otp -> "12\u4e2d34"))
         val otpHocon = GiteaConfig.fromTypesafeString(
@@ -329,11 +329,14 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         )
 
         assertTrue(
-          agentEnv == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.userAgent, latin1Reason)),
-          otpEnv == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.otp, latin1Reason)),
-          otpHocon == Left(GiteaConfigError.InvalidConfig(s"${GiteaConfig.Typesafe.root}.${GiteaConfig.Typesafe.otp}", latin1Reason)),
-          !failureText(otpEnv).contains("12\u4e2d34"),
-          !failureText(otpHocon).contains("12\u4e2d34")
+          agentEnv == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.userAgent, asciiReason)),
+          otpEnv == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.otp, asciiReason)),
+          otpHocon == Left(
+            GiteaConfigError.InvalidConfig(s"${GiteaConfig.Typesafe.root}.${GiteaConfig.Typesafe.otp}", asciiReason)
+          ),
+          doesNotLeak(agentEnv, "agent-\u4e2d"),
+          doesNotLeak(otpEnv, "12\u4e2d34"),
+          doesNotLeak(otpHocon, "12\u4e2d34")
         )
       },
       test("builds the basic-auth header the way HTTP specifies") {
@@ -356,11 +359,22 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val quoted = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", token = "t", timeout = "30" }"""
         )
+        val trailingSpaceUnitless = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "t", timeout = "30   " }"""
+        )
+        val trailingSpaceWithUnit = GiteaConfig.fromTypesafeString(
+          """gitea4s { url = "https://gitea.example", token = "t", timeout = "30s   " }"""
+        )
 
         val invalid =
           Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", timeoutReason))
 
-        assertTrue(bare == invalid, quoted == invalid)
+        assertTrue(
+          bare == invalid,
+          quoted == invalid,
+          trailingSpaceUnitless == invalid,
+          trailingSpaceWithUnit.map(_.timeout) == Right(30.seconds)
+        )
       },
       test("accepts the HOCON duration spellings Typesafe config allows") {
         // The check rejects only the unitless form. HOCON's own spellings must
@@ -669,7 +683,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val config = GiteaConfig.anonymous(Uri.unsafeParse("https://gitea.example/#access_token=topsecret"))
         assertTrue(!config.toString.contains("topsecret"), config.toString.contains("#***"))
       },
-      test("rejects non-ISO-8859-1 tokens and colon-containing basic usernames in env and HOCON") {
+      test("rejects non-ASCII tokens and colon-containing basic usernames in env and HOCON") {
         val envToken = GiteaConfig.fromEnv(Map("GITEA_URL" -> "https://gitea.example", "GITEA_TOKEN" -> "tok-\u4e2d"))
         val envUser = GiteaConfig.fromEnv(
           Map("GITEA_URL" -> "https://gitea.example", "GITEA_USERNAME" -> "a:b", "GITEA_PASSWORD" -> "pw")
@@ -681,12 +695,56 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           """gitea4s { url = "https://gitea.example", username = "a:b", password = "pw" }"""
         )
         assertTrue(
-          envToken.isLeft,
-          envUser.isLeft,
-          hoconToken.isLeft,
-          hoconUser.isLeft,
-          !envToken.left.toOption.exists(_.message.contains("tok-\u4e2d")),
-          !hoconToken.left.toOption.exists(_.message.contains("tok-\u4e2d"))
+          envToken == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.token, asciiReason)),
+          envUser == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.username, "must not contain ':'")),
+          hoconToken == Left(GiteaConfigError.InvalidConfig("gitea4s.token", asciiReason)),
+          hoconUser == Left(GiteaConfigError.InvalidConfig("gitea4s.username", "must not contain ':'")),
+          doesNotLeak(envToken, "tok-\u4e2d"),
+          doesNotLeak(envUser, "a:b"),
+          doesNotLeak(hoconToken, "tok-\u4e2d"),
+          doesNotLeak(hoconUser, "a:b")
+        )
+      },
+      test("rejects 0xA0..0xFF characters in token, otp, and userAgent across env and HOCON without echoing them") {
+        val chars = List('\u00a0', '\u00e9', '\u00ff')
+        val envCases = chars.flatMap { ch =>
+          val secret = s"val-$ch-secret"
+          List(
+            (GiteaConfig.Env.token, secret, GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.token -> secret))),
+            (GiteaConfig.Env.otp, secret, GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.otp -> secret))),
+            (GiteaConfig.Env.userAgent, secret, GiteaConfig.fromEnv(baseEnv + (GiteaConfig.Env.userAgent -> secret)))
+          )
+        }
+        val hoconCases = chars.flatMap { ch =>
+          val secret = s"val-$ch-secret"
+          List(
+            (
+              "gitea4s.token",
+              secret,
+              GiteaConfig.fromTypesafeString(s"""gitea4s { url = "https://gitea.example", token = "$secret" }""")
+            ),
+            (
+              "gitea4s.otp",
+              secret,
+              GiteaConfig.fromTypesafeString(s"""gitea4s { url = "https://gitea.example", otp = "$secret" }""")
+            ),
+            (
+              "gitea4s.user-agent",
+              secret,
+              GiteaConfig.fromTypesafeString(s"""gitea4s { url = "https://gitea.example", user-agent = "$secret" }""")
+            )
+          )
+        }
+
+        assertTrue(
+          envCases.forall { case (envKey, secret, result) =>
+            result == Left(GiteaConfigError.InvalidEnv(envKey, asciiReason)) &&
+            doesNotLeak(result, secret)
+          },
+          hoconCases.forall { case (path, secret, result) =>
+            result == Left(GiteaConfigError.InvalidConfig(path, asciiReason)) &&
+            doesNotLeak(result, secret)
+          }
         )
       },
       test("accepts in-range Long values from ConfigFactory.parseMap and rejects unresolved Config consistently") {
@@ -726,7 +784,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           """gitea4s { url = "https://gitea.example", timeout = "", page-size = "  ", max-retries = "" }"""
         )
         assertTrue(
-          hugeDuration.isLeft,
+          hugeDuration == Left(GiteaConfigError.InvalidConfig("gitea4s.timeout", timeoutReason)),
           fractionalPageSize == Left(GiteaConfigError.InvalidConfig("gitea4s.page-size", "must be an integer")),
           blankOptionalSettings.map(c => (c.timeout, c.pageSize, c.maxRetries)) ==
             Right((GiteaConfig.defaultTimeout, GiteaConfig.defaultPageSize, GiteaConfig.defaultMaxRetries))
@@ -922,7 +980,7 @@ object GiteaConfigSpec extends ZIOSpecDefault:
   private lazy val uri: Uri = uri"https://gitea.example/root"
 
   private val controlCharacterReason = "must not contain control characters"
-  private val latin1Reason = "must contain only ISO-8859-1 characters"
+  private val asciiReason = "must contain only printable US-ASCII characters"
 
   private val timeoutReason = "must be a finite duration between 1ms and 24 days such as 30s"
 
@@ -931,6 +989,11 @@ object GiteaConfigSpec extends ZIOSpecDefault:
 
   private def baseUrlFromHocon(raw: String): Either[GiteaConfigError, Uri] =
     GiteaConfig.fromTypesafeString(s"""gitea4s.url = "$raw"""").map(_.baseUrl)
+
+  private def doesNotLeak(result: Either[GiteaConfigError, GiteaConfig], secret: String): Boolean =
+    result match
+      case Left(error) => !error.message.contains(secret) && !error.toString.contains(secret)
+      case Right(_) => false
 
   /** The rendered failure, so a test can assert that no secret value leaks into it. */
   private def failureText(result: Either[GiteaConfigError, GiteaConfig]): String =

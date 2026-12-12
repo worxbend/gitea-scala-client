@@ -24,6 +24,7 @@ def load(name):
     return module
 
 
+publishing = load('_publishing')
 release = load('validate-release')
 verify = load('verify-published')
 
@@ -83,11 +84,29 @@ class ReleaseGuardTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_guard()
 
+    def test_github_sha_mismatch_rejected(self):
+        for sha in ('other', ''):
+            with self.subTest(GITHUB_SHA=sha), patch.dict(os.environ, {'GITHUB_SHA': sha}):
+                with self.assertRaises(ValueError):
+                    self.run_guard()
+
     def test_wrong_group_and_internal_dependency_rejected(self):
         original = self.paths[0].read_text()
         for xml in (original.replace('com.worxbend', 'io.worxbend', 1),
                     original.replace('<version>1.2.3</version></dependency>',
                                      '<version>0.0.1</version></dependency>')):
+            with self.subTest(xml=xml):
+                self.paths[0].write_text(xml)
+                with self.assertRaises(ValueError):
+                    self.run_guard()
+
+    def test_wrong_pom_artifact_id_and_version_rejected(self):
+        original = self.paths[0].read_text()
+        first_artifact = next(iter(release.ARTIFACTS.values()))
+        for xml in (
+            original.replace(f'<artifactId>{first_artifact}</artifactId>', '<artifactId>gitea4s-wrong_3</artifactId>', 1),
+            original.replace('<version>1.2.3</version>', '<version>9.9.9</version>', 1),
+        ):
             with self.subTest(xml=xml):
                 self.paths[0].write_text(xml)
                 with self.assertRaises(ValueError):
@@ -372,6 +391,41 @@ class PublishedArtifactsTest(unittest.TestCase):
                 self.assertTrue(response.exited)
                 self.assertEqual(urlopen_mock.call_count, 1)
                 sleep_mock.assert_not_called()
+
+    def test_main_strips_trailing_slash_from_repository_url(self):
+        seen_urls = []
+
+        def fake_urlopen(request, timeout=30):
+            self.assertEqual(timeout, 30)
+            seen_urls.append(request.full_url)
+            relative = request.full_url.removeprefix(f'{GITHUB_PACKAGES}/')
+            return _FakeResponse(self.expected_bytes[relative])
+
+        with self._patched_main(
+            f'{GITHUB_PACKAGES}/',
+            urlopen_side_effect=fake_urlopen,
+            monotonic_side_effect=[10.0],
+            extra_env={
+                'GITHUB_PACKAGES_USERNAME': 'octocat',
+                'GITHUB_PACKAGES_PASSWORD': 'secret-token',
+            },
+        ) as (_, sleep_mock):
+            verify.main()
+        self.assertEqual(
+            seen_urls,
+            [f'{GITHUB_PACKAGES}/{relative}' for relative in self.expected_bytes],
+        )
+        sleep_mock.assert_not_called()
+
+    def test_path_from_ref_rejects_malformed_strings(self):
+        self.assertEqual(
+            publishing.path_from_ref('ref:v0:hash:/tmp/dir:name/artifact.pom'),
+            Path('/tmp/dir:name/artifact.pom'),
+        )
+        for bad_ref in ('', 'plain/path', 'ref:v0:hash', 'file:v0:hash:/tmp/a.pom', 'ref:v0:hash:'):
+            with self.subTest(ref=bad_ref):
+                with self.assertRaises(ValueError):
+                    publishing.path_from_ref(bad_ref)
 
 
 if __name__ == '__main__':

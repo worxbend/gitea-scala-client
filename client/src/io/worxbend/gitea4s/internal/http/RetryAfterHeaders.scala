@@ -27,9 +27,6 @@ private[gitea4s] object RetryAfterHeaders:
   def retryAtFromHeaders(response: HasHeaders, now: Instant): Option[Instant] =
     retryAfter(response, now).orElse(rateLimitReset(response))
 
-  def nonNegativeLongHeader(response: HasHeaders, name: String): Option[Long] =
-    response.headers(name).iterator.flatMap(_.trim.toLongOption.filter(_ >= 0L)).nextOption()
-
   private def retryAfter(response: HasHeaders, now: Instant): Option[Instant] =
     response.headers(HeaderNames.RetryAfter).iterator
       .flatMap { raw =>

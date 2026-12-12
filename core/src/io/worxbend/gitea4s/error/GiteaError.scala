@@ -9,10 +9,13 @@ import java.time.Instant
   * HTTP failures keep the response body; resource-state statuses map to explicit
   * cases (`MethodNotAllowed` 405, `PreconditionFailed` 412, `Locked` 423, …);
   * `RateLimited` carries the reset time when Gitea sends one; `DecodeError` keeps
-  * the raw body; and `TransportError` preserves the underlying cause.
+  * the raw body (or `"<redacted>"` when a credential-bearing response fails to
+  * decode via `GiteaResponseMapper.decodeJsonAtRedacted`); and `TransportError`
+  * preserves the underlying cause.
   *
   * Every `body`, including `DecodeError.body`, is the server response
-  * truncated to at most [[GiteaError.maxBodyChars]] characters; a binary error
+  * truncated to at most [[GiteaError.maxBodyChars]] characters (except when
+  * redacted to `"<redacted>"` for credential-bearing decode failures); a binary error
   * body has at most four bytes per kept character decoded. Truncation never splits a character: it stops
   * before a cut UTF-8 sequence or surrogate pair. A message lifted from an
   * error body is bounded the same way; a `DecodeError.message` is the
@@ -46,6 +49,27 @@ sealed trait GiteaError extends Product with Serializable:
     case GiteaError.ServerError(status, _) => Some(status)
     case _: GiteaError.DecodeError => None
     case _: GiteaError.TransportError => None
+
+  /** The server response body associated with this error, or `None` when no response arrived.
+    *
+    * Returns `Some(body)` for every HTTP and decode failure (following the same truncation and `"<redacted>"`
+    * rules as each case's `body` field, including `Some("")` for a bodiless `DecodeError`), and `None` for
+    * `TransportError`.
+    */
+  def responseBody: Option[String] = this match
+    case GiteaError.BadRequest(_, body)          => Some(body)
+    case GiteaError.Unauthorized(_, body)        => Some(body)
+    case GiteaError.Forbidden(_, body)           => Some(body)
+    case GiteaError.NotFound(_, body)            => Some(body)
+    case GiteaError.MethodNotAllowed(_, body)    => Some(body)
+    case GiteaError.Conflict(_, body)            => Some(body)
+    case GiteaError.PreconditionFailed(_, body)  => Some(body)
+    case GiteaError.UnprocessableEntity(_, body) => Some(body)
+    case GiteaError.Locked(_, body)              => Some(body)
+    case GiteaError.RateLimited(_, body)         => Some(body)
+    case GiteaError.ServerError(_, body)         => Some(body)
+    case GiteaError.DecodeError(_, body)         => Some(body)
+    case _: GiteaError.TransportError            => None
 
 object GiteaError:
   /** The most characters of server-supplied text a `GiteaError` keeps, in `body` and in a lifted `message`.
@@ -86,7 +110,8 @@ object GiteaError:
 
   /** A successful response the client could not turn into the expected value.
     *
-    * `body` is usually the raw response text that failed to decode, cut short when long. It is empty when the
+    * `body` is usually the raw response text that failed to decode, cut short when long. It is `"<redacted>"` when a
+    * credential-bearing response fails to decode (via `GiteaResponseMapper.decodeJsonAtRedacted`), and empty when the
     * client detects the problem itself, for example a 204 where content was required, or pagination past the
     * page limit.
     */
@@ -98,9 +123,4 @@ object GiteaError:
     * attempt timeout. The server may already have processed the request, so a retry is not always safe.
     */
   final case class TransportError(cause: Throwable) extends GiteaError:
-    // A `Throwable` may have a null or blank message; its class name is more use
-    // to a reader than "null" or an empty string.
-    def message: String =
-      Option(cause.getMessage).filter(_.trim.nonEmpty) match
-        case Some(msg) => ErrorTextTruncation.truncate(msg, maxBodyChars)
-        case None      => cause.getClass.getName
+    def message: String = ErrorTextTruncation.throwableMessage(cause, maxBodyChars)

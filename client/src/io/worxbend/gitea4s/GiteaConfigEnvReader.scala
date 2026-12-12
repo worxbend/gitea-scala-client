@@ -2,7 +2,7 @@ package io.worxbend.gitea4s
 
 import io.worxbend.gitea4s.GiteaConfig.Env
 import io.worxbend.gitea4s.GiteaConfigParsing.*
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.internal.ConfigFieldReaders
 import sttp.model.Uri
 
 import scala.concurrent.duration.*
@@ -12,14 +12,15 @@ import scala.util.Try
 private[gitea4s] object GiteaConfigEnvReader:
 
   def read(env: Map[String, String]): Either[GiteaConfigError, GiteaConfig] =
+    val fields = fieldReader(env)
     for
       baseUrl <- requiredBaseUrl(env)
-      auth <- authFromEnv(env)
+      auth <- fields.credentials(Env.token, Env.username, Env.password)
       pageSize <- int(env, Env.pageSize, GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(env, Env.timeout, GiteaConfig.defaultTimeout)
       maxRetries <- int(env, Env.maxRetries, GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
-      userAgent <- optionalRawHeader(env, Env.userAgent)
-      otp <- optionalRawHeader(env, Env.otp)
+      userAgent <- fields.optionalRawHeader(Env.userAgent)
+      otp <- fields.optionalRawHeader(Env.otp)
     yield ParsedSettings(
       baseUrl = baseUrl,
       auth = auth,
@@ -30,31 +31,18 @@ private[gitea4s] object GiteaConfigEnvReader:
       otp = otp
     ).toConfig
 
+  private def fieldReader(env: Map[String, String]): ConfigFieldReaders[String] =
+    ConfigFieldReaders(
+      read = name => Right(nonBlank(env, name)),
+      label = identity,
+      invalid = GiteaConfigError.InvalidEnv.apply
+    )
+
   private def requiredBaseUrl(env: Map[String, String]): Either[GiteaConfigError, Uri] =
     nonBlank(env, Env.url) match
       case None => Left(GiteaConfigError.MissingRequiredEnv(Env.url))
       case Some(raw) =>
         parseBaseUrl(raw, GiteaConfigError.InvalidEnv(Env.url, baseUrlRequirement))
-
-  private def authFromEnv(env: Map[String, String]): Either[GiteaConfigError, Auth] =
-    for
-      token <- optionalRawHeader(env, Env.token)
-      username <- optionalBasicUsername(env, Env.username)
-      password <- optionalHeader(env, Env.password)
-      auth <- credentials(token, username, password, CredentialLabels(Env.token, Env.username, Env.password))
-    yield auth
-
-  /** Reads a variable whose value becomes header content. */
-  private def optionalHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
-    headerSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
-
-  /** Reads an HTTP Basic username variable. */
-  private def optionalBasicUsername(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
-    basicUsernameSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
-
-  /** Reads a variable whose value is sent verbatim as a header. */
-  private def optionalRawHeader(env: Map[String, String], name: String): Either[GiteaConfigError, Option[String]] =
-    rawHeaderSafe(nonBlank(env, name), GiteaConfigError.InvalidEnv(name, _))
 
   private def int(
       env: Map[String, String],

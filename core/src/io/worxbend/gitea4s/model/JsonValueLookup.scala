@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.model
 
+import io.worxbend.gitea4s.internal.WireEnumLookup
 import zio.json.*
 
 /** The single wire-value mapping shared by the enums in this package.
@@ -13,14 +14,11 @@ private[model] final class JsonValueLookup[A](
     label: String,
     jsonValue: A => String
 ):
-  private val byJsonValue: Map[String, A] =
-    values.map(value => jsonValue(value) -> value).toMap
-
-  require(byJsonValue.size == values.length, s"duplicate $label wire values")
+  private val lookup: WireEnumLookup[A] = WireEnumLookup(values, label, jsonValue)
 
   /** Strict: an unrecognised value is an error, because write positions must not send a value Gitea rejects. */
   def fromString(value: String): Either[String, A] =
-    byJsonValue.get(value).toRight(s"Unknown $label: $value")
+    lookup.fromString(value)
 
   def codec: JsonCodec[A] =
     summon[JsonCodec[String]].transformOrFail(fromString, jsonValue)
@@ -34,4 +32,4 @@ private[model] final class JsonValueLookup[A](
     * `JsonDecoder.option`, so it wins for that enum's `Option` fields.
     */
   def lenientOptionDecoder: JsonDecoder[Option[A]] =
-    JsonDecoder.option[String].map(_.flatMap(byJsonValue.get))
+    JsonDecoder.option[String].map(_.flatMap(lookup.get))

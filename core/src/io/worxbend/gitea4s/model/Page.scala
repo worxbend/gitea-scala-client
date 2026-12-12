@@ -1,9 +1,8 @@
 package io.worxbend.gitea4s.model
 
+import io.worxbend.gitea4s.internal.BoundedCache
 import zio.Chunk
 import zio.json.*
-
-import java.util.concurrent.ConcurrentHashMap
 
 /** One page of a paginated Gitea list response.
   *
@@ -29,6 +28,10 @@ final case class Page[A](
     */
   def isLastPage: Boolean = !hasNext || data.isEmpty
 
+  /** Transforms the items on this page while preserving pagination metadata. */
+  def map[B](f: A => B): Page[B] =
+    Page(data.map(f), totalCount, page, pageSize, hasNext)
+
 object Page:
   /** Reuses a page codec for each element codec, avoiding repeated derivation.
     *
@@ -38,22 +41,11 @@ object Page:
     * bound strict and publish one codec per cached key; hits remain lock-free.
     */
   given [A](using elementCodec: JsonCodec[A]): JsonCodec[Page[A]] =
-    val hit = cache.get(elementCodec)
-    if hit != null then hit.asInstanceOf[JsonCodec[Page[A]]]
-    else deriveOnMiss[A]
-
-  private def deriveOnMiss[A](using elementCodec: JsonCodec[A]): JsonCodec[Page[A]] =
-    cache.synchronized {
-      val hit = cache.get(elementCodec)
-      if hit != null then hit.asInstanceOf[JsonCodec[Page[A]]]
-      else
-        val derived = DeriveJsonCodec.gen[Page[A]]
-        if cache.size < maxCachedElementCodecs then
-          val _ = cache.put(elementCodec, derived.asInstanceOf[JsonCodec[Page[Any]]])
-        derived
-    }
+    cache
+      .getOrElseCreate(elementCodec)(DeriveJsonCodec.gen[Page[A]].asInstanceOf[JsonCodec[Page[Any]]])
+      .asInstanceOf[JsonCodec[Page[A]]]
 
   private val maxCachedElementCodecs: Int = 64
 
-  private val cache: ConcurrentHashMap[JsonCodec[?], JsonCodec[Page[Any]]] =
-    new ConcurrentHashMap[JsonCodec[?], JsonCodec[Page[Any]]]()
+  private val cache: BoundedCache[JsonCodec[?], JsonCodec[Page[Any]]] =
+    BoundedCache[JsonCodec[?], JsonCodec[Page[Any]]](maxCachedElementCodecs)

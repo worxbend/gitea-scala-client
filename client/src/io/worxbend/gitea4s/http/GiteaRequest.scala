@@ -1,9 +1,9 @@
 package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.internal.http.EndpointMethods
 import io.worxbend.gitea4s.internal.http.EndpointMethods.parsedMethod
 import sttp.client4.{Request, Response}
-import sttp.model.Method
 
 /** An immutable description of one Gitea call that yields an `A`.
   *
@@ -34,8 +34,6 @@ sealed trait GiteaRequest[A]:
     GiteaRequest.withBody(endpoint, request, decode, retryable)
 
 object GiteaRequest:
-  private val readOnlyMethods: Set[Method] = Set(Method.GET, Method.HEAD)
-
   /** A request whose response body is read as a `String`, the form every JSON endpoint uses. */
   def apply[A](
       endpoint: GiteaEndpoint,
@@ -56,7 +54,7 @@ object GiteaRequest:
 
   /** Whether the endpoint's verb is GET or HEAD; a verb that is not a valid HTTP method is not read-only. */
   def isReadOnly(endpoint: GiteaEndpoint): Boolean =
-    endpoint.parsedMethod.toOption.exists(readOnlyMethods.contains)
+    endpoint.parsedMethod.toOption.exists(EndpointMethods.isReadOnly)
 
   private final class Impl[A, B](
       val endpoint: GiteaEndpoint,

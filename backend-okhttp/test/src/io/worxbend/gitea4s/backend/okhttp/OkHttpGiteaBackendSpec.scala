@@ -56,12 +56,21 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
               served <- servedCurrentUser(server, OkHttpGiteaBackend.usingClient(localConfig, okHttpClient))
               // Sampled before the release: assertTrue reads its operands lazily.
               stillRunning <- ZIO.succeed(!okHttpClient.dispatcher().executorService().isShutdown)
-            yield assertTrue(served.user == expectedUser, served.reachedCurrentUser, stillRunning)
+              followUpStatus <- fetchOnce(okHttpClient, server.url)
+            yield assertTrue(
+              served.user == expectedUser,
+              served.reachedCurrentUser,
+              stillRunning,
+              followUpStatus == 200
+            )
           }
         }
       },
       credentialTest("sends the token credential from the token convenience layer", Some("token secret"))(
         OkHttpGiteaBackend.withToken(_, "secret")
+      ),
+      credentialTest("sends the bearer credential from the OAuth2 convenience layer", Some("Bearer secret"))(
+        OkHttpGiteaBackend.withOAuth2(_, "secret")
       ),
       credentialTest("sends the basic credential from the basic convenience layer", Some(basicCredential))(
         OkHttpGiteaBackend.withBasic(_, "alice", "pw")
@@ -345,13 +354,14 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
             .scoped {
               for
                 client <- OkHttpGiteaBackend.scopedOwnedClient(localConfig)
-                _ <- fetchOnce(client, serverUrl)
-              yield (client, client.connectionPool().connectionCount())
+                status <- fetchOnce(client, serverUrl)
+              yield (client, status, client.connectionPool().connectionCount())
             }
-            .map { (client, pooledInsideScope) =>
+            .map { (client, status, pooledInsideScope) =>
               assertTrue(
                 // Without a live connection in the pool the eviction assertion
                 // below would hold for a client that was never used at all.
+                status == 200,
                 pooledInsideScope > 0,
                 client.connectionPool().connectionCount() == 0,
                 client.dispatcher().executorService().isShutdown
@@ -382,6 +392,45 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
                   yield callOutcome
                 }
               yield assertTrue(callResult.left.exists(_.isInstanceOf[java.io.IOException]), call.isCanceled)
+            }
+            .ensuring(ZIO.succeed(release.countDown()))
+        }
+      },
+      test(
+        "closing the scope of an owned client layer aborts an in-flight GiteaClient request without harming ZIO's executor"
+      ) {
+        val arrived = new java.util.concurrent.CountDownLatch(1)
+        val release = new java.util.concurrent.CountDownLatch(1)
+        withServerAnswering(ServerAnswer.Hold(arrived, release)) { heldServer =>
+          val localConfig = GiteaConfig.default(heldServer.url, Auth.Anonymous)
+          ZIO
+            .acquireReleaseWith(zio.Scope.make)(_.close(zio.Exit.unit)) { scope =>
+              for
+                env <- scope.extend(OkHttpGiteaBackend.configured(localConfig.withMaxRetries(0)).build)
+                client = env.get[GiteaClient]
+                fiber <- client.users.me.fork
+                reachedServer <- ZIO.attemptBlocking(arrived.await(5, TimeUnit.SECONDS))
+                startedNanos <- ZIO.succeed(System.nanoTime())
+                _ <- scope.close(zio.Exit.unit)
+                exit <- fiber.await
+                elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L
+                stillHeldAtAbort = release.getCount == 1L
+                parallelAfterClose <- ZIO.foreachPar(List(1, 2, 3, 4))(n => ZIO.succeed(n * 2))
+                followUp <- withLocalServer { freshServer =>
+                  servedCurrentUser(
+                    freshServer,
+                    OkHttpGiteaBackend.configured(GiteaConfig.default(freshServer.url, Auth.Anonymous))
+                  )
+                }
+              yield assertTrue(
+                reachedServer,
+                stillHeldAtAbort,
+                elapsedMillis < 10_000L,
+                isTransportFailure(exit),
+                parallelAfterClose == List(2, 4, 6, 8),
+                followUp.user == expectedUser,
+                followUp.reachedCurrentUser
+              )
             }
             .ensuring(ZIO.succeed(release.countDown()))
         }
@@ -450,8 +499,17 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
     )
     Route(address, proxy, socketAddress)
 
-  /** Runs one real request so that a keep-alive connection lands in the pool. */
-  private def fetchOnce(client: OkHttpClient, url: Uri): Task[Unit] =
+  private def isTransportFailure(exit: zio.Exit[GiteaError, ?]): Boolean =
+    exit match
+      case zio.Exit.Failure(cause) =>
+        cause.failureOption.exists {
+          case GiteaError.TransportError(_) => true
+          case _                            => false
+        }
+      case zio.Exit.Success(_) => false
+
+  /** Runs one real request so that a keep-alive connection lands in the pool, returning the HTTP status code. */
+  private def fetchOnce(client: OkHttpClient, url: Uri): Task[Int] =
     ZIO.suspendSucceed {
       val call = client.newCall(OkHttpRequest.Builder().url(url.toString).build())
       ZIO.attemptBlockingCancelable {
@@ -460,6 +518,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           // The connection only goes back to the pool once the body has been read
           // to the end and closed, so drain it rather than discarding the response.
           val _ = response.body().string()
+          response.code()
         finally response.close()
       }(ZIO.succeed(call.cancel()))
     }

@@ -642,6 +642,41 @@ class GenerateContractValidationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no shared response for \\$ref #/responses/missingNotFound"):
             gen.check_operation(ctx, "/items", "GET", bad_non_2xx_op)
 
+        bad_non_2xx_schema_op = make_operation(
+            "badNon2xxSchemaRef",
+            responses={
+                "200": {"$ref": "#/responses/okResp"},
+                "404": {"description": "err", "schema": {"$ref": "#/definitions/MissingError"}},
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "no definition for \\$ref #/definitions/MissingError"):
+            gen.check_operation(ctx, "/items", "GET", bad_non_2xx_schema_op)
+
+        bad_overridden_2xx_op = make_operation(
+            "overriddenOp",
+            responses={
+                "200": {"description": "ok", "schema": {"$ref": "#/definitions/MissingOverridden"}},
+            },
+        )
+        with patch.dict(
+            gen.OPERATION_OVERRIDES,
+            {"overriddenOp": {"result": ("Unit", "GiteaResponseMapper.decodeNoContent")}},
+            clear=True,
+        ):
+            with self.assertRaisesRegex(ValueError, "no definition for \\$ref #/definitions/MissingOverridden"):
+                gen.check_operation(ctx, "/items", "GET", bad_overridden_2xx_op)
+
+        nested_untyped_schemas = (
+            ("nested_properties", {"properties": {"owner": {"$ref": "#/definitions/MissingNested"}}}),
+            ("nested_additional", {"additionalProperties": {"$ref": "#/definitions/MissingNested"}}),
+            ("nested_items", {"items": {"$ref": "#/definitions/MissingNested"}}),
+        )
+        for label, schema in nested_untyped_schemas:
+            with self.subTest(schema=label):
+                with self.assertRaisesRegex(ValueError, "no definition for \\$ref #/definitions/MissingNested"):
+                    gen.check_schema_refs(ctx, schema)
+        gen.check_schema_refs(ctx, {"properties": {"owner": {"$ref": "#/definitions/User"}}})
+
     def test_generate_wire_tests_ignores_chunk_and_backend_stub_in_strings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -662,6 +697,17 @@ class GenerateContractValidationTest(unittest.TestCase):
             self.assertNotIn("import zio.Chunk", source)
             self.assertNotIn("import sttp.client4.testing.{BackendStub, ResponseStub}", source)
             self.assertNotIn("private def fixture", source)
+            self.assertNotIn("import io.worxbend.gitea4s.error.GiteaError", source)
+            self.assertNotIn("import io.worxbend.gitea4s.model.contract", source)
+            self.assertNotIn("import zio.json.*", source)
+            self.assertIn("import GeneratedWireSupport.*", source)
+            self.assertIn("import sttp.client4.*", source)
+            support_file = root / "client/test/src/io/worxbend/gitea4s/http/contract/GeneratedWireSupport.scala"
+            self.assertTrue(support_file.is_file())
+            support_source = support_file.read_text(encoding="utf-8")
+            self.assertIn("private[contract] object GeneratedWireSupport:", support_source)
+            for member in ("errorBody", "def decodeAt", "def decodedFailure", "def mappedFailure", "def fixture"):
+                self.assertIn(member, support_source)
 
     def test_sample_argument_handles_number_and_typed_array_items(self) -> None:
         self.assertEqual(
@@ -1171,6 +1217,158 @@ trait CatalogApi extends CatalogOperations:
                 gen.OPERATION_OVERRIDES[op_id]["result"],
                 ("Unit", "response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)"),
             )
+
+    def test_query_parameter_ignores_non_query_parameters(self) -> None:
+        path_param = {"name": "state", "in": "path", "required": True, "type": "string"}
+        query_param = {"name": "state", "in": "query", "type": "string", "enum": ["open", "closed"]}
+        body_param = {"name": "payload", "in": "body", "schema": {"type": "string"}}
+        op = make_operation("listStateItems", parameters=[path_param, body_param, query_param])
+        ctx = make_context(paths={"/items/{state}": {"get": op}})
+
+        self.assertIs(gen.query_parameter(ctx, "listStateItems", "state"), query_param)
+        with self.assertRaises(KeyError):
+            gen.query_parameter(ctx, "listStateItems", "payload")
+
+    def test_generate_wire_tests_and_check_generated_dirs_use_wire_support(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = minimal_valid_spec(
+                make_operation(
+                    "createCatalogItem",
+                    parameters=[{"name": "body", "in": "body", "schema": {"type": "string"}}],
+                    responses={"201": {"description": "created"}},
+                )
+            )
+            write_minimal_workspace(root, spec)
+            ctx = gen.ContractContext.load(root)
+            with patch.multiple(
+                gen,
+                SENSITIVE_FIELD_NAMES=set(),
+                SENSITIVE_MODEL_FIELDS={("RunnerRegistrationToken", "token")},
+                NOT_SENSITIVE_FIELDS={},
+                SENSITIVE_ALIAS_MODELS=set(),
+                QUERY_ENUMS={},
+                OPERATION_OVERRIDES={},
+                RUNNER_TOKEN_COMPANIONS={},
+                EXCEPTIONAL_OPERATIONS={},
+                CLIENT_NAMESPACES={"Catalog"},
+                EXPECTED_GENERATED_OPERATIONS=1,
+            ):
+                gen.run(ctx)
+                gen.check_generated_dirs(ctx)
+                extra = ctx.wire_spec_dir / "GeneratedExtra.scala"
+                extra.write_text("object GeneratedExtra\n", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "GeneratedExtra.scala"):
+                    gen.check_generated_dirs(ctx)
+
+            wire_source = (ctx.wire_spec_dir / "GeneratedWire00Spec.scala").read_text(encoding="utf-8")
+            self.assertIn("import GeneratedWireSupport.*", wire_source)
+            self.assertNotIn("private val errorBody", wire_source)
+            self.assertNotIn("private def decodeAt", wire_source)
+            self.assertNotIn("import sttp.client4.*", wire_source)
+
+    def test_generate_model_tests_unifies_round_trip_wrapping_within_max_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spec = minimal_valid_spec()
+            ctx = gen.ContractContext.from_spec(spec, root=root)
+            gen.generate_model_tests(ctx)
+
+            legacy_source = (root / "core/test/src/io/worxbend/gitea4s/model/ExistingContractModelsSpec.scala").read_text(
+                encoding="utf-8"
+            )
+            generated_source = (
+                root / "core/test/src/io/worxbend/gitea4s/model/contract/GeneratedModelsSpec.scala"
+            ).read_text(encoding="utf-8")
+            self.assertIn("decoded.flatMap(value => value.toJson.fromJson[User]) == decoded", legacy_source)
+            self.assertIn("decoded.flatMap(value => value.toJson.fromJson[User]) == decoded", generated_source)
+            for line in legacy_source.splitlines():
+                if not line.lstrip().startswith("val json = "):
+                    self.assertLessEqual(len(line), gen.MAX_LINE, f"line exceeds MAX_LINE: {line}")
+
+    def test_operation_notes_and_doc_lines_cover_summaries_notes_and_exceptional_ops(self) -> None:
+        ctx = make_context(
+            definitions={"Item": {"type": "object", "properties": {"id": {"type": "integer"}}}},
+            paths={
+                "/items/{id}": {
+                    "get": make_operation(
+                        "getOptionalItem",
+                        summary="Fetch an item.",
+                        responses={
+                            "200": {"description": "ok", "schema": {"$ref": "#/definitions/Item"}},
+                            "204": {"description": "empty"},
+                        },
+                    )
+                },
+                "/check": {
+                    "get": make_operation(
+                        "checkFlag",
+                        summary="Check flag",
+                        responses={"204": {"description": "yes"}, "404": {"description": "no"}},
+                    )
+                },
+                "/repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip": {
+                    "get": make_operation(
+                        "downloadArtifact",
+                        summary="Download artifact",
+                        parameters=[
+                            {"name": "owner", "in": "path", "required": True, "type": "string"},
+                            {"name": "repo", "in": "path", "required": True, "type": "string"},
+                            {"name": "artifact_id", "in": "path", "required": True, "type": "string"},
+                        ],
+                        responses={"302": {"description": "redirect"}},
+                    )
+                },
+            },
+        )
+        optional_lines = gen.operation_doc_lines(ctx, "/items/{id}", "GET", ctx.spec_operation("getOptionalItem"))
+        self.assertIn(
+            "Fetch an item. `None` when the server answers 204 with no body; `Some` for 200.",
+            optional_lines,
+        )
+
+        check_lines = gen.operation_doc_lines(ctx, "/check", "GET", ctx.spec_operation("checkFlag"))
+        self.assertIn(
+            "Check flag. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.",
+            check_lines,
+        )
+
+        download_lines = gen.operation_doc_lines(
+            ctx,
+            "/repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip",
+            "GET",
+            ctx.spec_operation("downloadArtifact"),
+        )
+        self.assertIn(
+            "Download artifact. Buffers the full binary body in memory. Follows redirects without forwarding "
+            "`Authorization`; when `GiteaConfig.otp` is set, redirects are not followed and a 3xx fails with "
+            "`GiteaError.ServerError`.",
+            download_lines,
+        )
+
+    def test_operation_scaladoc_and_request_method_document_route_notes_and_config(self) -> None:
+        op = make_operation(
+            "checkFlag",
+            summary="Check flag",
+            parameters=[{"name": "owner", "in": "path", "required": True, "type": "string", "description": "repo owner"}],
+            responses={"204": {"description": "yes"}, "404": {"description": "no"}},
+        )
+        ctx = make_context(paths={"/check/{owner}": {"get": op}})
+
+        trait_doc = gen.scaladoc(ctx, "GET", "/check/{owner}", op)
+        self.assertEqual(gen.operation_scaladoc(ctx, ("GET", "/check/{owner}"), op), trait_doc)
+        self.assertNotIn("@param config", trait_doc)
+        self.assertIn("@param owner repo owner", trait_doc)
+
+        rendered_request = gen.request_method(ctx, "/check/{owner}", "GET", op)
+        self.assertIn("Check flag. `GET /check/{owner}`.", rendered_request)
+        self.assertIn("Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.", rendered_request)
+        self.assertIn(f"@param config {gen.CONFIG_PARAM_DOC}", rendered_request)
+        self.assertIn("@param owner repo owner", rendered_request)
+        self.assertLess(
+            rendered_request.index("@param config"),
+            rendered_request.index("@param owner"),
+        )
 
 
 if __name__ == "__main__":

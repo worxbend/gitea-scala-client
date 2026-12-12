@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.internal.http.HttpEnumLookup
+import io.worxbend.gitea4s.internal.WireEnumLookup
 
 /** Fills the `type` query parameter of `GET /repos/{owner}/{repo}/issues`. */
 enum IssueListType(val queryValue: String):
@@ -8,6 +8,6 @@ enum IssueListType(val queryValue: String):
   case Pulls extends IssueListType("pulls")
 
 object IssueListType:
-  private val lookup = HttpEnumLookup(values, "issue list type", _.queryValue)
+  private val lookup = WireEnumLookup(values, "issue list type", _.queryValue)
 
   def fromString(value: String): Either[String, IssueListType] = lookup.fromString(value)

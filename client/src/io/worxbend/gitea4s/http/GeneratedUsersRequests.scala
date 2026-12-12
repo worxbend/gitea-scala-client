@@ -13,6 +13,12 @@ import zio.json.*
   * nothing by itself; the client facades run it through the executor.
   */
 object GeneratedUsersRequests:
+  /** List the authenticated user's oauth2 applications. `GET /user/applications/oauth2`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userGetOauth2Application(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -27,6 +33,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.OAuth2Application]](response, StatusCode.Ok)
     )
 
+  /** creates a new OAuth2 application. `POST /user/applications/oauth2`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userCreateOAuth2Application(
       config: GiteaConfig,
       body: contract.CreateOAuth2ApplicationOptions
@@ -40,6 +50,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.OAuth2Application](response, StatusCode.Created)
     )
 
+  /** get an OAuth2 Application. `GET /user/applications/oauth2/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id Application ID to be found
+    */
   def userGetOAuth2Application(config: GiteaConfig, id: Long): GiteaRequest[contract.OAuth2Application] =
     GiteaRequests.fromContract(
       config,
@@ -50,6 +65,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.OAuth2Application](response, StatusCode.Ok)
     )
 
+  /** delete an OAuth2 Application. `DELETE /user/applications/oauth2/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id token to be deleted
+    */
   def userDeleteOAuth2Application(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -60,6 +80,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** update an OAuth2 Application, this includes regenerating the client secret. `PATCH
+    * /user/applications/oauth2/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id application to be updated
+    */
   def userUpdateOAuth2Application(
       config: GiteaConfig,
       id: Long,
@@ -74,6 +100,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.OAuth2Application](response, StatusCode.Ok)
     )
 
+  /** Update Avatar. `POST /user/avatar`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userUpdateAvatar(config: GiteaConfig, body: contract.UpdateUserAvatarOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -84,6 +114,10 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete Avatar. `DELETE /user/avatar`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userDeleteAvatar(config: GiteaConfig): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -94,6 +128,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List users blocked by the authenticated user. `GET /user/blocks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListBlocks(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -108,6 +148,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode.Ok)
     )
 
+  /** Check if a user is blocked by the authenticated user. `GET /user/blocks/{username}`. Succeeds with `()` on 204 and
+    * fails with `GiteaError.NotFound` on 404.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to check
+    */
   def userCheckUserBlock(config: GiteaConfig, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -118,6 +164,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Block a user. `PUT /user/blocks/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to block
+    * @param note optional note for the block
+    */
   def userBlockUser(config: GiteaConfig, username: String, note: Option[String] = None): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -128,6 +180,11 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Unblock a user. `DELETE /user/blocks/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to unblock
+    */
   def userUnblockUser(config: GiteaConfig, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -138,6 +195,10 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List the authenticated user's email addresses. `GET /user/emails`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userListEmails(config: GiteaConfig): GiteaRequest[Chunk[contract.Email]] =
     GiteaRequests.fromContract(
       config,
@@ -148,6 +209,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode.Ok)
     )
 
+  /** Add email addresses. `POST /user/emails`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userAddEmail(config: GiteaConfig, body: contract.CreateEmailOption): GiteaRequest[Chunk[contract.Email]] =
     GiteaRequests.fromContract(
       config,
@@ -158,6 +223,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode.Created)
     )
 
+  /** Delete email addresses. `DELETE /user/emails`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userDeleteEmail(config: GiteaConfig, body: contract.DeleteEmailOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -168,6 +237,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List the authenticated user's followers. `GET /user/followers`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListFollowers(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -182,6 +257,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode.Ok)
     )
 
+  /** List the users that the authenticated user is following. `GET /user/following`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListFollowing(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -196,6 +277,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode.Ok)
     )
 
+  /** Check whether a user is followed by the authenticated user. `GET /user/following/{username}`. Succeeds with `()`
+    * on 204 and fails with `GiteaError.NotFound` on 404.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to check for authenticated followers
+    */
   def userCurrentCheckFollowing(config: GiteaConfig, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -206,6 +293,11 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Follow a user. `PUT /user/following/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to follow
+    */
   def userCurrentPutFollow(config: GiteaConfig, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -216,6 +308,11 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Unfollow a user. `DELETE /user/following/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to unfollow
+    */
   def userCurrentDeleteFollow(config: GiteaConfig, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -226,6 +323,10 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get a Token to verify. `GET /user/gpg_key_token`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def getVerificationToken(config: GiteaConfig): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -237,6 +338,10 @@ object GeneratedUsersRequests:
       accept = Accept.TextPlain
     )
 
+  /** Verify a GPG key. `POST /user/gpg_key_verify`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userVerifyGPGKey(config: GiteaConfig): GiteaRequest[contract.GPGKey] =
     GiteaRequests.fromContract(
       config,
@@ -247,6 +352,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode.Created)
     )
 
+  /** List the authenticated user's GPG keys. `GET /user/gpg_keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListGPGKeys(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -261,6 +372,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.GPGKey]](response, StatusCode.Ok)
     )
 
+  /** Create a GPG key. `POST /user/gpg_keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userCurrentPostGPGKey(config: GiteaConfig, body: contract.CreateGPGKeyOption): GiteaRequest[contract.GPGKey] =
     GiteaRequests.fromContract(
       config,
@@ -271,6 +386,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode.Created)
     )
 
+  /** Get a GPG key. `GET /user/gpg_keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of key to get
+    */
   def userCurrentGetGPGKey(config: GiteaConfig, id: Long): GiteaRequest[contract.GPGKey] =
     GiteaRequests.fromContract(
       config,
@@ -281,6 +401,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.GPGKey](response, StatusCode.Ok)
     )
 
+  /** Remove a GPG key. `DELETE /user/gpg_keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of key to delete
+    */
   def userCurrentDeleteGPGKey(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -291,6 +416,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List the authenticated user's webhooks. `GET /user/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListHooks(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -305,6 +436,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode.Ok)
     )
 
+  /** Create a hook. `POST /user/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userCreateHook(config: GiteaConfig, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -315,6 +450,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Created)
     )
 
+  /** Get a hook. `GET /user/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the hook to get
+    */
   def userGetHook(config: GiteaConfig, id: Long): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -325,6 +465,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** Delete a hook. `DELETE /user/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the hook to delete
+    */
   def userDeleteHook(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -335,6 +480,11 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a hook. `PATCH /user/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the hook to update
+    */
   def userEditHook(config: GiteaConfig, id: Long, body: contract.EditHookOption): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -345,6 +495,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** List the authenticated user's public keys. `GET /user/keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param fingerprint fingerprint of the key
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListKeys(
       config: GiteaConfig,
       fingerprint: Option[String] = None,
@@ -364,6 +521,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PublicKey]](response, StatusCode.Ok)
     )
 
+  /** Create a public key. `POST /user/keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userCurrentPostKey(config: GiteaConfig, body: contract.CreateKeyOption): GiteaRequest[contract.PublicKey] =
     GiteaRequests.fromContract(
       config,
@@ -374,6 +535,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode.Created)
     )
 
+  /** Get a public key. `GET /user/keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of key to get
+    */
   def userCurrentGetKey(config: GiteaConfig, id: Long): GiteaRequest[contract.PublicKey] =
     GiteaRequests.fromContract(
       config,
@@ -384,6 +550,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode.Ok)
     )
 
+  /** Delete a public key. `DELETE /user/keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of key to delete
+    */
   def userCurrentDeleteKey(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -394,6 +565,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List the current user's organizations. `GET /user/orgs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListCurrentUserOrgs(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -408,6 +585,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode.Ok)
     )
 
+  /** List the repos that the authenticated user owns. `GET /user/repos`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListRepos(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -422,6 +605,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** Get user settings. `GET /user/settings`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def getUserSettings(config: GiteaConfig): GiteaRequest[contract.UserSettings] =
     GiteaRequests.fromContract(
       config,
@@ -432,6 +619,10 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.UserSettings](response, StatusCode.Ok)
     )
 
+  /** Update user settings. `PATCH /user/settings`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def updateUserSettings(config: GiteaConfig, body: contract.UserSettingsOptions): GiteaRequest[contract.UserSettings] =
     GiteaRequests.fromContract(
       config,
@@ -442,6 +633,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.UserSettings](response, StatusCode.Ok)
     )
 
+  /** The repos that the authenticated user has starred. `GET /user/starred`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListStarred(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -456,6 +653,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** Whether the authenticated is starring the repo. `GET /user/starred/{owner}/{repo}`. Succeeds with `()` on 204 and
+    * fails with `GiteaError.NotFound` on 404.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def userCurrentCheckStarring(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -466,6 +670,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Star the given repo. `PUT /user/starred/{owner}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo to star
+    * @param repo name of the repo to star
+    */
   def userCurrentPutStar(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -476,6 +686,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Unstar the given repo. `DELETE /user/starred/{owner}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo to unstar
+    * @param repo name of the repo to unstar
+    */
   def userCurrentDeleteStar(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -486,6 +702,12 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List repositories watched by the authenticated user. `GET /user/subscriptions`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userCurrentListSubscriptions(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -500,6 +722,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** List all the teams a user belongs to. `GET /user/teams`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListTeams(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -514,6 +742,14 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Team]](response, StatusCode.Ok)
     )
 
+  /** List the current user's tracked times. `GET /user/times`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param since Only show times updated after the given time. This is a timestamp in RFC 3339 format
+    * @param before Only show times updated before the given time. This is a timestamp in RFC 3339 format
+    */
   def userCurrentTrackedTimes(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -535,6 +771,15 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.TrackedTime]](response, StatusCode.Ok)
     )
 
+  /** List a user's activity feeds. `GET /users/{username}/activities/feeds`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose activity feeds are to be listed
+    * @param onlyPerformedBy if true, only show actions performed by the requested user
+    * @param date the date of the activities to be found
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListActivityFeeds(
       config: GiteaConfig,
       username: String,
@@ -557,6 +802,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode.Ok)
     )
 
+  /** Check if one user is following another user. `GET /users/{username}/following/{target}`. Succeeds with `()` on 204
+    * and fails with `GiteaError.NotFound` on 404.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the following user
+    * @param target username of the followed user
+    */
   def userCheckFollowing(config: GiteaConfig, username: String, target: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -567,6 +819,13 @@ object GeneratedUsersRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List the given user's GPG keys. `GET /users/{username}/gpg_keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose GPG key list is to be obtained
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListGPGKeys(
       config: GiteaConfig,
       username: String,
@@ -582,6 +841,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.GPGKey]](response, StatusCode.Ok)
     )
 
+  /** Get a user's heatmap. `GET /users/{username}/heatmap`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose heatmap is to be obtained
+    */
   def userGetHeatmapData(config: GiteaConfig, username: String): GiteaRequest[Chunk[contract.UserHeatmapData]] =
     GiteaRequests.fromContract(
       config,
@@ -592,6 +856,14 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.UserHeatmapData]](response, StatusCode.Ok)
     )
 
+  /** List the given user's public keys. `GET /users/{username}/keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose public keys are to be listed
+    * @param fingerprint fingerprint of the key
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListKeys(
       config: GiteaConfig,
       username: String,
@@ -612,6 +884,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.PublicKey]](response, StatusCode.Ok)
     )
 
+  /** List a user's organizations. `GET /users/{username}/orgs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose organizations are to be listed
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListUserOrgs(
       config: GiteaConfig,
       username: String,
@@ -627,6 +906,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode.Ok)
     )
 
+  /** Get user permissions in organization. `GET /users/{username}/orgs/{org}/permissions`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose permissions are to be obtained
+    * @param org name of the organization
+    */
   def orgGetUserPermissions(
       config: GiteaConfig,
       username: String,
@@ -641,6 +926,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.OrganizationPermissions](response, StatusCode.Ok)
     )
 
+  /** The repos that the given user has starred. `GET /users/{username}/starred`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose starred repos are to be listed
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListStarred(
       config: GiteaConfig,
       username: String,
@@ -656,6 +948,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** List the repositories watched by a user. `GET /users/{username}/subscriptions`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose watched repos are to be listed
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userListSubscriptions(
       config: GiteaConfig,
       username: String,
@@ -671,6 +970,13 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** List the authenticated user's access tokens. `GET /users/{username}/tokens`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of to user whose access tokens are to be listed
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def userGetTokens(
       config: GiteaConfig,
       username: String,
@@ -686,6 +992,11 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.AccessToken]](response, StatusCode.Ok)
     )
 
+  /** Create an access token. `POST /users/{username}/tokens`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose token is to be created
+    */
   def userCreateToken(
       config: GiteaConfig,
       username: String,
@@ -700,6 +1011,12 @@ object GeneratedUsersRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.AccessToken](response, StatusCode.Created)
     )
 
+  /** delete an access token. `DELETE /users/{username}/tokens/{token}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose token is to be deleted
+    * @param token token to be deleted, identified by ID and if not available by name
+    */
   def userDeleteAccessToken(config: GiteaConfig, username: String, token: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,

@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.backend.zio
 
+import io.worxbend.gitea4s.backend.zio.internal.ProxyAuthenticators
 import io.worxbend.gitea4s.internal.TimeoutBounds
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import sttp.capabilities.zio.ZioStreams
@@ -9,7 +10,6 @@ import sttp.model.Uri
 import zio.{Executor, IO, Scope, Tag, Task, UIO, ZIO, ZLayer}
 
 import java.net.http.HttpClient
-import java.net.{Authenticator, PasswordAuthentication}
 import java.time.Duration
 
 /** ZIO layers for a [[GiteaClient]] and [[GiteaDownloads]] over the JDK
@@ -40,6 +40,10 @@ object ZioGiteaBackend:
   /** [[configured]] with `GiteaConfig.withToken`; the backend is owned the same way. */
   def withToken(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withToken(baseUrl, token))
+
+  /** [[configured]] with `GiteaConfig.withOAuth2`; the backend is owned the same way. */
+  def withOAuth2(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
+    configured(GiteaConfig.withOAuth2(baseUrl, token))
 
   /** [[configured]] with `GiteaConfig.withBasic`; the backend is owned the same way. */
   def withBasic(baseUrl: Uri, username: String, password: String): ZLayer[Any, Throwable, GiteaClient] =
@@ -134,7 +138,7 @@ object ZioGiteaBackend:
   private def acquireOwnedClient: ZIO[Scope, Throwable, HttpClient] =
     for
       executor <- ZIO.executor
-      client <- ZIO.acquireRelease(ZIO.attempt(buildOwnedClient(executor)))(closeOwnedClient)
+      client <- ZIO.acquireRelease(ZIO.attemptBlocking(buildOwnedClient(executor)))(closeOwnedClient)
     yield client
 
   /** Mirrors sttp's `HttpClientBackend.defaultClient` (`private[client4]`) while retaining `HttpClient` ownership. */
@@ -146,16 +150,13 @@ object ZioGiteaBackend:
       .executor(executor.asJava)
     val withProxy = BackendOptions.Default.proxy.fold(base) { proxy =>
       val proxyConfigured = base.proxy(proxy.asJavaProxySelector)
-      proxy.auth.fold(proxyConfigured)(auth => proxyConfigured.authenticator(proxyAuthenticator(auth)))
+      if proxy.proxyType == BackendOptions.ProxyType.Http then
+        proxy.auth.fold(proxyConfigured) { auth =>
+          proxyConfigured.authenticator(ProxyAuthenticators.httpProxy(proxy.host, proxy.port, auth))
+        }
+      else proxyConfigured
     }
     withProxy.build()
-
-  private def proxyAuthenticator(auth: BackendOptions.ProxyAuth): Authenticator =
-    new Authenticator:
-      override def getPasswordAuthentication: PasswordAuthentication =
-        if getRequestorType == Authenticator.RequestorType.PROXY then
-          new PasswordAuthentication(auth.username, auth.password.toCharArray)
-        else null
 
   private def closeOwnedClient(client: HttpClient): UIO[Unit] =
     ZIO.attemptBlocking {

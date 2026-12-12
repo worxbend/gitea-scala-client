@@ -73,6 +73,8 @@ import zio.stream.ZStream
   * Unless stated otherwise, methods returning `Chunk` issue one request and
   * return that single response; they do not follow further pages, even when
   * they take `page` and `limit`. `topics` is the exception, see its doc.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait ReposApi extends ReposOperations:
   /** Creates a repository owned by the authenticated user. `POST /user/repos`.

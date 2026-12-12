@@ -11,6 +11,10 @@ import zio.json.*
   * sends nothing by itself; the client facades run it through the executor.
   */
 object GeneratedCatalogRequests:
+  /** Returns a list of all gitignore templates. `GET /gitignore/templates`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def listGitignoresTemplates(config: GiteaConfig): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
@@ -21,6 +25,11 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode.Ok)
     )
 
+  /** Returns information about a gitignore template. `GET /gitignore/templates/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param name name of the template
+    */
   def getGitignoreTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[contract.GitignoreTemplateInfo] =
     GiteaRequests.fromContract(
       config,
@@ -31,6 +40,10 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.GitignoreTemplateInfo](response, StatusCode.Ok)
     )
 
+  /** Returns a list of all label templates. `GET /label/templates`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def listLabelTemplates(config: GiteaConfig): GiteaRequest[Chunk[String]] =
     GiteaRequests.fromContract(
       config,
@@ -41,6 +54,11 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode.Ok)
     )
 
+  /** Returns all labels in a template. `GET /label/templates/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param name name of the template
+    */
   def getLabelTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[Chunk[contract.LabelTemplate]] =
     GiteaRequests.fromContract(
       config,
@@ -51,6 +69,10 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.LabelTemplate]](response, StatusCode.Ok)
     )
 
+  /** Returns a list of all license templates. `GET /licenses`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def listLicenseTemplates(config: GiteaConfig): GiteaRequest[Chunk[contract.LicensesTemplateListEntry]] =
     GiteaRequests.fromContract(
       config,
@@ -61,6 +83,11 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.LicensesTemplateListEntry]](response, StatusCode.Ok)
     )
 
+  /** Returns information about a license template. `GET /licenses/{name}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param name name of the license
+    */
   def getLicenseTemplateInfo(config: GiteaConfig, name: String): GiteaRequest[contract.LicenseTemplateInfo] =
     GiteaRequests.fromContract(
       config,
@@ -71,6 +98,10 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.LicenseTemplateInfo](response, StatusCode.Ok)
     )
 
+  /** Render a markdown document as HTML. `POST /markdown`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def renderMarkdown(config: GiteaConfig, body: contract.MarkdownOption): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -82,6 +113,11 @@ object GeneratedCatalogRequests:
       accept = Accept.Html
     )
 
+  /** Render raw markdown as HTML. `POST /markdown/raw`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param body Request body to render
+    */
   def renderMarkdownRaw(config: GiteaConfig, body: String): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -94,6 +130,10 @@ object GeneratedCatalogRequests:
       accept = Accept.Html
     )
 
+  /** Render a markup document as HTML. `POST /markup`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def renderMarkup(config: GiteaConfig, body: contract.MarkupOption): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -105,6 +145,11 @@ object GeneratedCatalogRequests:
       accept = Accept.Html
     )
 
+  /** Get a repository by id. `GET /repositories/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the repo to get
+    */
   def repoGetByID(config: GiteaConfig, id: Long): GiteaRequest[contract.Repository] =
     GiteaRequests.fromContract(
       config,
@@ -115,6 +160,10 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode.Ok)
     )
 
+  /** Get default signing-key.gpg. `GET /signing-key.gpg`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def getSigningKey(config: GiteaConfig): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -126,6 +175,10 @@ object GeneratedCatalogRequests:
       accept = Accept.TextPlain
     )
 
+  /** Get default signing-key.pub. `GET /signing-key.pub`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def getSigningKeySSH(config: GiteaConfig): GiteaRequest[String] =
     GiteaRequests.fromContract(
       config,
@@ -137,6 +190,13 @@ object GeneratedCatalogRequests:
       accept = Accept.TextPlain
     )
 
+  /** search topics via keyword. `GET /topics/search`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param q keywords to search
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def topicSearch(
       config: GiteaConfig,
       q: String,
@@ -156,6 +216,10 @@ object GeneratedCatalogRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.TopicListResponse](response, StatusCode.Ok)
     )
 
+  /** Returns the version of the Gitea application. `GET /version`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def getVersion(config: GiteaConfig): GiteaRequest[contract.ServerVersion] =
     GiteaRequests.fromContract(
       config,

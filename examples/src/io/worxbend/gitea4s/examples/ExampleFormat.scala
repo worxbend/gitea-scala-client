@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s.examples
 
 import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.internal.ErrorTextTruncation
 import io.worxbend.gitea4s.model.{Branch, NotificationThread, PullRequest, Release, Repository, Tag, User}
 
 import java.util.stream.IntStream
@@ -87,9 +88,8 @@ private[examples] object ExampleFormat:
 
   private val bodyExcerptCodePoints: Int = 200
 
-  /** Reuses `TransportError.message`, the one owner of the null-or-blank-message fallback to the class name. */
   private def throwableMessage(throwable: Throwable): String =
-    printable(GiteaError.TransportError(throwable).message)
+    printable(ErrorTextTruncation.throwableMessage(throwable, GiteaError.maxBodyChars))
 
   /** Text with control characters and lone surrogates replaced, safe to print to a terminal. */
   private[examples] def printable(text: String): String =

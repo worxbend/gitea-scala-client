@@ -11,6 +11,12 @@ import zio.json.*
   * nothing by itself; the client facades run it through the executor.
   */
 object GeneratedAdminRequests:
+  /** List cron tasks. `GET /admin/cron`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def adminCronList(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -25,6 +31,11 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Cron]](response, StatusCode.Ok)
     )
 
+  /** Run cron task. `POST /admin/cron/{task}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param task task to run
+    */
   def adminCronRun(config: GiteaConfig, task: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -35,6 +46,12 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List all emails. `GET /admin/emails`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def adminGetAllEmails(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -49,6 +66,13 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode.Ok)
     )
 
+  /** Search all emails. `GET /admin/emails/search`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param q keyword
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def adminSearchEmails(
       config: GiteaConfig,
       q: Option[String] = None,
@@ -68,6 +92,13 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Email]](response, StatusCode.Ok)
     )
 
+  /** List system's webhooks. `GET /admin/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param type system, default or both kinds of webhooks. Allowed values: `system`, `default`, `all`.
+    */
   def adminListHooks(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -87,6 +118,10 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode.Ok)
     )
 
+  /** Create a hook. `POST /admin/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def adminCreateHook(config: GiteaConfig, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -97,6 +132,11 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Created)
     )
 
+  /** Get a hook. `GET /admin/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the hook to get
+    */
   def adminGetHook(config: GiteaConfig, id: Long): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -107,6 +147,11 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** Delete a hook. `DELETE /admin/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the hook to delete
+    */
   def adminDeleteHook(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -117,6 +162,11 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a hook. `PATCH /admin/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the hook to update
+    */
   def adminEditHook(config: GiteaConfig, id: Long, body: contract.EditHookOption): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -127,6 +177,12 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** List all organizations. `GET /admin/orgs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def adminGetAllOrgs(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -141,6 +197,13 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode.Ok)
     )
 
+  /** List unadopted repositories. `GET /admin/unadopted`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param pattern pattern of repositories to search for
+    */
   def adminUnadoptedList(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -160,6 +223,12 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[String]](response, StatusCode.Ok)
     )
 
+  /** Adopt unadopted files as a repository. `POST /admin/unadopted/{owner}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def adminAdoptRepository(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -170,6 +239,12 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete unadopted files. `DELETE /admin/unadopted/{owner}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def adminDeleteUnadoptedRepository(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -180,6 +255,24 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Search users according filter conditions. `GET /admin/users`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param sourceId ID of the user's login source to search for
+    * @param loginName identifier of the user, provided by the external authenticator
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param sort sort users by attribute. Supported values are "name", "created", "updated" and "id". Default is "name"
+    * @param order sort order, either "asc" (ascending) or "desc" (descending). Default is "asc", ignored if "sort" is
+    *   not specified.
+    * @param q search term (username, full name, email)
+    * @param visibility visibility filter. Supported values are "public", "limited" and "private".
+    * @param isActive filter active users
+    * @param isAdmin filter admin users
+    * @param isRestricted filter restricted users
+    * @param is2faEnabled filter 2FA enabled users
+    * @param isProhibitLogin filter login prohibited users
+    */
   def adminSearchUsers(
       config: GiteaConfig,
       sourceId: Option[Long] = None,
@@ -219,6 +312,10 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode.Ok)
     )
 
+  /** Create a user. `POST /admin/users`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def adminCreateUser(config: GiteaConfig, body: contract.CreateUserOption): GiteaRequest[contract.User] =
     GiteaRequests.fromContract(
       config,
@@ -229,6 +326,12 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode.Created)
     )
 
+  /** Delete a user. `DELETE /admin/users/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to delete
+    * @param purge purge the user from the system completely
+    */
   def adminDeleteUser(config: GiteaConfig, username: String, purge: Option[Boolean] = None): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -239,6 +342,11 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit an existing user. `PATCH /admin/users/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose data is to be edited
+    */
   def adminEditUser(config: GiteaConfig, username: String, body: contract.EditUserOption): GiteaRequest[contract.User] =
     GiteaRequests.fromContract(
       config,
@@ -249,6 +357,11 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode.Ok)
     )
 
+  /** List a user's badges. `GET /admin/users/{username}/badges`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose badges are to be listed
+    */
   def adminListUserBadges(config: GiteaConfig, username: String): GiteaRequest[Chunk[contract.Badge]] =
     GiteaRequests.fromContract(
       config,
@@ -259,6 +372,11 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Badge]](response, StatusCode.Ok)
     )
 
+  /** Add a badge to a user. `POST /admin/users/{username}/badges`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user to whom a badge is to be added
+    */
   def adminAddUserBadges(config: GiteaConfig, username: String, body: contract.UserBadgeOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -269,6 +387,11 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Remove a badge from a user. `DELETE /admin/users/{username}/badges`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose badge is to be deleted
+    */
   def adminDeleteUserBadges(config: GiteaConfig, username: String, body: contract.UserBadgeOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -279,6 +402,11 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Add a public key on behalf of a user. `POST /admin/users/{username}/keys`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user who is to receive a public key
+    */
   def adminCreatePublicKey(
       config: GiteaConfig,
       username: String,
@@ -293,6 +421,12 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.PublicKey](response, StatusCode.Created)
     )
 
+  /** Delete a user's public key. `DELETE /admin/users/{username}/keys/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user whose public key is to be deleted
+    * @param id id of the key to delete
+    */
   def adminDeleteUserPublicKey(config: GiteaConfig, username: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -303,6 +437,11 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Create an organization. `POST /admin/users/{username}/orgs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user who will own the created organization
+    */
   def adminCreateOrg(
       config: GiteaConfig,
       username: String,
@@ -317,6 +456,11 @@ object GeneratedAdminRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode.Created)
     )
 
+  /** Rename a user. `POST /admin/users/{username}/rename`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username current username of the user
+    */
   def adminRenameUser(config: GiteaConfig, username: String, body: contract.RenameUserOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -327,6 +471,11 @@ object GeneratedAdminRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Create a repository on behalf of a user. `POST /admin/users/{username}/repos`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param username username of the user who will own the created repository
+    */
   def adminCreateRepo(
       config: GiteaConfig,
       username: String,

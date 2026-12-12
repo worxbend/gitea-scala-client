@@ -7,6 +7,8 @@ public interface io.worxbend.gitea4s.error.GiteaError extends scala.Product,java
   public abstract java.lang.String message();
   public static scala.Option statusCode$(io.worxbend.gitea4s.error.GiteaError);
   public default scala.Option<java.lang.Object> statusCode();
+  public static scala.Option responseBody$(io.worxbend.gitea4s.error.GiteaError);
+  public default scala.Option<java.lang.String> responseBody();
   public static int maxBodyChars();
   public static int ordinal(io.worxbend.gitea4s.error.GiteaError);
 }
@@ -33,7 +35,6 @@ public final class io.worxbend.gitea4s.error.GiteaError$ implements scala.derivi
   public int ordinal(java.lang.Object);
   public static final java.lang.String io$worxbend$gitea4s$error$GiteaError$RateLimited$$_$message$$anonfun$1();
   public static final java.lang.String io$worxbend$gitea4s$error$GiteaError$RateLimited$$_$message$$anonfun$2(java.time.Instant);
-  public static final boolean io$worxbend$gitea4s$error$GiteaError$TransportError$$_$message$$anonfun$3(java.lang.String);
 }
 
 ## io.worxbend.gitea4s.error.GiteaError$BadRequest
@@ -42,6 +43,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$BadRequest implements io
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -80,6 +82,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Conflict implements io.w
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -118,6 +121,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$DecodeError implements i
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -156,6 +160,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Forbidden implements io.
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -194,6 +199,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Locked implements io.wor
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -232,6 +238,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$MethodNotAllowed impleme
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -270,6 +277,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$NotFound implements io.w
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -308,6 +316,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$PreconditionFailed imple
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -346,6 +355,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$RateLimited implements i
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -385,6 +395,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$ServerError implements i
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -424,6 +435,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$TransportError implement
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -460,6 +472,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$Unauthorized implements 
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -498,6 +511,7 @@ public final class io.worxbend.gitea4s.error.GiteaError$UnprocessableEntity impl
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public scala.Option<java.lang.Object> statusCode();
+  public scala.Option<java.lang.String> responseBody();
   public int hashCode();
   public boolean equals(java.lang.Object);
   public java.lang.String toString();
@@ -2527,6 +2541,7 @@ public final class io.worxbend.gitea4s.model.CreateBranchProtectionOption implem
   public scala.Option<java.lang.String> _3();
   public static io.worxbend.gitea4s.model.CreateBranchProtectionOption apply(io.worxbend.gitea4s.model.BranchProtectionSettings, scala.Option<java.lang.String>, scala.Option<java.lang.String>);
   public static io.worxbend.gitea4s.model.CreateBranchProtectionOption fromProduct(scala.Product);
+  public static zio.json.JsonCodec<io.worxbend.gitea4s.model.CreateBranchProtectionOption> given_JsonCodec_CreateBranchProtectionOption();
   public static io.worxbend.gitea4s.model.CreateBranchProtectionOption unapply(io.worxbend.gitea4s.model.CreateBranchProtectionOption);
   public static io.worxbend.gitea4s.model.BranchProtectionSettings $lessinit$greater$default$1();
   public static scala.Option<java.lang.String> $lessinit$greater$default$2();
@@ -2535,16 +2550,19 @@ public final class io.worxbend.gitea4s.model.CreateBranchProtectionOption implem
 
 ## io.worxbend.gitea4s.model.CreateBranchProtectionOption$
 public final class io.worxbend.gitea4s.model.CreateBranchProtectionOption$ implements scala.deriving.Mirror$Product,java.io.Serializable {
+  public static final zio.json.JsonCodec<io.worxbend.gitea4s.model.BranchProtectionSettings> io$worxbend$gitea4s$model$CreateBranchProtectionOption$$$settingsCodec;
   public static final io.worxbend.gitea4s.model.CreateBranchProtectionOption$ MODULE$;
-  public static {};
   public io.worxbend.gitea4s.model.CreateBranchProtectionOption apply(io.worxbend.gitea4s.model.BranchProtectionSettings, scala.Option<java.lang.String>, scala.Option<java.lang.String>);
   public io.worxbend.gitea4s.model.CreateBranchProtectionOption unapply(io.worxbend.gitea4s.model.CreateBranchProtectionOption);
-  public java.lang.String toString();
   public io.worxbend.gitea4s.model.BranchProtectionSettings $lessinit$greater$default$1();
   public scala.Option<java.lang.String> $lessinit$greater$default$2();
   public scala.Option<java.lang.String> $lessinit$greater$default$3();
+  public boolean io$worxbend$gitea4s$model$CreateBranchProtectionOption$$$writeObjectOpen(io.worxbend.gitea4s.model.BranchProtectionSettings, scala.Option<java.lang.Object>, zio.json.internal.Write);
+  public final zio.json.JsonCodec<io.worxbend.gitea4s.model.CreateBranchProtectionOption> given_JsonCodec_CreateBranchProtectionOption();
   public io.worxbend.gitea4s.model.CreateBranchProtectionOption fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
+  public static final void io$worxbend$gitea4s$model$CreateBranchProtectionOption$$anon$129$$_$unsafeEncode$$anonfun$1(boolean, zio.json.internal.Write, scala.Option, java.lang.String);
+  public static final void io$worxbend$gitea4s$model$CreateBranchProtectionOption$$anon$129$$_$unsafeEncode$$anonfun$2(boolean, io.worxbend.gitea4s.model.CreateBranchProtectionOption, zio.json.internal.Write, scala.Option, java.lang.String);
 }
 
 ## io.worxbend.gitea4s.model.CreateBranchRepoOption
@@ -3271,6 +3289,7 @@ public final class io.worxbend.gitea4s.model.EditBranchProtectionOption implemen
   public io.worxbend.gitea4s.model.BranchProtectionSettings _1();
   public static io.worxbend.gitea4s.model.EditBranchProtectionOption apply(io.worxbend.gitea4s.model.BranchProtectionSettings);
   public static io.worxbend.gitea4s.model.EditBranchProtectionOption fromProduct(scala.Product);
+  public static zio.json.JsonCodec<io.worxbend.gitea4s.model.EditBranchProtectionOption> given_JsonCodec_EditBranchProtectionOption();
   public static io.worxbend.gitea4s.model.EditBranchProtectionOption unapply(io.worxbend.gitea4s.model.EditBranchProtectionOption);
   public static io.worxbend.gitea4s.model.BranchProtectionSettings $lessinit$greater$default$1();
 }
@@ -3278,11 +3297,10 @@ public final class io.worxbend.gitea4s.model.EditBranchProtectionOption implemen
 ## io.worxbend.gitea4s.model.EditBranchProtectionOption$
 public final class io.worxbend.gitea4s.model.EditBranchProtectionOption$ implements scala.deriving.Mirror$Product,java.io.Serializable {
   public static final io.worxbend.gitea4s.model.EditBranchProtectionOption$ MODULE$;
-  public static {};
   public io.worxbend.gitea4s.model.EditBranchProtectionOption apply(io.worxbend.gitea4s.model.BranchProtectionSettings);
   public io.worxbend.gitea4s.model.EditBranchProtectionOption unapply(io.worxbend.gitea4s.model.EditBranchProtectionOption);
-  public java.lang.String toString();
   public io.worxbend.gitea4s.model.BranchProtectionSettings $lessinit$greater$default$1();
+  public final zio.json.JsonCodec<io.worxbend.gitea4s.model.EditBranchProtectionOption> given_JsonCodec_EditBranchProtectionOption();
   public io.worxbend.gitea4s.model.EditBranchProtectionOption fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
 }
@@ -5738,6 +5756,7 @@ public final class io.worxbend.gitea4s.model.Page<A> implements scala.Product, j
   public int pageSize();
   public boolean hasNext();
   public boolean isLastPage();
+  public <B> io.worxbend.gitea4s.model.Page<B> map(scala.Function1<A, B>);
   public <A> io.worxbend.gitea4s.model.Page<A> copy(zio.Chunk<A>, scala.Option<java.lang.Object>, int, int, boolean);
   public <A1> zio.Chunk<A> copy$default$1();
   public <A> scala.Option<java.lang.Object> copy$default$2();

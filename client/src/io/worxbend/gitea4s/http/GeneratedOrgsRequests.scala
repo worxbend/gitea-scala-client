@@ -11,6 +11,12 @@ import zio.json.*
   * nothing by itself; the client facades run it through the executor.
   */
 object GeneratedOrgsRequests:
+  /** Get list of organizations. `GET /orgs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgGetAll(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -25,6 +31,10 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Organization]](response, StatusCode.Ok)
     )
 
+  /** Create an organization. `POST /orgs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def orgCreate(config: GiteaConfig, body: contract.CreateOrgOption): GiteaRequest[contract.Organization] =
     GiteaRequests.fromContract(
       config,
@@ -35,6 +45,11 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode.Created)
     )
 
+  /** Delete an organization. `DELETE /orgs/{org}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org organization that is to be deleted
+    */
   def orgDelete(config: GiteaConfig, org: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -45,6 +60,11 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit an organization. `PATCH /orgs/{org}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization to edit
+    */
   def orgEdit(config: GiteaConfig, org: String, body: contract.EditOrgOption): GiteaRequest[contract.Organization] =
     GiteaRequests.fromContract(
       config,
@@ -55,6 +75,14 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Organization](response, StatusCode.Ok)
     )
 
+  /** List an organization's activity feeds. `GET /orgs/{org}/activities/feeds`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the org
+    * @param date the date of the activities to be found
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListActivityFeeds(
       config: GiteaConfig,
       org: String,
@@ -75,6 +103,11 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode.Ok)
     )
 
+  /** Update Avatar. `POST /orgs/{org}/avatar`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgUpdateAvatar(config: GiteaConfig, org: String, body: contract.UpdateUserAvatarOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -85,6 +118,11 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete Avatar. `DELETE /orgs/{org}/avatar`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgDeleteAvatar(config: GiteaConfig, org: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -95,6 +133,13 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List users blocked by the organization. `GET /orgs/{org}/blocks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def organizationListBlocks(
       config: GiteaConfig,
       org: String,
@@ -110,6 +155,13 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode.Ok)
     )
 
+  /** Check if a user is blocked by the organization. `GET /orgs/{org}/blocks/{username}`. Succeeds with `()` on 204 and
+    * fails with `GiteaError.NotFound` on 404.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user to check
+    */
   def organizationCheckUserBlock(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -120,6 +172,13 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Block a user. `PUT /orgs/{org}/blocks/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user to block
+    * @param note optional note for the block
+    */
   def organizationBlockUser(
       config: GiteaConfig,
       org: String,
@@ -135,6 +194,12 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Unblock a user. `DELETE /orgs/{org}/blocks/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user to unblock
+    */
   def organizationUnblockUser(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -145,6 +210,13 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List an organization's webhooks. `GET /orgs/{org}/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListHooks(
       config: GiteaConfig,
       org: String,
@@ -160,6 +232,11 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[Chunk[contract.Hook]](response, StatusCode.Ok)
     )
 
+  /** Create a hook. `POST /orgs/{org}/hooks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgCreateHook(config: GiteaConfig, org: String, body: contract.CreateHookOption): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -170,6 +247,12 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Created)
     )
 
+  /** Get a hook. `GET /orgs/{org}/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param id id of the hook to get
+    */
   def orgGetHook(config: GiteaConfig, org: String, id: Long): GiteaRequest[contract.Hook] =
     GiteaRequests.fromContract(
       config,
@@ -180,6 +263,12 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** Delete a hook. `DELETE /orgs/{org}/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param id id of the hook to delete
+    */
   def orgDeleteHook(config: GiteaConfig, org: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -190,6 +279,12 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a hook. `PATCH /orgs/{org}/hooks/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param id id of the hook to update
+    */
   def orgEditHook(
       config: GiteaConfig,
       org: String,
@@ -205,6 +300,13 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.Hook](response, StatusCode.Ok)
     )
 
+  /** List an organization's labels. `GET /orgs/{org}/labels`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListLabels(
       config: GiteaConfig,
       org: String,
@@ -220,6 +322,11 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Label]](response, StatusCode.Ok)
     )
 
+  /** Create a label for an organization. `POST /orgs/{org}/labels`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgCreateLabel(config: GiteaConfig, org: String, body: contract.CreateLabelOption): GiteaRequest[contract.Label] =
     GiteaRequests.fromContract(
       config,
@@ -230,6 +337,12 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode.Created)
     )
 
+  /** Get a single label. `GET /orgs/{org}/labels/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param id id of the label to get
+    */
   def orgGetLabel(config: GiteaConfig, org: String, id: Long): GiteaRequest[contract.Label] =
     GiteaRequests.fromContract(
       config,
@@ -240,6 +353,12 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode.Ok)
     )
 
+  /** Delete a label. `DELETE /orgs/{org}/labels/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param id id of the label to delete
+    */
   def orgDeleteLabel(config: GiteaConfig, org: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -250,6 +369,12 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a label. `PATCH /orgs/{org}/labels/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param id id of the label to edit
+    */
   def orgEditLabel(
       config: GiteaConfig,
       org: String,
@@ -265,6 +390,14 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Label](response, StatusCode.Ok)
     )
 
+  /** Check if a user is a member of an organization. `GET /orgs/{org}/members/{username}`. Succeeds with `()` on 204
+    * and fails with `GiteaError.NotFound` on 404. A 303 redirects to public membership (or fails with
+    * `GiteaError.ServerError` carrying status 303 when `GiteaConfig.otp` is set).
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user to check for an organization membership
+    */
   def orgIsMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -275,6 +408,12 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Remove a member from an organization. `DELETE /orgs/{org}/members/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user to remove from the organization
+    */
   def orgDeleteMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -285,6 +424,13 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Check if a user is a public member of an organization. `GET /orgs/{org}/public_members/{username}`. Succeeds with
+    * `()` on 204 and fails with `GiteaError.NotFound` on 404.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user to check for a public organization membership
+    */
   def orgIsPublicMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -295,6 +441,12 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Publicize a user's membership. `PUT /orgs/{org}/public_members/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user whose membership is to be publicized
+    */
   def orgPublicizeMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -305,6 +457,12 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Conceal a user's membership. `DELETE /orgs/{org}/public_members/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param username username of the user whose membership is to be concealed
+    */
   def orgConcealMember(config: GiteaConfig, org: String, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -315,6 +473,11 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Rename an organization. `POST /orgs/{org}/rename`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org existing org name
+    */
   def renameOrg(config: GiteaConfig, org: String, body: contract.RenameOrgOption): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -325,6 +488,13 @@ object GeneratedOrgsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List an organization's teams. `GET /orgs/{org}/teams`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListTeams(
       config: GiteaConfig,
       org: String,
@@ -340,6 +510,11 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Team]](response, StatusCode.Ok)
     )
 
+  /** Create a team. `POST /orgs/{org}/teams`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgCreateTeam(config: GiteaConfig, org: String, body: contract.CreateTeamOption): GiteaRequest[contract.Team] =
     GiteaRequests.fromContract(
       config,
@@ -350,6 +525,15 @@ object GeneratedOrgsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode.Created)
     )
 
+  /** Search for teams within an organization. `GET /orgs/{org}/teams/search`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param q keywords to search
+    * @param includeDesc include search within team description (defaults to true)
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def teamSearch(
       config: GiteaConfig,
       org: String,

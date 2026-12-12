@@ -10,6 +10,12 @@ import zio.json.*
   * sends nothing by itself; the client facades run it through the executor.
   */
 object GeneratedReleasesRequests:
+  /** Create a release. `POST /repos/{owner}/{repo}/releases`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateRelease(
       config: GiteaConfig,
       owner: String,
@@ -25,6 +31,13 @@ object GeneratedReleasesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Release](response, StatusCode.Created)
     )
 
+  /** Delete a release by tag name. `DELETE /repos/{owner}/{repo}/releases/tags/{tag}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param tag tag name of the release to delete
+    */
   def repoDeleteReleaseByTag(config: GiteaConfig, owner: String, repo: String, tag: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -35,6 +48,13 @@ object GeneratedReleasesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Delete a release. `DELETE /repos/{owner}/{repo}/releases/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release to delete
+    */
   def repoDeleteRelease(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -45,6 +65,13 @@ object GeneratedReleasesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a release. `PATCH /repos/{owner}/{repo}/releases/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release to edit
+    */
   def repoEditRelease(
       config: GiteaConfig,
       owner: String,
@@ -61,6 +88,14 @@ object GeneratedReleasesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Release](response, StatusCode.Ok)
     )
 
+  /** Delete a release attachment. `DELETE /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release
+    * @param attachmentId id of the attachment to delete
+    */
   def repoDeleteReleaseAttachment(
       config: GiteaConfig,
       owner: String,
@@ -77,6 +112,14 @@ object GeneratedReleasesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit a release attachment. `PATCH /repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the release
+    * @param attachmentId id of the attachment to edit
+    */
   def repoEditReleaseAttachment(
       config: GiteaConfig,
       owner: String,

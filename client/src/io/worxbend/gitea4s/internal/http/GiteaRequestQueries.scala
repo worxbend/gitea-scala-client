@@ -13,6 +13,7 @@ import io.worxbend.gitea4s.http.{
   PullRequestCommitsParams,
   PullRequestFilesParams,
   PullRequestListParams,
+  PullRequestUpdateStyle,
   ReleaseListParams,
   RepositoryCommentListParams,
   SingleCommitParams,
@@ -30,10 +31,11 @@ private[gitea4s] object GiteaRequestQueries:
 
   def issueQuery(params: IssueListParams, pageQuery: List[(String, String)]): List[(String, String)] =
     List(
-      params.listState.map(_.queryValue).orElse(params.state.map(_.queryValue)).map("state" -> _),
+      queryEnumParam("state", params.listState)(_.queryValue)
+        .orElse(queryEnumParam("state", params.state)(_.queryValue)),
       nonEmptyCsv("labels", params.labels),
       optionalParam("q", params.q),
-      params.issueType.map(issueType => "type" -> issueType.queryValue),
+      queryEnumParam("type", params.issueType)(_.queryValue),
       nonEmptyCsv("milestones", params.milestones)
     ).flatten ++ sinceBefore(params.since, params.before) ++ List(
       optionalParam("created_by", params.createdBy),
@@ -70,8 +72,8 @@ private[gitea4s] object GiteaRequestQueries:
   def pullRequestQuery(params: PullRequestListParams, pageQuery: List[(String, String)]): List[(String, String)] =
     List(
       optionalParam("base_branch", params.baseBranch),
-      params.state.map(state => "state" -> state.queryValue),
-      params.sort.map(sort => "sort" -> sort.queryValue),
+      queryEnumParam("state", params.state)(_.queryValue),
+      queryEnumParam("sort", params.sort)(_.queryValue),
       optionalParam("milestone", params.milestone),
       optionalParam("poster", params.poster)
     ).flatten ++ pageQuery ++ params.labels.map(label => "labels" -> label.toString)
@@ -85,36 +87,38 @@ private[gitea4s] object GiteaRequestQueries:
   def pullRequestFilesQuery(params: PullRequestFilesParams, pageQuery: List[(String, String)]): List[(String, String)] =
     List(
       optionalParam("skip-to", params.skipTo),
-      params.whitespace.map(value => "whitespace" -> value.queryValue)
+      queryEnumParam("whitespace", params.whitespace)(_.queryValue)
     ).flatten ++ pageQuery
 
   def pullRequestCommitsQuery(
       params: PullRequestCommitsParams,
       pageQuery: List[(String, String)]
   ): List[(String, String)] =
-    pageQuery ++ List(
-      optionalParam("verification", params.verification),
-      optionalParam("files", params.files)
-    ).flatten
+    pageQuery ++ verificationAndFiles(params.verification, params.files)
 
   def commitStatusQuery(params: CommitStatusListParams, pageQuery: List[(String, String)]): List[(String, String)] =
     List(
-      params.sort.map(sort => "sort" -> sort.queryValue),
-      params.state.map(state => "state" -> state.queryValue)
+      queryEnumParam("sort", params.sort)(_.queryValue),
+      queryEnumParam("state", params.state)(_.queryValue)
     ).flatten ++ pageQuery
 
   def singleCommitQuery(params: SingleCommitParams): List[(String, String)] =
-    List(
-      optionalParam("stat", params.stat),
-      optionalParam("verification", params.verification),
-      optionalParam("files", params.files)
-    ).flatten
+    optionalParam("stat", params.stat).toList ++ verificationAndFiles(params.verification, params.files)
 
   def commitNoteQuery(params: CommitNoteParams): List[(String, String)] =
-    List(
-      optionalParam("verification", params.verification),
-      optionalParam("files", params.files)
-    ).flatten
+    verificationAndFiles(params.verification, params.files)
+
+  def uploadAttachmentQuery(name: Option[String]): List[(String, String)] =
+    optionalParam("name", name).toList
+
+  def repoBranchesQuery(query: String, pageQuery: List[(String, String)]): List[(String, String)] =
+    pageQuery :+ ("q" -> query)
+
+  def updatePullRequestQuery(style: PullRequestUpdateStyle): List[(String, String)] =
+    List("style" -> style.queryValue)
+
+  def pullRequestDiffOrPatchQuery(binary: Option[Boolean]): List[(String, String)] =
+    optionalParam("binary", binary).toList
 
   def gitTreeQuery(params: GitTreeParams): List[(String, String)] =
     List(
@@ -152,14 +156,32 @@ private[gitea4s] object GiteaRequestQueries:
   def optionalParam[A](name: String, value: Option[A]): Option[(String, String)] =
     value.map(present => name -> present.toString)
 
+  private def queryEnumParam[A](name: String, value: Option[A])(encode: A => String): Option[(String, String)] =
+    value.map(present => name -> encode(present))
+
+  private def verificationAndFiles(
+      verification: Option[Boolean],
+      files: Option[Boolean]
+  ): List[(String, String)] =
+    List(
+      optionalParam("verification", verification),
+      optionalParam("files", files)
+    ).flatten
+
   private def sinceBefore(since: Option[Instant], before: Option[Instant]): List[(String, String)] =
     List(optionalParam("since", since), optionalParam("before", before)).flatten
 
   private def nonEmptyCsv(name: String, values: Chunk[String]): Option[(String, String)] =
     Option.when(values.nonEmpty)(name -> values.mkString(","))
 
-  /** Percent-encodes `;` in addition to `QuerySegmentEncoding.Standard` because Go's
-    * `net/url.ParseQuery` (used by Gitea) rejects unencoded `;` in query strings.
+  private def encodeStandardSegment(segment: String): String =
+    Uri.QuerySegmentEncoding.Standard(segment).replace(";", "%3B")
+
+  /** Percent-encodes `;` as `%3B` and literal `+` as `%2B` in addition to
+    * `QuerySegmentEncoding.Standard`, because Go's `net/url.ParseQuery` (used by
+    * Gitea) and sttp's `paramsMap` reject unencoded `;` and decode literal `+` as
+    * a space.
     */
-  val querySegmentEncoding: String => String =
-    segment => Uri.QuerySegmentEncoding.Standard(segment).replace(";", "%3B")
+  val querySegmentEncoding: String => String = segment =>
+    if segment.indexOf('+') < 0 then encodeStandardSegment(segment)
+    else segment.split("\\+", -1).iterator.map(encodeStandardSegment).mkString("%2B")

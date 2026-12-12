@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.internal.http.HttpEnumLookup
+import io.worxbend.gitea4s.internal.WireEnumLookup
 
 /** Fills the `state` query parameter when listing commit statuses by ref or by SHA. */
 enum CommitStatusListState(val queryValue: String):
@@ -11,6 +11,6 @@ enum CommitStatusListState(val queryValue: String):
   case Warning extends CommitStatusListState("warning")
 
 object CommitStatusListState:
-  private val lookup = HttpEnumLookup(values, "commit status list state", _.queryValue)
+  private val lookup = WireEnumLookup(values, "commit status list state", _.queryValue)
 
   def fromString(value: String): Either[String, CommitStatusListState] = lookup.fromString(value)

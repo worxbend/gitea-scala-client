@@ -12,6 +12,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **GET `/admin/actions/jobs`** — ``client.actions.listAdminWorkflowJobs(status: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None): IO[GiteaError, contract.ActionWorkflowJobsResponse]``
 
+Lists all jobs.
+
 - `status` (query, optional, string): workflow status (pending, queued, in_progress, failure, success, skipped)
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -26,6 +28,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **GET `/admin/actions/runners`** — ``client.actions.getAdminRunners(disabled: Option[Boolean] = None): IO[GiteaError, contract.ActionRunnersResponse]``
 
+Get all runners.
+
 - `disabled` (query, optional, boolean): filter by disabled status (true or false)
 - HTTP 200: `#/responses/RunnerList`
 - HTTP 400: `#/responses/error`
@@ -35,13 +39,15 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/admin/actions/runners/registration-token`** — ``client.actions.adminCreateRunnerRegistrationToken(): IO[GiteaError, Unit]``
 
-Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunnerregistrationtoken) to read the token.
+Get a global actions runner registration token. Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunnerregistrationtoken) to read the token.
 
 - HTTP 200: `#/responses/RegistrationToken`
 
 ### `getAdminRunner`
 
 **GET `/admin/actions/runners/{runner_id}`** — ``client.actions.getAdminRunner(runnerId: String): IO[GiteaError, contract.ActionRunner]``
+
+Get a global runner.
 
 - `runner_id` (path, required, string): id of the runner
 - HTTP 200: `#/responses/Runner`
@@ -52,6 +58,8 @@ Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunner
 
 **DELETE `/admin/actions/runners/{runner_id}`** — ``client.actions.deleteAdminRunner(runnerId: String): IO[GiteaError, Unit]``
 
+Delete a global runner.
+
 - `runner_id` (path, required, string): id of the runner
 - HTTP 204: `description: runner has been deleted`
 - HTTP 400: `#/responses/error`
@@ -60,6 +68,8 @@ Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunner
 ### `updateAdminRunner`
 
 **PATCH `/admin/actions/runners/{runner_id}`** — ``client.actions.updateAdminRunner(runnerId: String, body: contract.EditActionRunnerOption): IO[GiteaError, contract.ActionRunner]``
+
+Update a global runner.
 
 - `runner_id` (path, required, string): id of the runner
 - `body` (body, required, `contract.EditActionRunnerOption`)
@@ -71,6 +81,8 @@ Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunner
 ### `listAdminWorkflowRuns`
 
 **GET `/admin/actions/runs`** — ``client.actions.listAdminWorkflowRuns(event: Option[String] = None, branch: Option[String] = None, status: Option[String] = None, actor: Option[String] = None, headSha: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.ActionWorkflowRunsResponse]``
+
+Lists all runs.
 
 - `event` (query, optional, string): workflow event name
 - `branch` (query, optional, string): workflow branch
@@ -87,6 +99,8 @@ Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunner
 
 **GET `/orgs/{org}/actions/jobs`** — ``client.actions.getOrgWorkflowJobs(org: String, status: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.ActionWorkflowJobsResponse]``
 
+Get org-level workflow jobs.
+
 - `org` (path, required, string): name of the organization
 - `status` (query, optional, string): workflow status (pending, queued, in_progress, failure, success, skipped)
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -99,6 +113,8 @@ Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunner
 
 **GET `/orgs/{org}/actions/runners`** — ``client.actions.getOrgRunners(org: String, disabled: Option[Boolean] = None): IO[GiteaError, contract.ActionRunnersResponse]``
 
+Get org-level runners.
+
 - `org` (path, required, string): name of the organization
 - `disabled` (query, optional, boolean): filter by disabled status (true or false)
 - HTTP 200: `#/responses/RunnerList`
@@ -109,7 +125,7 @@ Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunner
 
 **POST `/orgs/{org}/actions/runners/registration-token`** — ``client.actions.orgCreateRunnerRegistrationToken(org: String): IO[GiteaError, Unit]``
 
-Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregistrationtoken) to read the token.
+Get an organization's actions runner registration token. Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregistrationtoken) to read the token.
 
 - `org` (path, required, string): name of the organization
 - HTTP 200: `#/responses/RegistrationToken`
@@ -117,6 +133,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `getOrgRunner`
 
 **GET `/orgs/{org}/actions/runners/{runner_id}`** — ``client.actions.getOrgRunner(org: String, runnerId: String): IO[GiteaError, contract.ActionRunner]``
+
+Get an org-level runner.
 
 - `org` (path, required, string): name of the organization
 - `runner_id` (path, required, string): id of the runner
@@ -128,6 +146,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **DELETE `/orgs/{org}/actions/runners/{runner_id}`** — ``client.actions.deleteOrgRunner(org: String, runnerId: String): IO[GiteaError, Unit]``
 
+Delete an org-level runner.
+
 - `org` (path, required, string): name of the organization
 - `runner_id` (path, required, string): id of the runner
 - HTTP 204: `description: runner has been deleted`
@@ -137,6 +157,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `updateOrgRunner`
 
 **PATCH `/orgs/{org}/actions/runners/{runner_id}`** — ``client.actions.updateOrgRunner(org: String, runnerId: String, body: contract.EditActionRunnerOption): IO[GiteaError, contract.ActionRunner]``
+
+Update an org-level runner.
 
 - `org` (path, required, string): name of the organization
 - `runner_id` (path, required, string): id of the runner
@@ -149,6 +171,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `getOrgWorkflowRuns`
 
 **GET `/orgs/{org}/actions/runs`** — ``client.actions.getOrgWorkflowRuns(org: String, event: Option[String] = None, branch: Option[String] = None, status: Option[String] = None, actor: Option[String] = None, headSha: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.ActionWorkflowRunsResponse]``
+
+Get org-level workflow runs.
 
 - `org` (path, required, string): name of the organization
 - `event` (query, optional, string): workflow event name
@@ -166,6 +190,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **GET `/orgs/{org}/actions/secrets`** — ``client.actions.orgListActionsSecrets(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Secret]]``
 
+List an organization's actions secrets.
+
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -175,6 +201,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `updateOrgSecret`
 
 **PUT `/orgs/{org}/actions/secrets/{secretname}`** — ``client.actions.updateOrgSecret(org: String, secretname: String, body: contract.CreateOrUpdateSecretOption): IO[GiteaError, Unit]``
+
+Create or Update a secret value in an organization.
 
 - `org` (path, required, string): name of organization
 - `secretname` (path, required, string): name of the secret
@@ -188,6 +216,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **DELETE `/orgs/{org}/actions/secrets/{secretname}`** — ``client.actions.deleteOrgSecret(org: String, secretname: String): IO[GiteaError, Unit]``
 
+Delete a secret in an organization.
+
 - `org` (path, required, string): name of organization
 - `secretname` (path, required, string): name of the secret
 - HTTP 204: `description: delete one secret of the organization`
@@ -197,6 +227,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `getOrgVariablesList`
 
 **GET `/orgs/{org}/actions/variables`** — ``client.actions.getOrgVariablesList(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.ActionVariable]]``
+
+Get an org-level variables list.
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -209,6 +241,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **GET `/orgs/{org}/actions/variables/{variablename}`** — ``client.actions.getOrgVariable(org: String, variablename: String): IO[GiteaError, contract.ActionVariable]``
 
+Get an org-level variable.
+
 - `org` (path, required, string): name of the organization
 - `variablename` (path, required, string): name of the variable
 - HTTP 200: `#/responses/ActionVariable`
@@ -218,6 +252,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `updateOrgVariable`
 
 **PUT `/orgs/{org}/actions/variables/{variablename}`** — ``client.actions.updateOrgVariable(org: String, variablename: String, body: contract.UpdateVariableOption): IO[GiteaError, Unit]``
+
+Update an org-level variable.
 
 - `org` (path, required, string): name of the organization
 - `variablename` (path, required, string): name of the variable
@@ -231,6 +267,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **POST `/orgs/{org}/actions/variables/{variablename}`** — ``client.actions.createOrgVariable(org: String, variablename: String, body: contract.CreateVariableOption): IO[GiteaError, Unit]``
 
+Create an org-level variable.
+
 - `org` (path, required, string): name of the organization
 - `variablename` (path, required, string): name of the variable
 - `body` (body, required, `contract.CreateVariableOption`)
@@ -242,6 +280,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `deleteOrgVariable`
 
 **DELETE `/orgs/{org}/actions/variables/{variablename}`** — ``client.actions.deleteOrgVariable(org: String, variablename: String): IO[GiteaError, Option[contract.ActionVariable]]``
+
+Delete an org-level variable. `None` when the server answers 201 or 204 with no body; `Some` for 200.
 
 - `org` (path, required, string): name of the organization
 - `variablename` (path, required, string): name of the variable
@@ -255,6 +295,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **GET `/repos/{owner}/{repo}/actions/artifacts`** — ``client.actions.getArtifacts(owner: String, repo: String, name: Option[String] = None): IO[GiteaError, contract.ActionArtifactsResponse]``
 
+Lists all artifacts for a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `name` (query, optional, string): name of the artifact
@@ -265,6 +307,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `getArtifact`
 
 **GET `/repos/{owner}/{repo}/actions/artifacts/{artifact_id}`** — ``client.actions.getArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, contract.ActionArtifact]``
+
+Gets a specific artifact for a workflow run.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -277,6 +321,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **DELETE `/repos/{owner}/{repo}/actions/artifacts/{artifact_id}`** — ``client.actions.deleteArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Unit]``
 
+Deletes a specific artifact for a workflow run.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `artifact_id` (path, required, string): id of the artifact
@@ -287,6 +333,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `listWorkflowJobs`
 
 **GET `/repos/{owner}/{repo}/actions/jobs`** — ``client.actions.listWorkflowJobs(owner: String, repo: String, status: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None): IO[GiteaError, contract.ActionWorkflowJobsResponse]``
+
+Lists all jobs for a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -304,6 +352,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **GET `/repos/{owner}/{repo}/actions/jobs/{job_id}`** — ``client.actions.getWorkflowJob(owner: String, repo: String, jobId: String): IO[GiteaError, contract.ActionWorkflowJob]``
 
+Gets a specific workflow job for a workflow run.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `job_id` (path, required, string): id of the job
@@ -314,6 +364,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 ### `downloadActionsRunJobLogs`
 
 **GET `/repos/{owner}/{repo}/actions/jobs/{job_id}/logs`** — ``client.actions.downloadActionsRunJobLogs(owner: String, repo: String, jobId: Int): IO[GiteaError, Chunk[Byte]]``
+
+Downloads the job logs for a workflow run. Buffers the full binary body in memory. Follows redirects without forwarding `Authorization`; when `GiteaConfig.otp` is set, redirects are not followed and a 3xx fails with `GiteaError.ServerError`.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -326,6 +378,8 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **GET `/repos/{owner}/{repo}/actions/runners`** — ``client.actions.getRepoRunners(owner: String, repo: String, disabled: Option[Boolean] = None): IO[GiteaError, contract.ActionRunnersResponse]``
 
+Get repo-level runners.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `disabled` (query, optional, boolean): filter by disabled status (true or false)
@@ -337,7 +391,7 @@ Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregi
 
 **POST `/repos/{owner}/{repo}/actions/runners/registration-token`** — ``client.actions.repoCreateRunnerRegistrationToken(owner: String, repo: String): IO[GiteaError, Unit]``
 
-Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerregistrationtoken) to read the token.
+Get a repository's actions runner registration token. Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerregistrationtoken) to read the token.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -346,6 +400,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `getRepoRunner`
 
 **GET `/repos/{owner}/{repo}/actions/runners/{runner_id}`** — ``client.actions.getRepoRunner(owner: String, repo: String, runnerId: String): IO[GiteaError, contract.ActionRunner]``
+
+Get a repo-level runner.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -358,6 +414,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **DELETE `/repos/{owner}/{repo}/actions/runners/{runner_id}`** — ``client.actions.deleteRepoRunner(owner: String, repo: String, runnerId: String): IO[GiteaError, Unit]``
 
+Delete a repo-level runner.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `runner_id` (path, required, string): id of the runner
@@ -368,6 +426,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `updateRepoRunner`
 
 **PATCH `/repos/{owner}/{repo}/actions/runners/{runner_id}`** — ``client.actions.updateRepoRunner(owner: String, repo: String, runnerId: String, body: contract.EditActionRunnerOption): IO[GiteaError, contract.ActionRunner]``
+
+Update a repo-level runner.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -381,6 +441,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `getWorkflowRuns`
 
 **GET `/repos/{owner}/{repo}/actions/runs`** — ``client.actions.getWorkflowRuns(owner: String, repo: String, event: Option[String] = None, branch: Option[String] = None, status: Option[String] = None, actor: Option[String] = None, headSha: Option[String] = None, excludePullRequests: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.ActionWorkflowRunsResponse]``
+
+Lists all runs for a repository run.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -400,6 +462,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/repos/{owner}/{repo}/actions/runs/{run}`** — ``client.actions.GetWorkflowRun(owner: String, repo: String, run: Int): IO[GiteaError, contract.ActionWorkflowRun]``
 
+Gets a specific workflow run.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `run` (path, required, integer): id of the run
@@ -410,6 +474,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `deleteActionRun`
 
 **DELETE `/repos/{owner}/{repo}/actions/runs/{run}`** — ``client.actions.deleteActionRun(owner: String, repo: String, run: Int): IO[GiteaError, Unit]``
+
+Delete a workflow run.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -422,6 +488,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/repos/{owner}/{repo}/actions/runs/{run}/artifacts`** — ``client.actions.getArtifactsOfRun(owner: String, repo: String, run: Int, name: Option[String] = None): IO[GiteaError, contract.ActionArtifactsResponse]``
 
+Lists all artifacts for a repository run.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `run` (path, required, integer): runid of the workflow run
@@ -433,6 +501,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `listWorkflowRunJobs`
 
 **GET `/repos/{owner}/{repo}/actions/runs/{run}/jobs`** — ``client.actions.listWorkflowRunJobs(owner: String, repo: String, run: Int, status: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None): IO[GiteaError, contract.ActionWorkflowJobsResponse]``
+
+Lists all jobs for a workflow run.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -451,6 +521,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **POST `/repos/{owner}/{repo}/actions/runs/{run}/jobs/{job_id}/rerun`** — ``client.actions.rerunWorkflowJob(owner: String, repo: String, run: Int, jobId: Int): IO[GiteaError, contract.ActionWorkflowJob]``
 
+Reruns a specific workflow job in a run.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `run` (path, required, integer): id of the run
@@ -466,6 +538,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **POST `/repos/{owner}/{repo}/actions/runs/{run}/rerun`** — ``client.actions.rerunWorkflowRun(owner: String, repo: String, run: Int): IO[GiteaError, contract.ActionWorkflowRun]``
 
+Reruns an entire workflow run.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `run` (path, required, integer): id of the run
@@ -479,6 +553,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `rerunFailedWorkflowRun`
 
 **POST `/repos/{owner}/{repo}/actions/runs/{run}/rerun-failed-jobs`** — ``client.actions.rerunFailedWorkflowRun(owner: String, repo: String, run: Int): IO[GiteaError, Unit]``
+
+Reruns all failed jobs in a workflow run.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -494,6 +570,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/repos/{owner}/{repo}/actions/secrets`** — ``client.actions.repoListActionsSecrets(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Secret]]``
 
+List an repo's actions secrets.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -504,6 +582,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `updateRepoSecret`
 
 **PUT `/repos/{owner}/{repo}/actions/secrets/{secretname}`** — ``client.actions.updateRepoSecret(owner: String, repo: String, secretname: String, body: contract.CreateOrUpdateSecretOption): IO[GiteaError, Unit]``
+
+Create or Update a secret value in a repository.
 
 - `owner` (path, required, string): owner of the repository
 - `repo` (path, required, string): name of the repository
@@ -518,6 +598,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **DELETE `/repos/{owner}/{repo}/actions/secrets/{secretname}`** — ``client.actions.deleteRepoSecret(owner: String, repo: String, secretname: String): IO[GiteaError, Unit]``
 
+Delete a secret in a repository.
+
 - `owner` (path, required, string): owner of the repository
 - `repo` (path, required, string): name of the repository
 - `secretname` (path, required, string): name of the secret
@@ -528,6 +610,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `ListActionTasks`
 
 **GET `/repos/{owner}/{repo}/actions/tasks`** — ``client.actions.ListActionTasks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.ActionTaskResponse]``
+
+List a repository's action tasks.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -544,6 +628,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/repos/{owner}/{repo}/actions/variables`** — ``client.actions.getRepoVariablesList(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.ActionVariable]]``
 
+Get repo-level variables list.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -556,6 +642,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/repos/{owner}/{repo}/actions/variables/{variablename}`** — ``client.actions.getRepoVariable(owner: String, repo: String, variablename: String): IO[GiteaError, contract.ActionVariable]``
 
+Get a repo-level variable.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `variablename` (path, required, string): name of the variable
@@ -566,6 +654,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `updateRepoVariable`
 
 **PUT `/repos/{owner}/{repo}/actions/variables/{variablename}`** — ``client.actions.updateRepoVariable(owner: String, repo: String, variablename: String, body: contract.UpdateVariableOption): IO[GiteaError, Unit]``
+
+Update a repo-level variable.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -580,6 +670,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **POST `/repos/{owner}/{repo}/actions/variables/{variablename}`** — ``client.actions.createRepoVariable(owner: String, repo: String, variablename: String, body: contract.CreateVariableOption): IO[GiteaError, Unit]``
 
+Create a repo-level variable.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
 - `variablename` (path, required, string): name of the variable
@@ -592,6 +684,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `deleteRepoVariable`
 
 **DELETE `/repos/{owner}/{repo}/actions/variables/{variablename}`** — ``client.actions.deleteRepoVariable(owner: String, repo: String, variablename: String): IO[GiteaError, Option[contract.ActionVariable]]``
+
+Delete a repo-level variable. `None` when the server answers 201 or 204 with no body; `Some` for 200.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -606,6 +700,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/repos/{owner}/{repo}/actions/workflows`** — ``client.actions.ActionsListRepositoryWorkflows(owner: String, repo: String): IO[GiteaError, contract.ActionWorkflowResponse]``
 
+List repository workflows.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 200: `#/responses/ActionWorkflowList`
@@ -618,6 +714,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `ActionsGetWorkflow`
 
 **GET `/repos/{owner}/{repo}/actions/workflows/{workflow_id}`** — ``client.actions.ActionsGetWorkflow(owner: String, repo: String, workflowId: String): IO[GiteaError, contract.ActionWorkflow]``
+
+Get a workflow.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -633,6 +731,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **PUT `/repos/{owner}/{repo}/actions/workflows/{workflow_id}/disable`** — ``client.actions.ActionsDisableWorkflow(owner: String, repo: String, workflowId: String): IO[GiteaError, Unit]``
 
+Disable a workflow.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `workflow_id` (path, required, string): id of the workflow
@@ -645,6 +745,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `ActionsDispatchWorkflow`
 
 **POST `/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches`** — ``client.actions.ActionsDispatchWorkflow(owner: String, repo: String, workflowId: String, body: contract.CreateActionWorkflowDispatch, returnRunDetails: Option[Boolean] = None, scopedWorkflowSourceRepoId: Option[Long] = None): IO[GiteaError, Option[contract.RunDetails]]``
+
+Create a workflow dispatch event. `None` when the server answers 204 with no body; `Some` for 200.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -663,6 +765,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **PUT `/repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable`** — ``client.actions.ActionsEnableWorkflow(owner: String, repo: String, workflowId: String): IO[GiteaError, Unit]``
 
+Enable a workflow.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `workflow_id` (path, required, string): id of the workflow
@@ -676,6 +780,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 ### `getUserWorkflowJobs`
 
 **GET `/user/actions/jobs`** — ``client.actions.getUserWorkflowJobs(status: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None): IO[GiteaError, contract.ActionWorkflowJobsResponse]``
+
+Get workflow jobs.
 
 - `status` (query, optional, string): workflow status (pending, queued, in_progress, failure, success, skipped)
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -691,6 +797,8 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **GET `/user/actions/runners`** — ``client.actions.getUserRunners(disabled: Option[Boolean] = None): IO[GiteaError, contract.ActionRunnersResponse]``
 
+Get user-level runners.
+
 - `disabled` (query, optional, boolean): filter by disabled status (true or false)
 - HTTP 200: `#/responses/RunnerList`
 - HTTP 400: `#/responses/error`
@@ -700,13 +808,15 @@ Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerre
 
 **POST `/user/actions/runners/registration-token`** — ``client.actions.userCreateRunnerRegistrationToken(): IO[GiteaError, Unit]``
 
-Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerregistrationtoken) to read the token.
+Get a user's actions runner registration token. Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerregistrationtoken) to read the token.
 
 - HTTP 200: `#/responses/RegistrationToken`
 
 ### `getUserRunner`
 
 **GET `/user/actions/runners/{runner_id}`** — ``client.actions.getUserRunner(runnerId: String): IO[GiteaError, contract.ActionRunner]``
+
+Get a user-level runner.
 
 - `runner_id` (path, required, string): id of the runner
 - HTTP 200: `#/responses/Runner`
@@ -717,6 +827,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/user/actions/runners/{runner_id}`** — ``client.actions.deleteUserRunner(runnerId: String): IO[GiteaError, Unit]``
 
+Delete a user-level runner.
+
 - `runner_id` (path, required, string): id of the runner
 - HTTP 204: `description: runner has been deleted`
 - HTTP 400: `#/responses/error`
@@ -725,6 +837,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `updateUserRunner`
 
 **PATCH `/user/actions/runners/{runner_id}`** — ``client.actions.updateUserRunner(runnerId: String, body: contract.EditActionRunnerOption): IO[GiteaError, contract.ActionRunner]``
+
+Update a user-level runner.
 
 - `runner_id` (path, required, string): id of the runner
 - `body` (body, required, `contract.EditActionRunnerOption`)
@@ -736,6 +850,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `getUserWorkflowRuns`
 
 **GET `/user/actions/runs`** — ``client.actions.getUserWorkflowRuns(event: Option[String] = None, branch: Option[String] = None, status: Option[String] = None, actor: Option[String] = None, headSha: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.ActionWorkflowRunsResponse]``
+
+Get workflow runs.
 
 - `event` (query, optional, string): workflow event name
 - `branch` (query, optional, string): workflow branch
@@ -752,6 +868,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **PUT `/user/actions/secrets/{secretname}`** — ``client.actions.updateUserSecret(secretname: String, body: contract.CreateOrUpdateSecretOption): IO[GiteaError, Unit]``
 
+Create or Update a secret value in a user scope.
+
 - `secretname` (path, required, string): name of the secret
 - `body` (body, required, `contract.CreateOrUpdateSecretOption`)
 - HTTP 201: `description: response when creating a secret`
@@ -763,6 +881,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/user/actions/secrets/{secretname}`** — ``client.actions.deleteUserSecret(secretname: String): IO[GiteaError, Unit]``
 
+Delete a secret in a user scope.
+
 - `secretname` (path, required, string): name of the secret
 - HTTP 204: `description: delete one secret of the user`
 - HTTP 400: `#/responses/error`
@@ -771,6 +891,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `getUserVariablesList`
 
 **GET `/user/actions/variables`** — ``client.actions.getUserVariablesList(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.ActionVariable]]``
+
+Get the user-level list of variables which is created by current doer.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -782,6 +904,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/user/actions/variables/{variablename}`** — ``client.actions.getUserVariable(variablename: String): IO[GiteaError, contract.ActionVariable]``
 
+Get a user-level variable which is created by current doer.
+
 - `variablename` (path, required, string): name of the variable
 - HTTP 200: `#/responses/ActionVariable`
 - HTTP 400: `#/responses/error`
@@ -790,6 +914,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `updateUserVariable`
 
 **PUT `/user/actions/variables/{variablename}`** — ``client.actions.updateUserVariable(variablename: String, body: contract.UpdateVariableOption): IO[GiteaError, Unit]``
+
+Update a user-level variable which is created by current doer.
 
 - `variablename` (path, required, string): name of the variable
 - `body` (body, required, `contract.UpdateVariableOption`)
@@ -802,6 +928,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/user/actions/variables/{variablename}`** — ``client.actions.createUserVariable(variablename: String, body: contract.CreateVariableOption): IO[GiteaError, Unit]``
 
+Create a user-level variable.
+
 - `variablename` (path, required, string): name of the variable
 - `body` (body, required, `contract.CreateVariableOption`)
 - HTTP 201: `description: successfully created the user-level variable`
@@ -812,6 +940,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/user/actions/variables/{variablename}`** — ``client.actions.deleteUserVariable(variablename: String): IO[GiteaError, Unit]``
 
+Delete a user-level variable which is created by current doer.
+
 - `variablename` (path, required, string): name of the variable
 - HTTP 201: `description: response when deleting a variable`
 - HTTP 204: `description: response when deleting a variable`
@@ -821,6 +951,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `downloadArtifact`
 
 **GET `/repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip`** — ``client.actions.downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]]``
+
+Downloads a specific artifact for a workflow run redirects to blob url. Buffers the full binary body in memory. Follows redirects without forwarding `Authorization`; when `GiteaConfig.otp` is set, redirects are not followed and a 3xx fails with `GiteaError.ServerError`.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repository
@@ -833,11 +965,15 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/actions/runners/registration-token`** — ``client.actions.adminRunnerRegistrationToken(): IO[GiteaError, contract.RunnerRegistrationToken]``
 
+Get a global actions runner registration token, returning the token.
+
 - HTTP 200: `#/definitions/RunnerRegistrationToken`
 
 ### `orgRunnerRegistrationToken`
 
 **POST `/orgs/{org}/actions/runners/registration-token`** — ``client.actions.orgRunnerRegistrationToken(org: String): IO[GiteaError, contract.RunnerRegistrationToken]``
+
+Get an organization's actions runner registration token, returning the token.
 
 - `org` (path, required, string): name of the organization
 - HTTP 200: `#/definitions/RunnerRegistrationToken`
@@ -845,6 +981,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `repoRunnerRegistrationToken`
 
 **POST `/repos/{owner}/{repo}/actions/runners/registration-token`** — ``client.actions.repoRunnerRegistrationToken(owner: String, repo: String): IO[GiteaError, contract.RunnerRegistrationToken]``
+
+Get a repository's actions runner registration token, returning the token.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -854,6 +992,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/user/actions/runners/registration-token`** — ``client.actions.userRunnerRegistrationToken(): IO[GiteaError, contract.RunnerRegistrationToken]``
 
+Get a user's actions runner registration token, returning the token.
+
 - HTTP 200: `#/definitions/RunnerRegistrationToken`
 
 ## Admin
@@ -861,6 +1001,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminCronList`
 
 **GET `/admin/cron`** — ``client.admin.adminCronList(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Cron]]``
+
+List cron tasks.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -871,6 +1013,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/cron/{task}`** — ``client.admin.adminCronRun(task: String): IO[GiteaError, Unit]``
 
+Run cron task.
+
 - `task` (path, required, string): task to run
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -878,6 +1022,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminGetAllEmails`
 
 **GET `/admin/emails`** — ``client.admin.adminGetAllEmails(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Email]]``
+
+List all emails.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -887,6 +1033,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminSearchEmails`
 
 **GET `/admin/emails/search`** — ``client.admin.adminSearchEmails(q: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Email]]``
+
+Search all emails.
 
 - `q` (query, optional, string): keyword
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -898,6 +1046,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/admin/hooks`** — ``client.admin.adminListHooks(page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.AdminHookType] = None): IO[GiteaError, Chunk[contract.Hook]]``
 
+List system's webhooks.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - `type` (query, optional, `contract.AdminHookType`): system, default or both kinds of webhooks
@@ -907,12 +1057,16 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/hooks`** — ``client.admin.adminCreateHook(body: contract.CreateHookOption): IO[GiteaError, contract.Hook]``
 
+Create a hook.
+
 - `body` (body, required, `contract.CreateHookOption`)
 - HTTP 201: `#/responses/Hook`
 
 ### `adminGetHook`
 
 **GET `/admin/hooks/{id}`** — ``client.admin.adminGetHook(id: Long): IO[GiteaError, contract.Hook]``
+
+Get a hook.
 
 - `id` (path, required, integer): id of the hook to get
 - HTTP 200: `#/responses/Hook`
@@ -921,12 +1075,16 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/admin/hooks/{id}`** — ``client.admin.adminDeleteHook(id: Long): IO[GiteaError, Unit]``
 
+Delete a hook.
+
 - `id` (path, required, integer): id of the hook to delete
 - HTTP 204: `#/responses/empty`
 
 ### `adminEditHook`
 
 **PATCH `/admin/hooks/{id}`** — ``client.admin.adminEditHook(id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]``
+
+Update a hook.
 
 - `id` (path, required, integer): id of the hook to update
 - `body` (body, required, `contract.EditHookOption`)
@@ -936,6 +1094,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/admin/orgs`** — ``client.admin.adminGetAllOrgs(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
+List all organizations.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/OrganizationList`
@@ -944,6 +1104,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminUnadoptedList`
 
 **GET `/admin/unadopted`** — ``client.admin.adminUnadoptedList(page: Option[Int] = None, limit: Option[Int] = None, pattern: Option[String] = None): IO[GiteaError, Chunk[String]]``
+
+List unadopted repositories.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -955,6 +1117,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/unadopted/{owner}/{repo}`** — ``client.admin.adminAdoptRepository(owner: String, repo: String): IO[GiteaError, Unit]``
 
+Adopt unadopted files as a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 204: `#/responses/empty`
@@ -965,6 +1129,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/admin/unadopted/{owner}/{repo}`** — ``client.admin.adminDeleteUnadoptedRepository(owner: String, repo: String): IO[GiteaError, Unit]``
 
+Delete unadopted files.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 204: `#/responses/empty`
@@ -973,6 +1139,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminSearchUsers`
 
 **GET `/admin/users`** — ``client.admin.adminSearchUsers(sourceId: Option[Long] = None, loginName: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None, sort: Option[String] = None, order: Option[String] = None, q: Option[String] = None, visibility: Option[String] = None, isActive: Option[Boolean] = None, isAdmin: Option[Boolean] = None, isRestricted: Option[Boolean] = None, is2faEnabled: Option[Boolean] = None, isProhibitLogin: Option[Boolean] = None): IO[GiteaError, Chunk[contract.User]]``
+
+Search users according filter conditions.
 
 - `source_id` (query, optional, integer): ID of the user's login source to search for
 - `login_name` (query, optional, string): identifier of the user, provided by the external authenticator
@@ -995,6 +1163,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/users`** — ``client.admin.adminCreateUser(body: contract.CreateUserOption): IO[GiteaError, contract.User]``
 
+Create a user.
+
 - `body` (body, required, `contract.CreateUserOption`)
 - HTTP 201: `#/responses/User`
 - HTTP 400: `#/responses/error`
@@ -1004,6 +1174,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminDeleteUser`
 
 **DELETE `/admin/users/{username}`** — ``client.admin.adminDeleteUser(username: String, purge: Option[Boolean] = None): IO[GiteaError, Unit]``
+
+Delete a user.
 
 - `username` (path, required, string): username of the user to delete
 - `purge` (query, optional, boolean): purge the user from the system completely
@@ -1016,6 +1188,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **PATCH `/admin/users/{username}`** — ``client.admin.adminEditUser(username: String, body: contract.EditUserOption): IO[GiteaError, contract.User]``
 
+Edit an existing user.
+
 - `username` (path, required, string): username of the user whose data is to be edited
 - `body` (body, required, `contract.EditUserOption`)
 - HTTP 200: `#/responses/User`
@@ -1027,6 +1201,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/admin/users/{username}/badges`** — ``client.admin.adminListUserBadges(username: String): IO[GiteaError, Chunk[contract.Badge]]``
 
+List a user's badges.
+
 - `username` (path, required, string): username of the user whose badges are to be listed
 - HTTP 200: `#/responses/BadgeList`
 - HTTP 404: `#/responses/notFound`
@@ -1034,6 +1210,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminAddUserBadges`
 
 **POST `/admin/users/{username}/badges`** — ``client.admin.adminAddUserBadges(username: String, body: contract.UserBadgeOption): IO[GiteaError, Unit]``
+
+Add a badge to a user.
 
 - `username` (path, required, string): username of the user to whom a badge is to be added
 - `body` (body, required, `contract.UserBadgeOption`)
@@ -1043,6 +1221,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminDeleteUserBadges`
 
 **DELETE `/admin/users/{username}/badges`** — ``client.admin.adminDeleteUserBadges(username: String, body: contract.UserBadgeOption): IO[GiteaError, Unit]``
+
+Remove a badge from a user.
 
 - `username` (path, required, string): username of the user whose badge is to be deleted
 - `body` (body, required, `contract.UserBadgeOption`)
@@ -1054,6 +1234,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/users/{username}/keys`** — ``client.admin.adminCreatePublicKey(username: String, body: contract.CreateKeyOption): IO[GiteaError, contract.PublicKey]``
 
+Add a public key on behalf of a user.
+
 - `username` (path, required, string): username of the user who is to receive a public key
 - `body` (body, required, `contract.CreateKeyOption`, spec name `key`)
 - HTTP 201: `#/responses/PublicKey`
@@ -1063,6 +1245,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminDeleteUserPublicKey`
 
 **DELETE `/admin/users/{username}/keys/{id}`** — ``client.admin.adminDeleteUserPublicKey(username: String, id: Long): IO[GiteaError, Unit]``
+
+Delete a user's public key.
 
 - `username` (path, required, string): username of the user whose public key is to be deleted
 - `id` (path, required, integer): id of the key to delete
@@ -1074,6 +1258,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/users/{username}/orgs`** — ``client.admin.adminCreateOrg(username: String, body: contract.CreateOrgOption): IO[GiteaError, contract.Organization]``
 
+Create an organization.
+
 - `username` (path, required, string): username of the user who will own the created organization
 - `body` (body, required, `contract.CreateOrgOption`, spec name `organization`)
 - HTTP 201: `#/responses/Organization`
@@ -1084,6 +1270,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/admin/users/{username}/rename`** — ``client.admin.adminRenameUser(username: String, body: contract.RenameUserOption): IO[GiteaError, Unit]``
 
+Rename a user.
+
 - `username` (path, required, string): current username of the user
 - `body` (body, required, `contract.RenameUserOption`)
 - HTTP 204: `#/responses/empty`
@@ -1093,6 +1281,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `adminCreateRepo`
 
 **POST `/admin/users/{username}/repos`** — ``client.admin.adminCreateRepo(username: String, body: contract.CreateRepoOption): IO[GiteaError, contract.Repository]``
+
+Create a repository on behalf of a user.
 
 - `username` (path, required, string): username of the user who will own the created repository
 - `body` (body, required, `contract.CreateRepoOption`, spec name `repository`)
@@ -1109,11 +1299,15 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/gitignore/templates`** — ``client.catalog.listGitignoresTemplates(): IO[GiteaError, Chunk[String]]``
 
+Returns a list of all gitignore templates.
+
 - HTTP 200: `#/responses/GitignoreTemplateList`
 
 ### `getGitignoreTemplateInfo`
 
 **GET `/gitignore/templates/{name}`** — ``client.catalog.getGitignoreTemplateInfo(name: String): IO[GiteaError, contract.GitignoreTemplateInfo]``
+
+Returns information about a gitignore template.
 
 - `name` (path, required, string): name of the template
 - HTTP 200: `#/responses/GitignoreTemplateInfo`
@@ -1123,11 +1317,15 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/label/templates`** — ``client.catalog.listLabelTemplates(): IO[GiteaError, Chunk[String]]``
 
+Returns a list of all label templates.
+
 - HTTP 200: `#/responses/LabelTemplateList`
 
 ### `getLabelTemplateInfo`
 
 **GET `/label/templates/{name}`** — ``client.catalog.getLabelTemplateInfo(name: String): IO[GiteaError, Chunk[contract.LabelTemplate]]``
+
+Returns all labels in a template.
 
 - `name` (path, required, string): name of the template
 - HTTP 200: `#/responses/LabelTemplateInfo`
@@ -1137,11 +1335,15 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/licenses`** — ``client.catalog.listLicenseTemplates(): IO[GiteaError, Chunk[contract.LicensesTemplateListEntry]]``
 
+Returns a list of all license templates.
+
 - HTTP 200: `#/responses/LicenseTemplateList`
 
 ### `getLicenseTemplateInfo`
 
 **GET `/licenses/{name}`** — ``client.catalog.getLicenseTemplateInfo(name: String): IO[GiteaError, contract.LicenseTemplateInfo]``
+
+Returns information about a license template.
 
 - `name` (path, required, string): name of the license
 - HTTP 200: `#/responses/LicenseTemplateInfo`
@@ -1151,6 +1353,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/markdown`** — ``client.catalog.renderMarkdown(body: contract.MarkdownOption): IO[GiteaError, String]``
 
+Render a markdown document as HTML.
+
 - `body` (body, required, `contract.MarkdownOption`)
 - HTTP 200: `#/responses/MarkdownRender`
 - HTTP 422: `#/responses/validationError`
@@ -1158,6 +1362,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `renderMarkdownRaw`
 
 **POST `/markdown/raw`** — ``client.catalog.renderMarkdownRaw(body: String): IO[GiteaError, String]``
+
+Render raw markdown as HTML.
 
 - `body` (body, required, string): Request body to render
 - HTTP 200: `#/responses/MarkdownRender`
@@ -1167,6 +1373,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/markup`** — ``client.catalog.renderMarkup(body: contract.MarkupOption): IO[GiteaError, String]``
 
+Render a markup document as HTML.
+
 - `body` (body, required, `contract.MarkupOption`)
 - HTTP 200: `#/responses/MarkupRender`
 - HTTP 422: `#/responses/validationError`
@@ -1174,6 +1382,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `repoGetByID`
 
 **GET `/repositories/{id}`** — ``client.catalog.repoGetByID(id: Long): IO[GiteaError, contract.Repository]``
+
+Get a repository by id.
 
 - `id` (path, required, integer): id of the repo to get
 - HTTP 200: `#/responses/Repository`
@@ -1183,17 +1393,23 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/signing-key.gpg`** — ``client.catalog.getSigningKey(): IO[GiteaError, String]``
 
+Get default signing-key.gpg.
+
 - HTTP 200: `type:string`
 
 ### `getSigningKeySSH`
 
 **GET `/signing-key.pub`** — ``client.catalog.getSigningKeySSH(): IO[GiteaError, String]``
 
+Get default signing-key.pub.
+
 - HTTP 200: `type:string`
 
 ### `topicSearch`
 
 **GET `/topics/search`** — ``client.catalog.topicSearch(q: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.TopicListResponse]``
+
+search topics via keyword.
 
 - `q` (query, required, string): keywords to search
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1206,6 +1422,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/version`** — ``client.catalog.getVersion(): IO[GiteaError, contract.ServerVersion]``
 
+Returns the version of the Gitea application.
+
 - HTTP 200: `#/responses/ServerVersion`
 
 ## Notifications
@@ -1213,6 +1431,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `notifyReadList`
 
 **PUT `/notifications`** — ``client.notifications.notifyReadList(lastReadAt: Option[Instant] = None, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
+
+Mark notification threads as read, pinned or unread.
 
 - `last_read_at` (query, optional, timestamp): Describes the last point that notifications were checked. Anything updated since this time will not be updated.
 - `all` (query, optional, string): If true, mark all notifications on this repo. Default value is false
@@ -1224,6 +1444,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **PATCH `/notifications/threads/{id}`** — ``client.notifications.notifyReadThread(id: String, toStatus: Option[String] = None): IO[GiteaError, contract.NotificationThread]``
 
+Mark notification thread as read by ID.
+
 - `id` (path, required, string): id of notification thread
 - `to-status` (query, optional, string): Status to mark notifications as
 - HTTP 205: `#/responses/NotificationThread`
@@ -1233,6 +1455,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `notifyGetRepoList`
 
 **GET `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyGetRepoList(owner: String, repo: String, all: Option[Boolean] = None, statusTypes: Option[List[String]] = None, subjectType: Option[List[contract.NotificationSubjectType]] = None, since: Option[Instant] = None, before: Option[Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
+
+List users's notification threads on a specific repo.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1249,6 +1473,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **PUT `/repos/{owner}/{repo}/notifications`** — ``client.notifications.notifyReadRepoList(owner: String, repo: String, all: Option[String] = None, statusTypes: Option[List[String]] = None, toStatus: Option[String] = None, lastReadAt: Option[Instant] = None): IO[GiteaError, Chunk[contract.NotificationThread]]``
 
+Mark notification threads as read, pinned or unread on a specific repo.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `all` (query, optional, string): If true, mark all notifications on this repo. Default value is false
@@ -1263,6 +1489,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs`** — ``client.orgs.orgGetAll(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
+Get list of organizations.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/OrganizationList`
@@ -1270,6 +1498,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgCreate`
 
 **POST `/orgs`** — ``client.orgs.orgCreate(body: contract.CreateOrgOption): IO[GiteaError, contract.Organization]``
+
+Create an organization.
 
 - `body` (body, required, `contract.CreateOrgOption`, spec name `organization`)
 - HTTP 201: `#/responses/Organization`
@@ -1280,6 +1510,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}`** — ``client.orgs.orgDelete(org: String): IO[GiteaError, Unit]``
 
+Delete an organization.
+
 - `org` (path, required, string): organization that is to be deleted
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -1287,6 +1519,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgEdit`
 
 **PATCH `/orgs/{org}`** — ``client.orgs.orgEdit(org: String, body: contract.EditOrgOption): IO[GiteaError, contract.Organization]``
+
+Edit an organization.
 
 - `org` (path, required, string): name of the organization to edit
 - `body` (body, required, `contract.EditOrgOption`)
@@ -1296,6 +1530,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgListActivityFeeds`
 
 **GET `/orgs/{org}/activities/feeds`** — ``client.orgs.orgListActivityFeeds(org: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
+
+List an organization's activity feeds.
 
 - `org` (path, required, string): name of the org
 - `date` (query, optional, string): the date of the activities to be found
@@ -1308,6 +1544,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/orgs/{org}/avatar`** — ``client.orgs.orgUpdateAvatar(org: String, body: contract.UpdateUserAvatarOption): IO[GiteaError, Unit]``
 
+Update Avatar.
+
 - `org` (path, required, string): name of the organization
 - `body` (body, required, `contract.UpdateUserAvatarOption`)
 - HTTP 204: `#/responses/empty`
@@ -1317,6 +1555,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}/avatar`** — ``client.orgs.orgDeleteAvatar(org: String): IO[GiteaError, Unit]``
 
+Delete Avatar.
+
 - `org` (path, required, string): name of the organization
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -1324,6 +1564,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `organizationListBlocks`
 
 **GET `/orgs/{org}/blocks`** — ``client.orgs.organizationListBlocks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
+
+List users blocked by the organization.
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1334,6 +1576,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs/{org}/blocks/{username}`** — ``client.orgs.organizationCheckUserBlock(org: String, username: String): IO[GiteaError, Unit]``
 
+Check if a user is blocked by the organization. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.
+
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user to check
 - HTTP 204: `#/responses/empty`
@@ -1342,6 +1586,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `organizationBlockUser`
 
 **PUT `/orgs/{org}/blocks/{username}`** — ``client.orgs.organizationBlockUser(org: String, username: String, note: Option[String] = None): IO[GiteaError, Unit]``
+
+Block a user.
 
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user to block
@@ -1354,6 +1600,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}/blocks/{username}`** — ``client.orgs.organizationUnblockUser(org: String, username: String): IO[GiteaError, Unit]``
 
+Unblock a user.
+
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user to unblock
 - HTTP 204: `#/responses/empty`
@@ -1363,6 +1611,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgListHooks`
 
 **GET `/orgs/{org}/hooks`** — ``client.orgs.orgListHooks(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Hook]]``
+
+List an organization's webhooks.
 
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -1374,6 +1624,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/orgs/{org}/hooks`** — ``client.orgs.orgCreateHook(org: String, body: contract.CreateHookOption): IO[GiteaError, contract.Hook]``
 
+Create a hook.
+
 - `org` (path, required, string): name of the organization
 - `body` (body, required, `contract.CreateHookOption`)
 - HTTP 201: `#/responses/Hook`
@@ -1382,6 +1634,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgGetHook`
 
 **GET `/orgs/{org}/hooks/{id}`** — ``client.orgs.orgGetHook(org: String, id: Long): IO[GiteaError, contract.Hook]``
+
+Get a hook.
 
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the hook to get
@@ -1392,6 +1646,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}/hooks/{id}`** — ``client.orgs.orgDeleteHook(org: String, id: Long): IO[GiteaError, Unit]``
 
+Delete a hook.
+
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the hook to delete
 - HTTP 204: `#/responses/empty`
@@ -1400,6 +1656,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgEditHook`
 
 **PATCH `/orgs/{org}/hooks/{id}`** — ``client.orgs.orgEditHook(org: String, id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]``
+
+Update a hook.
 
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the hook to update
@@ -1411,6 +1669,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs/{org}/labels`** — ``client.orgs.orgListLabels(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Label]]``
 
+List an organization's labels.
+
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -1420,6 +1680,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgCreateLabel`
 
 **POST `/orgs/{org}/labels`** — ``client.orgs.orgCreateLabel(org: String, body: contract.CreateLabelOption): IO[GiteaError, contract.Label]``
+
+Create a label for an organization.
 
 - `org` (path, required, string): name of the organization
 - `body` (body, required, `contract.CreateLabelOption`)
@@ -1431,6 +1693,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs/{org}/labels/{id}`** — ``client.orgs.orgGetLabel(org: String, id: Long): IO[GiteaError, contract.Label]``
 
+Get a single label.
+
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the label to get
 - HTTP 200: `#/responses/Label`
@@ -1440,6 +1704,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}/labels/{id}`** — ``client.orgs.orgDeleteLabel(org: String, id: Long): IO[GiteaError, Unit]``
 
+Delete a label.
+
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the label to delete
 - HTTP 204: `#/responses/empty`
@@ -1448,6 +1714,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgEditLabel`
 
 **PATCH `/orgs/{org}/labels/{id}`** — ``client.orgs.orgEditLabel(org: String, id: Long, body: contract.EditLabelOption): IO[GiteaError, contract.Label]``
+
+Update a label.
 
 - `org` (path, required, string): name of the organization
 - `id` (path, required, integer): id of the label to edit
@@ -1460,6 +1728,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs/{org}/members/{username}`** — ``client.orgs.orgIsMember(org: String, username: String): IO[GiteaError, Unit]``
 
+Check if a user is a member of an organization. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404. A 303 redirects to public membership (or fails with `GiteaError.ServerError` carrying status 303 when `GiteaConfig.otp` is set).
+
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user to check for an organization membership
 - HTTP 204: `description: user is a member`
@@ -1470,6 +1740,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}/members/{username}`** — ``client.orgs.orgDeleteMember(org: String, username: String): IO[GiteaError, Unit]``
 
+Remove a member from an organization.
+
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user to remove from the organization
 - HTTP 204: `description: member removed`
@@ -1479,6 +1751,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs/{org}/public_members/{username}`** — ``client.orgs.orgIsPublicMember(org: String, username: String): IO[GiteaError, Unit]``
 
+Check if a user is a public member of an organization. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.
+
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user to check for a public organization membership
 - HTTP 204: `description: user is a public member`
@@ -1487,6 +1761,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `orgPublicizeMember`
 
 **PUT `/orgs/{org}/public_members/{username}`** — ``client.orgs.orgPublicizeMember(org: String, username: String): IO[GiteaError, Unit]``
+
+Publicize a user's membership.
 
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user whose membership is to be publicized
@@ -1498,6 +1774,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/orgs/{org}/public_members/{username}`** — ``client.orgs.orgConcealMember(org: String, username: String): IO[GiteaError, Unit]``
 
+Conceal a user's membership.
+
 - `org` (path, required, string): name of the organization
 - `username` (path, required, string): username of the user whose membership is to be concealed
 - HTTP 204: `#/responses/empty`
@@ -1507,6 +1785,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `renameOrg`
 
 **POST `/orgs/{org}/rename`** — ``client.orgs.renameOrg(org: String, body: contract.RenameOrgOption): IO[GiteaError, Unit]``
+
+Rename an organization.
 
 - `org` (path, required, string): existing org name
 - `body` (body, required, `contract.RenameOrgOption`)
@@ -1518,6 +1798,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/orgs/{org}/teams`** — ``client.orgs.orgListTeams(org: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Team]]``
 
+List an organization's teams.
+
 - `org` (path, required, string): name of the organization
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -1528,6 +1810,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/orgs/{org}/teams`** — ``client.orgs.orgCreateTeam(org: String, body: contract.CreateTeamOption): IO[GiteaError, contract.Team]``
 
+Create a team.
+
 - `org` (path, required, string): name of the organization
 - `body` (body, required, `contract.CreateTeamOption`)
 - HTTP 201: `#/responses/Team`
@@ -1537,6 +1821,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `teamSearch`
 
 **GET `/orgs/{org}/teams/search`** — ``client.orgs.teamSearch(org: String, q: Option[String] = None, includeDesc: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.TeamSearchResult]``
+
+Search for teams within an organization.
 
 - `org` (path, required, string): name of the organization
 - `q` (query, optional, string): keywords to search
@@ -1552,6 +1838,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/packages/{owner}`** — ``client.packages.listPackages(owner: String, page: Option[Int] = None, limit: Option[Int] = None, `type`: Option[contract.PackageType] = None, q: Option[String] = None): IO[GiteaError, Chunk[contract.Package]]``
 
+Gets all packages of an owner.
+
 - `owner` (path, required, string): owner of the packages
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -1563,6 +1851,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `listPackageVersions`
 
 **GET `/packages/{owner}/{type}/{name}`** — ``client.packages.listPackageVersions(owner: String, `type`: String, name: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Package]]``
+
+Gets all versions of a package.
 
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
@@ -1576,6 +1866,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/packages/{owner}/{type}/{name}`** — ``client.packages.deletePackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit]``
 
+Delete a package.
+
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
 - `name` (path, required, string): name of the package
@@ -1586,6 +1878,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/packages/{owner}/{type}/{name}/-/latest`** — ``client.packages.getLatestPackageVersion(owner: String, `type`: String, name: String): IO[GiteaError, contract.Package]``
 
+Gets the latest version of a package.
+
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
 - `name` (path, required, string): name of the package
@@ -1595,6 +1889,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `linkPackage`
 
 **POST `/packages/{owner}/{type}/{name}/-/link/{repo_name}`** — ``client.packages.linkPackage(owner: String, `type`: String, name: String, repoName: String): IO[GiteaError, Unit]``
+
+Link a package to a repository.
 
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
@@ -1607,6 +1903,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **POST `/packages/{owner}/{type}/{name}/-/unlink`** — ``client.packages.unlinkPackage(owner: String, `type`: String, name: String): IO[GiteaError, Unit]``
 
+Unlink a package from a repository.
+
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
 - `name` (path, required, string): name of the package
@@ -1616,6 +1914,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `getPackage`
 
 **GET `/packages/{owner}/{type}/{name}/{version}`** — ``client.packages.getPackage(owner: String, `type`: String, name: String, version: String): IO[GiteaError, contract.Package]``
+
+Gets a package.
 
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
@@ -1628,6 +1928,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/packages/{owner}/{type}/{name}/{version}`** — ``client.packages.deletePackageVersion(owner: String, `type`: String, name: String, version: String): IO[GiteaError, Unit]``
 
+Delete a package version.
+
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
 - `name` (path, required, string): name of the package
@@ -1638,6 +1940,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `listPackageFiles`
 
 **GET `/packages/{owner}/{type}/{name}/{version}/files`** — ``client.packages.listPackageFiles(owner: String, `type`: String, name: String, version: String): IO[GiteaError, Chunk[contract.PackageFile]]``
+
+Gets all files of a package.
 
 - `owner` (path, required, string): owner of the package
 - `type` (path, required, string): type of the package
@@ -1651,6 +1955,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `issueSearchIssues`
 
 **GET `/repos/issues/search`** — ``client.issues.issueSearchIssues(state: Option[contract.IssueSearchState] = None, labels: Option[String] = None, milestones: Option[String] = None, q: Option[String] = None, `type`: Option[contract.IssueSearchType] = None, since: Option[Instant] = None, before: Option[Instant] = None, assigned: Option[Boolean] = None, created: Option[Boolean] = None, mentioned: Option[Boolean] = None, reviewRequested: Option[Boolean] = None, reviewed: Option[Boolean] = None, owner: Option[String] = None, createdBy: Option[String] = None, team: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Issue]]``
+
+Search for issues across the repositories that the user has access to.
 
 - `state` (query, optional, `contract.IssueSearchState`): State of the issue
 - `labels` (query, optional, string): Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent labels are discarded.
@@ -1677,6 +1983,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/repos/{owner}/{repo}/issues/comments/{id}/assets`** — ``client.issues.issueListIssueCommentAttachments(owner: String, repo: String, id: Long): IO[GiteaError, Chunk[contract.Attachment]]``
 
+List comment's attachments.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the comment
@@ -1686,6 +1994,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `issueGetIssueCommentAttachment`
 
 **GET `/repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`** — ``client.issues.issueGetIssueCommentAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, contract.Attachment]``
+
+Get a comment attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1698,6 +2008,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`** — ``client.issues.issueDeleteIssueCommentAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]``
 
+Delete a comment attachment.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the comment
@@ -1709,6 +2021,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `issueEditIssueCommentAttachment`
 
 **PATCH `/repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`** — ``client.issues.issueEditIssueCommentAttachment(owner: String, repo: String, id: Long, attachmentId: Long, body: contract.EditAttachmentOptions): IO[GiteaError, contract.Attachment]``
+
+Edit a comment attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1724,6 +2038,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **GET `/repos/{owner}/{repo}/issues/{index}/assets`** — ``client.issues.issueListIssueAttachments(owner: String, repo: String, index: Long): IO[GiteaError, Chunk[contract.Attachment]]``
 
+List issue's attachments.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `index` (path, required, integer): index of the issue
@@ -1733,6 +2049,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `issueGetIssueAttachment`
 
 **GET `/repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`** — ``client.issues.issueGetIssueAttachment(owner: String, repo: String, index: Long, attachmentId: Long): IO[GiteaError, contract.Attachment]``
+
+Get an issue attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1745,6 +2063,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`** — ``client.issues.issueDeleteIssueAttachment(owner: String, repo: String, index: Long, attachmentId: Long): IO[GiteaError, Unit]``
 
+Delete an issue attachment.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `index` (path, required, integer): index of the issue
@@ -1756,6 +2076,8 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 ### `issueEditIssueAttachment`
 
 **PATCH `/repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`** — ``client.issues.issueEditIssueAttachment(owner: String, repo: String, index: Long, attachmentId: Long, body: contract.EditAttachmentOptions): IO[GiteaError, contract.Attachment]``
+
+Edit an issue attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1771,7 +2093,7 @@ Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerre
 
 **DELETE `/repos/{owner}/{repo}/issues/{index}/comments/{id}`** — ``client.issues.issueDeleteCommentDeprecated(owner: String, repo: String, index: Int, id: Long): IO[GiteaError, Unit]``
 
-Deprecated in Gitea's API.
+Delete a comment. Deprecated in Gitea's API.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1785,7 +2107,7 @@ Deprecated in Gitea's API.
 
 **PATCH `/repos/{owner}/{repo}/issues/{index}/comments/{id}`** — ``client.issues.issueEditCommentDeprecated(owner: String, repo: String, index: Int, id: Long, body: contract.EditIssueCommentOption): IO[GiteaError, Option[contract.Comment]]``
 
-Deprecated in Gitea's API.
+Edit a comment. `None` when the server answers 204 with no body; `Some` for 200. Deprecated in Gitea's API.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1801,6 +2123,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/issues/{index}/timeline`** — ``client.issues.issueGetCommentsAndTimeline(owner: String, repo: String, index: Long, since: Option[Instant] = None, page: Option[Int] = None, limit: Option[Int] = None, before: Option[Instant] = None): IO[GiteaError, Chunk[contract.TimelineComment]]``
 
+List all comments and events on an issue.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `index` (path, required, integer): index of the issue
@@ -1814,6 +2138,8 @@ Deprecated in Gitea's API.
 ### `issueCreateIssueCommentAttachment`
 
 **POST `/repos/{owner}/{repo}/issues/comments/{id}/assets`** — ``client.issues.createCommentAttachment(owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]``
+
+Create a comment attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1831,6 +2157,8 @@ Deprecated in Gitea's API.
 ### `issueCreateIssueAttachment`
 
 **POST `/repos/{owner}/{repo}/issues/{index}/assets`** — ``client.issues.createIssueAttachment(owner: String, repo: String, index: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]``
+
+Create an issue attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1850,6 +2178,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/migrate`** — ``client.repos.repoMigrate(body: contract.MigrateRepoOptions): IO[GiteaError, contract.Repository]``
 
+Migrate a remote git repository.
+
 - `body` (body, required, `contract.MigrateRepoOptions`)
 - HTTP 201: `#/responses/Repository`
 - HTTP 403: `#/responses/forbidden`
@@ -1859,6 +2189,8 @@ Deprecated in Gitea's API.
 ### `repoSearch`
 
 **GET `/repos/search`** — ``client.repos.repoSearch(q: Option[String] = None, topic: Option[Boolean] = None, includeDesc: Option[Boolean] = None, uid: Option[Long] = None, priorityOwnerId: Option[Long] = None, teamId: Option[Long] = None, starredBy: Option[Long] = None, `private`: Option[Boolean] = None, isPrivate: Option[Boolean] = None, template: Option[Boolean] = None, archived: Option[Boolean] = None, mode: Option[String] = None, exclusive: Option[Boolean] = None, sort: Option[String] = None, order: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, contract.SearchResults]``
+
+Search for repositories.
 
 - `q` (query, optional, string): keyword
 - `topic` (query, optional, boolean): Limit search to repositories with keyword as topic
@@ -1884,6 +2216,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/activities/feeds`** — ``client.repos.repoListActivityFeeds(owner: String, repo: String, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
 
+List a repository's activity feeds.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `date` (query, optional, string): the date of the activities to be found
@@ -1896,6 +2230,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/avatar`** — ``client.repos.repoUpdateAvatar(owner: String, repo: String, body: contract.UpdateRepoAvatarOption): IO[GiteaError, Unit]``
 
+Update avatar.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.UpdateRepoAvatarOption`)
@@ -1906,6 +2242,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/avatar`** — ``client.repos.repoDeleteAvatar(owner: String, repo: String): IO[GiteaError, Unit]``
 
+Delete avatar.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 204: `#/responses/empty`
@@ -1914,6 +2252,8 @@ Deprecated in Gitea's API.
 ### `repoAddCollaborator`
 
 **PUT `/repos/{owner}/{repo}/collaborators/{collaborator}`** — ``client.repos.repoAddCollaborator(owner: String, repo: String, collaborator: String, body: contract.AddCollaboratorOption): IO[GiteaError, Unit]``
+
+Add or Update a collaborator to a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1928,6 +2268,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/collaborators/{collaborator}`** — ``client.repos.repoDeleteCollaborator(owner: String, repo: String, collaborator: String): IO[GiteaError, Unit]``
 
+Delete a collaborator from a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `collaborator` (path, required, string): username of the collaborator to delete
@@ -1938,6 +2280,8 @@ Deprecated in Gitea's API.
 ### `repoGetAllCommits`
 
 **GET `/repos/{owner}/{repo}/commits`** — ``client.repos.repoGetAllCommits(owner: String, repo: String, sha: Option[String] = None, path: Option[String] = None, since: Option[Instant] = None, until: Option[Instant] = None, stat: Option[Boolean] = None, verification: Option[Boolean] = None, files: Option[Boolean] = None, page: Option[Int] = None, limit: Option[Int] = None, not: Option[String] = None): IO[GiteaError, Chunk[contract.Commit]]``
+
+Get a list of all commits from a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1959,6 +2303,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/compare/{basehead}`** — ``client.repos.repoCompareDiff(owner: String, repo: String, basehead: String, output: Option[contract.CompareOutput] = None): IO[GiteaError, Either[contract.Compare, String]]``
 
+Get commit comparison information. Returns `Left` (`contract.Compare`) when `output` is `None`, or `Right` (raw diff/patch) when set.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `basehead` (path, required, string): compare two refs as `base...head` (or `base..head`); refs may be branches, tags, full or short SHAs (including branch names that contain slashes), optionally with a `^` or `~N` revision suffix.
@@ -1970,6 +2316,8 @@ Deprecated in Gitea's API.
 ### `repoChangeFiles`
 
 **POST `/repos/{owner}/{repo}/contents`** — ``client.repos.repoChangeFiles(owner: String, repo: String, body: contract.ChangeFilesOptions): IO[GiteaError, contract.FilesResponse]``
+
+Modify multiple files in a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -1984,6 +2332,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/contents-ext/{filepath}`** — ``client.repos.repoGetContentsExt(owner: String, repo: String, filepath: String, ref: Option[String] = None, includes: Option[String] = None): IO[GiteaError, contract.ContentsExtResponse]``
 
+The extended "contents" API, to get file metadata and/or content, or list a directory.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `filepath` (path, required, string): path of the dir, file, symlink or submodule in the repo. Swagger requires path parameter to be "required", you can leave it empty or pass a single dot (".") to get the root directory.
@@ -1995,6 +2345,8 @@ Deprecated in Gitea's API.
 ### `repoUpdateFile`
 
 **PUT `/repos/{owner}/{repo}/contents/{filepath}`** — ``client.repos.repoUpdateFile(owner: String, repo: String, filepath: String, body: contract.UpdateFileOptions): IO[GiteaError, contract.FileResponse]``
+
+Update a file in a repository if SHA is set, or create the file if SHA is not set.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2011,6 +2363,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/contents/{filepath}`** — ``client.repos.repoCreateFile(owner: String, repo: String, filepath: String, body: contract.CreateFileOptions): IO[GiteaError, contract.FileResponse]``
 
+Create a file in a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `filepath` (path, required, string): path of the file to create
@@ -2024,6 +2378,8 @@ Deprecated in Gitea's API.
 ### `repoDeleteFile`
 
 **DELETE `/repos/{owner}/{repo}/contents/{filepath}`** — ``client.repos.repoDeleteFile(owner: String, repo: String, filepath: String, body: contract.DeleteFileOptions): IO[GiteaError, contract.FileDeleteResponse]``
+
+Delete a file in a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2040,6 +2396,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/diffpatch`** — ``client.repos.repoApplyDiffPatch(owner: String, repo: String, body: contract.ApplyDiffPatchFileOptions): IO[GiteaError, contract.FileResponse]``
 
+Apply diff patch to repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.ApplyDiffPatchFileOptions`)
@@ -2050,6 +2408,8 @@ Deprecated in Gitea's API.
 ### `repoGetEditorConfig`
 
 **GET `/repos/{owner}/{repo}/editorconfig/{filepath}`** — ``client.repos.repoGetEditorConfig(owner: String, repo: String, filepath: String, ref: Option[String] = None): IO[GiteaError, String]``
+
+Get the EditorConfig definitions of a file in a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2062,6 +2422,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/file-contents`** — ``client.repos.repoGetFileContents(owner: String, repo: String, ref: Option[String] = None, body: String): IO[GiteaError, Chunk[contract.ContentsResponse]]``
 
+Get the metadata and contents of requested files.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `ref` (query, optional, string): The name of the commit/branch/tag. Default to the repository’s default branch.
@@ -2072,6 +2434,8 @@ Deprecated in Gitea's API.
 ### `repoGetFileContentsPost`
 
 **POST `/repos/{owner}/{repo}/file-contents`** — ``client.repos.repoGetFileContentsPost(owner: String, repo: String, body: contract.GetFilesOptions, ref: Option[String] = None): IO[GiteaError, Chunk[contract.ContentsResponse]]``
+
+Get the metadata and contents of requested files.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2084,6 +2448,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/forks`** — ``client.repos.listForks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
+List a repository's forks.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -2094,6 +2460,8 @@ Deprecated in Gitea's API.
 ### `repoListHooks`
 
 **GET `/repos/{owner}/{repo}/hooks`** — ``client.repos.repoListHooks(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Hook]]``
+
+List the hooks in a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2106,6 +2474,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/hooks`** — ``client.repos.repoCreateHook(owner: String, repo: String, body: contract.CreateHookOption): IO[GiteaError, contract.Hook]``
 
+Create a hook.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.CreateHookOption`)
@@ -2115,6 +2485,8 @@ Deprecated in Gitea's API.
 ### `repoGetHook`
 
 **GET `/repos/{owner}/{repo}/hooks/{id}`** — ``client.repos.repoGetHook(owner: String, repo: String, id: Long): IO[GiteaError, contract.Hook]``
+
+Get a hook.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2126,6 +2498,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/hooks/{id}`** — ``client.repos.repoDeleteHook(owner: String, repo: String, id: Long): IO[GiteaError, Unit]``
 
+Delete a hook in a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the hook to delete
@@ -2135,6 +2509,8 @@ Deprecated in Gitea's API.
 ### `repoEditHook`
 
 **PATCH `/repos/{owner}/{repo}/hooks/{id}`** — ``client.repos.repoEditHook(owner: String, repo: String, id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]``
+
+Edit a hook in a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2147,6 +2523,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/hooks/{id}/tests`** — ``client.repos.repoTestHook(owner: String, repo: String, id: Long, ref: Option[String] = None): IO[GiteaError, Unit]``
 
+Test a push webhook.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the hook to test
@@ -2158,6 +2536,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/issue_config`** — ``client.repos.repoGetIssueConfig(owner: String, repo: String): IO[GiteaError, contract.IssueConfig]``
 
+Returns the issue config for a repo.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 200: `#/responses/RepoIssueConfig`
@@ -2166,6 +2546,8 @@ Deprecated in Gitea's API.
 ### `repoValidateIssueConfig`
 
 **GET `/repos/{owner}/{repo}/issue_config/validate`** — ``client.repos.repoValidateIssueConfig(owner: String, repo: String): IO[GiteaError, contract.IssueConfigValidation]``
+
+Returns the validation information for a issue config.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2176,6 +2558,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/issue_templates`** — ``client.repos.repoGetIssueTemplates(owner: String, repo: String): IO[GiteaError, Chunk[contract.IssueTemplate]]``
 
+Get available issue templates for a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 200: `#/responses/IssueTemplates`
@@ -2184,6 +2568,8 @@ Deprecated in Gitea's API.
 ### `repoListKeys`
 
 **GET `/repos/{owner}/{repo}/keys`** — ``client.repos.repoListKeys(owner: String, repo: String, keyId: Option[Int] = None, fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.DeployKey]]``
+
+List a repository's keys.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2198,6 +2584,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/keys`** — ``client.repos.repoCreateKey(owner: String, repo: String, body: contract.CreateKeyOption): IO[GiteaError, contract.DeployKey]``
 
+Add a key to a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.CreateKeyOption`)
@@ -2209,6 +2597,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/keys/{id}`** — ``client.repos.repoGetKey(owner: String, repo: String, id: Long): IO[GiteaError, contract.DeployKey]``
 
+Get a repository's key by id.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the key to get
@@ -2218,6 +2608,8 @@ Deprecated in Gitea's API.
 ### `repoDeleteKey`
 
 **DELETE `/repos/{owner}/{repo}/keys/{id}`** — ``client.repos.repoDeleteKey(owner: String, repo: String, id: Long): IO[GiteaError, Unit]``
+
+Delete a key from a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2230,6 +2622,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/labels`** — ``client.repos.issueListLabels(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Label]]``
 
+Get all of a repository's labels.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -2240,6 +2634,8 @@ Deprecated in Gitea's API.
 ### `issueCreateLabel`
 
 **POST `/repos/{owner}/{repo}/labels`** — ``client.repos.issueCreateLabel(owner: String, repo: String, body: contract.CreateLabelOption): IO[GiteaError, contract.Label]``
+
+Create a label.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2252,6 +2648,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/labels/{id}`** — ``client.repos.issueGetLabel(owner: String, repo: String, id: Long): IO[GiteaError, contract.Label]``
 
+Get a single label.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the label to get
@@ -2262,6 +2660,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/labels/{id}`** — ``client.repos.issueDeleteLabel(owner: String, repo: String, id: Long): IO[GiteaError, Unit]``
 
+Delete a label.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the label to delete
@@ -2271,6 +2671,8 @@ Deprecated in Gitea's API.
 ### `issueEditLabel`
 
 **PATCH `/repos/{owner}/{repo}/labels/{id}`** — ``client.repos.issueEditLabel(owner: String, repo: String, id: Long, body: contract.EditLabelOption): IO[GiteaError, contract.Label]``
+
+Update a label.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2284,6 +2686,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/licenses`** — ``client.repos.repoGetLicenses(owner: String, repo: String): IO[GiteaError, Chunk[String]]``
 
+Get repo licenses.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 200: `#/responses/LicensesList`
@@ -2292,6 +2696,8 @@ Deprecated in Gitea's API.
 ### `repoMergeUpstream`
 
 **POST `/repos/{owner}/{repo}/merge-upstream`** — ``client.repos.repoMergeUpstream(owner: String, repo: String, body: contract.MergeUpstreamRequest): IO[GiteaError, contract.MergeUpstreamResponse]``
+
+Merge a branch from upstream.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2303,6 +2709,8 @@ Deprecated in Gitea's API.
 ### `issueGetMilestonesList`
 
 **GET `/repos/{owner}/{repo}/milestones`** — ``client.repos.issueGetMilestonesList(owner: String, repo: String, state: Option[String] = None, name: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Milestone]]``
+
+Get all of a repository's opened milestones.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2317,6 +2725,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/milestones`** — ``client.repos.issueCreateMilestone(owner: String, repo: String, body: contract.CreateMilestoneOption): IO[GiteaError, contract.Milestone]``
 
+Create a milestone.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.CreateMilestoneOption`)
@@ -2326,6 +2736,8 @@ Deprecated in Gitea's API.
 ### `issueGetMilestone`
 
 **GET `/repos/{owner}/{repo}/milestones/{id}`** — ``client.repos.issueGetMilestone(owner: String, repo: String, id: String): IO[GiteaError, contract.Milestone]``
+
+Get a milestone.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2337,6 +2749,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/milestones/{id}`** — ``client.repos.issueDeleteMilestone(owner: String, repo: String, id: String): IO[GiteaError, Unit]``
 
+Delete a milestone.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, string): the milestone to delete, identified by ID and if not available by name
@@ -2346,6 +2760,8 @@ Deprecated in Gitea's API.
 ### `issueEditMilestone`
 
 **PATCH `/repos/{owner}/{repo}/milestones/{id}`** — ``client.repos.issueEditMilestone(owner: String, repo: String, id: String, body: contract.EditMilestoneOption): IO[GiteaError, contract.Milestone]``
+
+Update a milestone.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2358,6 +2774,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/mirror-sync`** — ``client.repos.repoMirrorSync(owner: String, repo: String): IO[GiteaError, Unit]``
 
+Sync a mirrored repository.
+
 - `owner` (path, required, string): owner of the repo to sync
 - `repo` (path, required, string): name of the repo to sync
 - HTTP 200: `#/responses/empty`
@@ -2367,6 +2785,8 @@ Deprecated in Gitea's API.
 ### `repoListPushMirrors`
 
 **GET `/repos/{owner}/{repo}/push_mirrors`** — ``client.repos.repoListPushMirrors(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.PushMirror]]``
+
+Get all push mirrors of the repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2381,6 +2801,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/push_mirrors`** — ``client.repos.repoAddPushMirror(owner: String, repo: String, body: contract.CreatePushMirrorOption): IO[GiteaError, contract.PushMirror]``
 
+add a push mirror to the repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.CreatePushMirrorOption`)
@@ -2392,6 +2814,8 @@ Deprecated in Gitea's API.
 ### `repoPushMirrorSync`
 
 **POST `/repos/{owner}/{repo}/push_mirrors-sync`** — ``client.repos.repoPushMirrorSync(owner: String, repo: String): IO[GiteaError, Unit]``
+
+Sync all push mirrored repository.
 
 - `owner` (path, required, string): owner of the repo to sync
 - `repo` (path, required, string): name of the repo to sync
@@ -2405,6 +2829,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/push_mirrors/{name}`** — ``client.repos.repoGetPushMirrorByRemoteName(owner: String, repo: String, name: String): IO[GiteaError, contract.PushMirror]``
 
+Get push mirror of the repository by remoteName.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `name` (path, required, string): remote name of push mirror
@@ -2417,6 +2843,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/push_mirrors/{name}`** — ``client.repos.repoDeletePushMirror(owner: String, repo: String, name: String): IO[GiteaError, Unit]``
 
+deletes a push mirror from a repository by remoteName.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `name` (path, required, string): remote name of the pushMirror
@@ -2428,6 +2856,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/signing-key.pub`** — ``client.repos.repoSigningKeySSH(owner: String, repo: String): IO[GiteaError, String]``
 
+Get signing-key.pub for given repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 200: `type:string`
@@ -2435,6 +2865,8 @@ Deprecated in Gitea's API.
 ### `userCurrentCheckSubscription`
 
 **GET `/repos/{owner}/{repo}/subscription`** — ``client.repos.userCurrentCheckSubscription(owner: String, repo: String): IO[GiteaError, contract.WatchInfo]``
+
+Check if the current user is watching a repo.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2444,6 +2876,8 @@ Deprecated in Gitea's API.
 ### `userCurrentPutSubscription`
 
 **PUT `/repos/{owner}/{repo}/subscription`** — ``client.repos.userCurrentPutSubscription(owner: String, repo: String): IO[GiteaError, contract.WatchInfo]``
+
+Watch a repo.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2455,6 +2889,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/subscription`** — ``client.repos.userCurrentDeleteSubscription(owner: String, repo: String): IO[GiteaError, Unit]``
 
+Unwatch a repo.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - HTTP 204: `#/responses/empty`
@@ -2463,6 +2899,8 @@ Deprecated in Gitea's API.
 ### `repoCreateTag`
 
 **POST `/repos/{owner}/{repo}/tags`** — ``client.repos.repoCreateTag(owner: String, repo: String, body: contract.CreateTagOption): IO[GiteaError, contract.Tag]``
+
+Create a new git tag in a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2478,6 +2916,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/tags/{tag}`** — ``client.repos.repoDeleteTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit]``
 
+Delete a repository's tag by name.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `tag` (path, required, string): name of tag to delete
@@ -2492,6 +2932,8 @@ Deprecated in Gitea's API.
 
 **PUT `/repos/{owner}/{repo}/teams/{team}`** — ``client.repos.repoAddTeam(owner: String, repo: String, team: String): IO[GiteaError, Unit]``
 
+Add a team to a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `team` (path, required, string): team name
@@ -2505,6 +2947,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/teams/{team}`** — ``client.repos.repoDeleteTeam(owner: String, repo: String, team: String): IO[GiteaError, Unit]``
 
+Delete a team from a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `team` (path, required, string): team name
@@ -2517,6 +2961,8 @@ Deprecated in Gitea's API.
 ### `repoTrackedTimes`
 
 **GET `/repos/{owner}/{repo}/times`** — ``client.repos.repoTrackedTimes(owner: String, repo: String, user: Option[String] = None, since: Option[Instant] = None, before: Option[Instant] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
+
+List a repo's tracked times.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2534,7 +2980,7 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/times/{user}`** — ``client.repos.userTrackedTimes(owner: String, repo: String, user: String): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
-Deprecated in Gitea's API.
+List a user's tracked times in a repo. Deprecated in Gitea's API.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2548,6 +2994,8 @@ Deprecated in Gitea's API.
 
 **PUT `/repos/{owner}/{repo}/topics`** — ``client.repos.repoUpdateTopics(owner: String, repo: String, body: contract.RepoTopicOptions): IO[GiteaError, Unit]``
 
+Replace list of topics for a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.RepoTopicOptions`)
@@ -2558,6 +3006,8 @@ Deprecated in Gitea's API.
 ### `repoAddTopic`
 
 **PUT `/repos/{owner}/{repo}/topics/{topic}`** — ``client.repos.repoAddTopic(owner: String, repo: String, topic: String): IO[GiteaError, Unit]``
+
+Add a topic to a repository.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2570,6 +3020,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/topics/{topic}`** — ``client.repos.repoDeleteTopic(owner: String, repo: String, topic: String): IO[GiteaError, Unit]``
 
+Delete a topic from a repository.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `topic` (path, required, string): name of the topic to delete
@@ -2580,6 +3032,8 @@ Deprecated in Gitea's API.
 ### `repoCreateWikiPage`
 
 **POST `/repos/{owner}/{repo}/wiki/new`** — ``client.repos.repoCreateWikiPage(owner: String, repo: String, body: contract.CreateWikiPageOptions): IO[GiteaError, contract.WikiPage]``
+
+Create a wiki page.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2594,6 +3048,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/wiki/page/{pageName}`** — ``client.repos.repoGetWikiPage(owner: String, repo: String, pageName: String): IO[GiteaError, contract.WikiPage]``
 
+Get a wiki page.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `pageName` (path, required, string): name of the page
@@ -2603,6 +3059,8 @@ Deprecated in Gitea's API.
 ### `repoDeleteWikiPage`
 
 **DELETE `/repos/{owner}/{repo}/wiki/page/{pageName}`** — ``client.repos.repoDeleteWikiPage(owner: String, repo: String, pageName: String): IO[GiteaError, Unit]``
+
+Delete a wiki page.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2615,6 +3073,8 @@ Deprecated in Gitea's API.
 ### `repoEditWikiPage`
 
 **PATCH `/repos/{owner}/{repo}/wiki/page/{pageName}`** — ``client.repos.repoEditWikiPage(owner: String, repo: String, pageName: String, body: contract.CreateWikiPageOptions): IO[GiteaError, contract.WikiPage]``
+
+Edit a wiki page.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2630,6 +3090,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/wiki/pages`** — ``client.repos.repoGetWikiPages(owner: String, repo: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.WikiPageMetaData]]``
 
+Get all wiki pages.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -2641,6 +3103,8 @@ Deprecated in Gitea's API.
 
 **GET `/repos/{owner}/{repo}/wiki/revisions/{pageName}`** — ``client.repos.repoGetWikiPageRevisions(owner: String, repo: String, pageName: String, page: Option[Int] = None): IO[GiteaError, contract.WikiCommitList]``
 
+Get revisions of a wiki page.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `pageName` (path, required, string): name of the page
@@ -2651,6 +3115,8 @@ Deprecated in Gitea's API.
 ### `generateRepo`
 
 **POST `/repos/{template_owner}/{template_repo}/generate`** — ``client.repos.generateRepo(templateOwner: String, templateRepo: String, body: contract.GenerateRepoOption): IO[GiteaError, contract.Repository]``
+
+Create a repository using a template.
 
 - `template_owner` (path, required, string): owner of the template repository
 - `template_repo` (path, required, string): name of the template repository
@@ -2667,6 +3133,8 @@ Deprecated in Gitea's API.
 
 **POST `/repos/{owner}/{repo}/releases`** — ``client.releases.repoCreateRelease(owner: String, repo: String, body: contract.CreateReleaseOption): IO[GiteaError, contract.Release]``
 
+Create a release.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `body` (body, required, `contract.CreateReleaseOption`)
@@ -2679,6 +3147,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/releases/tags/{tag}`** — ``client.releases.repoDeleteReleaseByTag(owner: String, repo: String, tag: String): IO[GiteaError, Unit]``
 
+Delete a release by tag name.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `tag` (path, required, string): tag name of the release to delete
@@ -2689,6 +3159,8 @@ Deprecated in Gitea's API.
 ### `repoDeleteRelease`
 
 **DELETE `/repos/{owner}/{repo}/releases/{id}`** — ``client.releases.repoDeleteRelease(owner: String, repo: String, id: Long): IO[GiteaError, Unit]``
+
+Delete a release.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2701,6 +3173,8 @@ Deprecated in Gitea's API.
 
 **PATCH `/repos/{owner}/{repo}/releases/{id}`** — ``client.releases.repoEditRelease(owner: String, repo: String, id: Long, body: contract.EditReleaseOption): IO[GiteaError, contract.Release]``
 
+Update a release.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the release to edit
@@ -2712,6 +3186,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`** — ``client.releases.repoDeleteReleaseAttachment(owner: String, repo: String, id: Long, attachmentId: Long): IO[GiteaError, Unit]``
 
+Delete a release attachment.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `id` (path, required, integer): id of the release
@@ -2722,6 +3198,8 @@ Deprecated in Gitea's API.
 ### `repoEditReleaseAttachment`
 
 **PATCH `/repos/{owner}/{repo}/releases/{id}/assets/{attachment_id}`** — ``client.releases.repoEditReleaseAttachment(owner: String, repo: String, id: Long, attachmentId: Long, body: contract.EditAttachmentOptions): IO[GiteaError, contract.Attachment]``
+
+Edit a release attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2735,6 +3213,8 @@ Deprecated in Gitea's API.
 ### `repoCreateReleaseAttachment`
 
 **POST `/repos/{owner}/{repo}/releases/{id}/assets`** — ``client.releases.createAttachment(owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None): IO[GiteaError, contract.Attachment]``
+
+Create a release attachment.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2752,6 +3232,8 @@ Deprecated in Gitea's API.
 
 **GET `/teams/{id}`** — ``client.teams.orgGetTeam(id: Long): IO[GiteaError, contract.Team]``
 
+Get a team.
+
 - `id` (path, required, integer): id of the team to get
 - HTTP 200: `#/responses/Team`
 - HTTP 404: `#/responses/notFound`
@@ -2759,6 +3241,8 @@ Deprecated in Gitea's API.
 ### `orgDeleteTeam`
 
 **DELETE `/teams/{id}`** — ``client.teams.orgDeleteTeam(id: Long): IO[GiteaError, Unit]``
+
+Delete a team.
 
 - `id` (path, required, integer): id of the team to delete
 - HTTP 204: `description: team deleted`
@@ -2768,6 +3252,8 @@ Deprecated in Gitea's API.
 
 **PATCH `/teams/{id}`** — ``client.teams.orgEditTeam(id: Int, body: contract.EditTeamOption): IO[GiteaError, contract.Team]``
 
+Edit a team.
+
 - `id` (path, required, integer): id of the team to edit
 - `body` (body, required, `contract.EditTeamOption`)
 - HTTP 200: `#/responses/Team`
@@ -2776,6 +3262,8 @@ Deprecated in Gitea's API.
 ### `orgListTeamActivityFeeds`
 
 **GET `/teams/{id}/activities/feeds`** — ``client.teams.orgListTeamActivityFeeds(id: Long, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
+
+List a team's activity feeds.
 
 - `id` (path, required, integer): id of the team
 - `date` (query, optional, string): the date of the activities to be found
@@ -2788,6 +3276,8 @@ Deprecated in Gitea's API.
 
 **GET `/teams/{id}/members`** — ``client.teams.orgListTeamMembers(id: Long, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
+List a team's members.
+
 - `id` (path, required, integer): id of the team
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2798,6 +3288,8 @@ Deprecated in Gitea's API.
 
 **GET `/teams/{id}/members/{username}`** — ``client.teams.orgListTeamMember(id: Long, username: String): IO[GiteaError, contract.User]``
 
+List a particular member of team.
+
 - `id` (path, required, integer): id of the team
 - `username` (path, required, string): username of the user whose data is to be listed
 - HTTP 200: `#/responses/User`
@@ -2806,6 +3298,8 @@ Deprecated in Gitea's API.
 ### `orgAddTeamMember`
 
 **PUT `/teams/{id}/members/{username}`** — ``client.teams.orgAddTeamMember(id: Long, username: String): IO[GiteaError, Unit]``
+
+Add a team member.
 
 - `id` (path, required, integer): id of the team
 - `username` (path, required, string): username of the user to add to a team
@@ -2817,6 +3311,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/teams/{id}/members/{username}`** — ``client.teams.orgRemoveTeamMember(id: Long, username: String): IO[GiteaError, Unit]``
 
+Remove a team member.
+
 - `id` (path, required, integer): id of the team
 - `username` (path, required, string): username of the user to remove from a team
 - HTTP 204: `#/responses/empty`
@@ -2825,6 +3321,8 @@ Deprecated in Gitea's API.
 ### `orgListTeamRepos`
 
 **GET `/teams/{id}/repos`** — ``client.teams.orgListTeamRepos(id: Long, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
+
+List a team's repos.
 
 - `id` (path, required, integer): id of the team
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -2836,6 +3334,8 @@ Deprecated in Gitea's API.
 
 **GET `/teams/{id}/repos/{org}/{repo}`** — ``client.teams.orgListTeamRepo(id: Long, org: String, repo: String): IO[GiteaError, contract.Repository]``
 
+List a particular repo of team.
+
 - `id` (path, required, integer): id of the team
 - `org` (path, required, string): organization that owns the repo to list
 - `repo` (path, required, string): name of the repo to list
@@ -2845,6 +3345,8 @@ Deprecated in Gitea's API.
 ### `orgAddTeamRepository`
 
 **PUT `/teams/{id}/repos/{org}/{repo}`** — ``client.teams.orgAddTeamRepository(id: Long, org: String, repo: String): IO[GiteaError, Unit]``
+
+Add a repository to a team.
 
 - `id` (path, required, integer): id of the team
 - `org` (path, required, string): organization that owns the repo to add
@@ -2856,6 +3358,8 @@ Deprecated in Gitea's API.
 ### `orgRemoveTeamRepository`
 
 **DELETE `/teams/{id}/repos/{org}/{repo}`** — ``client.teams.orgRemoveTeamRepository(id: Long, org: String, repo: String): IO[GiteaError, Unit]``
+
+Remove a repository from a team.
 
 - `id` (path, required, integer): id of the team
 - `org` (path, required, string): organization that owns the repo to remove
@@ -2870,6 +3374,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/applications/oauth2`** — ``client.users.userGetOauth2Application(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.OAuth2Application]]``
 
+List the authenticated user's oauth2 applications.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/OAuth2ApplicationList`
@@ -2877,6 +3383,8 @@ Deprecated in Gitea's API.
 ### `userCreateOAuth2Application`
 
 **POST `/user/applications/oauth2`** — ``client.users.userCreateOAuth2Application(body: contract.CreateOAuth2ApplicationOptions): IO[GiteaError, contract.OAuth2Application]``
+
+creates a new OAuth2 application.
 
 - `body` (body, required, `contract.CreateOAuth2ApplicationOptions`)
 - HTTP 201: `#/responses/OAuth2Application`
@@ -2886,6 +3394,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/applications/oauth2/{id}`** — ``client.users.userGetOAuth2Application(id: Long): IO[GiteaError, contract.OAuth2Application]``
 
+get an OAuth2 Application.
+
 - `id` (path, required, integer): Application ID to be found
 - HTTP 200: `#/responses/OAuth2Application`
 - HTTP 404: `#/responses/notFound`
@@ -2894,6 +3404,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/user/applications/oauth2/{id}`** — ``client.users.userDeleteOAuth2Application(id: Long): IO[GiteaError, Unit]``
 
+delete an OAuth2 Application.
+
 - `id` (path, required, integer): token to be deleted
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -2901,6 +3413,8 @@ Deprecated in Gitea's API.
 ### `userUpdateOAuth2Application`
 
 **PATCH `/user/applications/oauth2/{id}`** — ``client.users.userUpdateOAuth2Application(id: Long, body: contract.CreateOAuth2ApplicationOptions): IO[GiteaError, contract.OAuth2Application]``
+
+update an OAuth2 Application, this includes regenerating the client secret.
 
 - `id` (path, required, integer): application to be updated
 - `body` (body, required, `contract.CreateOAuth2ApplicationOptions`)
@@ -2912,6 +3426,8 @@ Deprecated in Gitea's API.
 
 **POST `/user/avatar`** — ``client.users.userUpdateAvatar(body: contract.UpdateUserAvatarOption): IO[GiteaError, Unit]``
 
+Update Avatar.
+
 - `body` (body, required, `contract.UpdateUserAvatarOption`)
 - HTTP 204: `#/responses/empty`
 
@@ -2919,11 +3435,15 @@ Deprecated in Gitea's API.
 
 **DELETE `/user/avatar`** — ``client.users.userDeleteAvatar(): IO[GiteaError, Unit]``
 
+Delete Avatar.
+
 - HTTP 204: `#/responses/empty`
 
 ### `userListBlocks`
 
 **GET `/user/blocks`** — ``client.users.userListBlocks(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
+
+List users blocked by the authenticated user.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2933,6 +3453,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/blocks/{username}`** — ``client.users.userCheckUserBlock(username: String): IO[GiteaError, Unit]``
 
+Check if a user is blocked by the authenticated user. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.
+
 - `username` (path, required, string): username of the user to check
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -2940,6 +3462,8 @@ Deprecated in Gitea's API.
 ### `userBlockUser`
 
 **PUT `/user/blocks/{username}`** — ``client.users.userBlockUser(username: String, note: Option[String] = None): IO[GiteaError, Unit]``
+
+Block a user.
 
 - `username` (path, required, string): username of the user to block
 - `note` (query, optional, string): optional note for the block
@@ -2951,6 +3475,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/user/blocks/{username}`** — ``client.users.userUnblockUser(username: String): IO[GiteaError, Unit]``
 
+Unblock a user.
+
 - `username` (path, required, string): username of the user to unblock
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -2960,11 +3486,15 @@ Deprecated in Gitea's API.
 
 **GET `/user/emails`** — ``client.users.userListEmails(): IO[GiteaError, Chunk[contract.Email]]``
 
+List the authenticated user's email addresses.
+
 - HTTP 200: `#/responses/EmailList`
 
 ### `userAddEmail`
 
 **POST `/user/emails`** — ``client.users.userAddEmail(body: contract.CreateEmailOption): IO[GiteaError, Chunk[contract.Email]]``
+
+Add email addresses.
 
 - `body` (body, required, `contract.CreateEmailOption`)
 - HTTP 201: `#/responses/EmailList`
@@ -2974,6 +3504,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/user/emails`** — ``client.users.userDeleteEmail(body: contract.DeleteEmailOption): IO[GiteaError, Unit]``
 
+Delete email addresses.
+
 - `body` (body, required, `contract.DeleteEmailOption`)
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -2981,6 +3513,8 @@ Deprecated in Gitea's API.
 ### `userCurrentListFollowers`
 
 **GET `/user/followers`** — ``client.users.userCurrentListFollowers(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
+
+List the authenticated user's followers.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -2990,6 +3524,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/following`** — ``client.users.userCurrentListFollowing(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.User]]``
 
+List the users that the authenticated user is following.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/UserList`
@@ -2998,6 +3534,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/following/{username}`** — ``client.users.userCurrentCheckFollowing(username: String): IO[GiteaError, Unit]``
 
+Check whether a user is followed by the authenticated user. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.
+
 - `username` (path, required, string): username of the user to check for authenticated followers
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -3005,6 +3543,8 @@ Deprecated in Gitea's API.
 ### `userCurrentPutFollow`
 
 **PUT `/user/following/{username}`** — ``client.users.userCurrentPutFollow(username: String): IO[GiteaError, Unit]``
+
+Follow a user.
 
 - `username` (path, required, string): username of the user to follow
 - HTTP 204: `#/responses/empty`
@@ -3015,6 +3555,8 @@ Deprecated in Gitea's API.
 
 **DELETE `/user/following/{username}`** — ``client.users.userCurrentDeleteFollow(username: String): IO[GiteaError, Unit]``
 
+Unfollow a user.
+
 - `username` (path, required, string): username of the user to unfollow
 - HTTP 204: `#/responses/empty`
 - HTTP 404: `#/responses/notFound`
@@ -3023,12 +3565,16 @@ Deprecated in Gitea's API.
 
 **GET `/user/gpg_key_token`** — ``client.users.getVerificationToken(): IO[GiteaError, String]``
 
+Get a Token to verify.
+
 - HTTP 200: `#/responses/string`
 - HTTP 404: `#/responses/notFound`
 
 ### `userVerifyGPGKey`
 
 **POST `/user/gpg_key_verify`** — ``client.users.userVerifyGPGKey(): IO[GiteaError, contract.GPGKey]``
+
+Verify a GPG key.
 
 - HTTP 201: `#/responses/GPGKey`
 - HTTP 404: `#/responses/notFound`
@@ -3038,6 +3584,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/gpg_keys`** — ``client.users.userCurrentListGPGKeys(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.GPGKey]]``
 
+List the authenticated user's GPG keys.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/GPGKeyList`
@@ -3045,6 +3593,8 @@ Deprecated in Gitea's API.
 ### `userCurrentPostGPGKey`
 
 **POST `/user/gpg_keys`** — ``client.users.userCurrentPostGPGKey(body: contract.CreateGPGKeyOption): IO[GiteaError, contract.GPGKey]``
+
+Create a GPG key.
 
 - `body` (body, required, `contract.CreateGPGKeyOption`, spec name `Form`)
 - HTTP 201: `#/responses/GPGKey`
@@ -3055,6 +3605,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/gpg_keys/{id}`** — ``client.users.userCurrentGetGPGKey(id: Long): IO[GiteaError, contract.GPGKey]``
 
+Get a GPG key.
+
 - `id` (path, required, integer): id of key to get
 - HTTP 200: `#/responses/GPGKey`
 - HTTP 404: `#/responses/notFound`
@@ -3062,6 +3614,8 @@ Deprecated in Gitea's API.
 ### `userCurrentDeleteGPGKey`
 
 **DELETE `/user/gpg_keys/{id}`** — ``client.users.userCurrentDeleteGPGKey(id: Long): IO[GiteaError, Unit]``
+
+Remove a GPG key.
 
 - `id` (path, required, integer): id of key to delete
 - HTTP 204: `#/responses/empty`
@@ -3072,6 +3626,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/hooks`** — ``client.users.userListHooks(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Hook]]``
 
+List the authenticated user's webhooks.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/HookList`
@@ -3080,12 +3636,16 @@ Deprecated in Gitea's API.
 
 **POST `/user/hooks`** — ``client.users.userCreateHook(body: contract.CreateHookOption): IO[GiteaError, contract.Hook]``
 
+Create a hook.
+
 - `body` (body, required, `contract.CreateHookOption`)
 - HTTP 201: `#/responses/Hook`
 
 ### `userGetHook`
 
 **GET `/user/hooks/{id}`** — ``client.users.userGetHook(id: Long): IO[GiteaError, contract.Hook]``
+
+Get a hook.
 
 - `id` (path, required, integer): id of the hook to get
 - HTTP 200: `#/responses/Hook`
@@ -3094,12 +3654,16 @@ Deprecated in Gitea's API.
 
 **DELETE `/user/hooks/{id}`** — ``client.users.userDeleteHook(id: Long): IO[GiteaError, Unit]``
 
+Delete a hook.
+
 - `id` (path, required, integer): id of the hook to delete
 - HTTP 204: `#/responses/empty`
 
 ### `userEditHook`
 
 **PATCH `/user/hooks/{id}`** — ``client.users.userEditHook(id: Long, body: contract.EditHookOption): IO[GiteaError, contract.Hook]``
+
+Update a hook.
 
 - `id` (path, required, integer): id of the hook to update
 - `body` (body, required, `contract.EditHookOption`)
@@ -3108,6 +3672,8 @@ Deprecated in Gitea's API.
 ### `userCurrentListKeys`
 
 **GET `/user/keys`** — ``client.users.userCurrentListKeys(fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.PublicKey]]``
+
+List the authenticated user's public keys.
 
 - `fingerprint` (query, optional, string): fingerprint of the key
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3118,6 +3684,8 @@ Deprecated in Gitea's API.
 
 **POST `/user/keys`** — ``client.users.userCurrentPostKey(body: contract.CreateKeyOption): IO[GiteaError, contract.PublicKey]``
 
+Create a public key.
+
 - `body` (body, required, `contract.CreateKeyOption`)
 - HTTP 201: `#/responses/PublicKey`
 - HTTP 422: `#/responses/validationError`
@@ -3126,6 +3694,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/keys/{id}`** — ``client.users.userCurrentGetKey(id: Long): IO[GiteaError, contract.PublicKey]``
 
+Get a public key.
+
 - `id` (path, required, integer): id of key to get
 - HTTP 200: `#/responses/PublicKey`
 - HTTP 404: `#/responses/notFound`
@@ -3133,6 +3703,8 @@ Deprecated in Gitea's API.
 ### `userCurrentDeleteKey`
 
 **DELETE `/user/keys/{id}`** — ``client.users.userCurrentDeleteKey(id: Long): IO[GiteaError, Unit]``
+
+Delete a public key.
 
 - `id` (path, required, integer): id of key to delete
 - HTTP 204: `#/responses/empty`
@@ -3143,6 +3715,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/orgs`** — ``client.users.orgListCurrentUserOrgs(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
+List the current user's organizations.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/OrganizationList`
@@ -3152,6 +3726,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/repos`** — ``client.users.userCurrentListRepos(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
+List the repos that the authenticated user owns.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/RepositoryList`
@@ -3160,11 +3736,15 @@ Deprecated in Gitea's API.
 
 **GET `/user/settings`** — ``client.users.getUserSettings(): IO[GiteaError, contract.UserSettings]``
 
+Get user settings.
+
 - HTTP 200: `#/responses/UserSettings`
 
 ### `updateUserSettings`
 
 **PATCH `/user/settings`** — ``client.users.updateUserSettings(body: contract.UserSettingsOptions): IO[GiteaError, contract.UserSettings]``
+
+Update user settings.
 
 - `body` (body, required, `contract.UserSettingsOptions`)
 - HTTP 200: `#/responses/UserSettings`
@@ -3172,6 +3752,8 @@ Deprecated in Gitea's API.
 ### `userCurrentListStarred`
 
 **GET `/user/starred`** — ``client.users.userCurrentListStarred(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
+
+The repos that the authenticated user has starred.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3181,6 +3763,8 @@ Deprecated in Gitea's API.
 ### `userCurrentCheckStarring`
 
 **GET `/user/starred/{owner}/{repo}`** — ``client.users.userCurrentCheckStarring(owner: String, repo: String): IO[GiteaError, Unit]``
+
+Whether the authenticated is starring the repo. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -3192,6 +3776,8 @@ Deprecated in Gitea's API.
 
 **PUT `/user/starred/{owner}/{repo}`** — ``client.users.userCurrentPutStar(owner: String, repo: String): IO[GiteaError, Unit]``
 
+Star the given repo.
+
 - `owner` (path, required, string): owner of the repo to star
 - `repo` (path, required, string): name of the repo to star
 - HTTP 204: `#/responses/empty`
@@ -3201,6 +3787,8 @@ Deprecated in Gitea's API.
 ### `userCurrentDeleteStar`
 
 **DELETE `/user/starred/{owner}/{repo}`** — ``client.users.userCurrentDeleteStar(owner: String, repo: String): IO[GiteaError, Unit]``
+
+Unstar the given repo.
 
 - `owner` (path, required, string): owner of the repo to unstar
 - `repo` (path, required, string): name of the repo to unstar
@@ -3212,6 +3800,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/subscriptions`** — ``client.users.userCurrentListSubscriptions(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
+List repositories watched by the authenticated user.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/RepositoryList`
@@ -3220,6 +3810,8 @@ Deprecated in Gitea's API.
 
 **GET `/user/teams`** — ``client.users.userListTeams(page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Team]]``
 
+List all the teams a user belongs to.
+
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
 - HTTP 200: `#/responses/TeamList`
@@ -3227,6 +3819,8 @@ Deprecated in Gitea's API.
 ### `userCurrentTrackedTimes`
 
 **GET `/user/times`** — ``client.users.userCurrentTrackedTimes(page: Option[Int] = None, limit: Option[Int] = None, since: Option[Instant] = None, before: Option[Instant] = None): IO[GiteaError, Chunk[contract.TrackedTime]]``
+
+List the current user's tracked times.
 
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3237,6 +3831,8 @@ Deprecated in Gitea's API.
 ### `userListActivityFeeds`
 
 **GET `/users/{username}/activities/feeds`** — ``client.users.userListActivityFeeds(username: String, onlyPerformedBy: Option[Boolean] = None, date: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Activity]]``
+
+List a user's activity feeds.
 
 - `username` (path, required, string): username of the user whose activity feeds are to be listed
 - `only-performed-by` (query, optional, boolean): if true, only show actions performed by the requested user
@@ -3250,6 +3846,8 @@ Deprecated in Gitea's API.
 
 **GET `/users/{username}/following/{target}`** — ``client.users.userCheckFollowing(username: String, target: String): IO[GiteaError, Unit]``
 
+Check if one user is following another user. Succeeds with `()` on 204 and fails with `GiteaError.NotFound` on 404.
+
 - `username` (path, required, string): username of the following user
 - `target` (path, required, string): username of the followed user
 - HTTP 204: `#/responses/empty`
@@ -3258,6 +3856,8 @@ Deprecated in Gitea's API.
 ### `userListGPGKeys`
 
 **GET `/users/{username}/gpg_keys`** — ``client.users.userListGPGKeys(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.GPGKey]]``
+
+List the given user's GPG keys.
 
 - `username` (path, required, string): username of the user whose GPG key list is to be obtained
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3269,6 +3869,8 @@ Deprecated in Gitea's API.
 
 **GET `/users/{username}/heatmap`** — ``client.users.userGetHeatmapData(username: String): IO[GiteaError, Chunk[contract.UserHeatmapData]]``
 
+Get a user's heatmap.
+
 - `username` (path, required, string): username of the user whose heatmap is to be obtained
 - HTTP 200: `#/responses/UserHeatmapData`
 - HTTP 404: `#/responses/notFound`
@@ -3276,6 +3878,8 @@ Deprecated in Gitea's API.
 ### `userListKeys`
 
 **GET `/users/{username}/keys`** — ``client.users.userListKeys(username: String, fingerprint: Option[String] = None, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.PublicKey]]``
+
+List the given user's public keys.
 
 - `username` (path, required, string): username of the user whose public keys are to be listed
 - `fingerprint` (query, optional, string): fingerprint of the key
@@ -3288,6 +3892,8 @@ Deprecated in Gitea's API.
 
 **GET `/users/{username}/orgs`** — ``client.users.orgListUserOrgs(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Organization]]``
 
+List a user's organizations.
+
 - `username` (path, required, string): username of the user whose organizations are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3298,6 +3904,8 @@ Deprecated in Gitea's API.
 
 **GET `/users/{username}/orgs/{org}/permissions`** — ``client.users.orgGetUserPermissions(username: String, org: String): IO[GiteaError, contract.OrganizationPermissions]``
 
+Get user permissions in organization.
+
 - `username` (path, required, string): username of the user whose permissions are to be obtained
 - `org` (path, required, string): name of the organization
 - HTTP 200: `#/responses/OrganizationPermissions`
@@ -3307,6 +3915,8 @@ Deprecated in Gitea's API.
 ### `userListStarred`
 
 **GET `/users/{username}/starred`** — ``client.users.userListStarred(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
+
+The repos that the given user has starred.
 
 - `username` (path, required, string): username of the user whose starred repos are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3319,6 +3929,8 @@ Deprecated in Gitea's API.
 
 **GET `/users/{username}/subscriptions`** — ``client.users.userListSubscriptions(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.Repository]]``
 
+List the repositories watched by a user.
+
 - `username` (path, required, string): username of the user whose watched repos are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
 - `limit` (query, optional, integer): page size of results
@@ -3328,6 +3940,8 @@ Deprecated in Gitea's API.
 ### `userGetTokens`
 
 **GET `/users/{username}/tokens`** — ``client.users.userGetTokens(username: String, page: Option[Int] = None, limit: Option[Int] = None): IO[GiteaError, Chunk[contract.AccessToken]]``
+
+List the authenticated user's access tokens.
 
 - `username` (path, required, string): username of to user whose access tokens are to be listed
 - `page` (query, optional, integer): page number of results to return (1-based)
@@ -3339,6 +3953,8 @@ Deprecated in Gitea's API.
 
 **POST `/users/{username}/tokens`** — ``client.users.userCreateToken(username: String, body: contract.CreateAccessTokenOption): IO[GiteaError, contract.AccessToken]``
 
+Create an access token.
+
 - `username` (path, required, string): username of the user whose token is to be created
 - `body` (body, required, `contract.CreateAccessTokenOption`)
 - HTTP 201: `#/responses/AccessToken`
@@ -3348,6 +3964,8 @@ Deprecated in Gitea's API.
 ### `userDeleteAccessToken`
 
 **DELETE `/users/{username}/tokens/{token}`** — ``client.users.userDeleteAccessToken(username: String, token: String): IO[GiteaError, Unit]``
+
+delete an access token.
 
 - `username` (path, required, string): username of the user whose token is to be deleted
 - `token` (path, required, string): token to be deleted, identified by ID and if not available by name

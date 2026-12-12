@@ -10,7 +10,7 @@ object GiteaConfigValidatedSpec extends ZIOSpecDefault:
   private val valid: GiteaConfig = GiteaConfig.withToken(uri"https://gitea.example/root", "token-secret")
 
   private val controlCharacterReason = "must not contain control characters"
-  private val latin1Reason = "must contain only ISO-8859-1 characters"
+  private val asciiReason = "must contain only printable US-ASCII characters"
 
   def spec =
     suite("GiteaConfig.validated")(
@@ -75,30 +75,58 @@ object GiteaConfigValidatedSpec extends ZIOSpecDefault:
 
         assertTrue(result == Left(invalid("otp", controlCharacterReason)))
       },
-      test("rejects a user agent and a one-time password outside ISO-8859-1, without quoting them") {
+      test("rejects a user agent and a one-time password outside printable US-ASCII, without quoting them") {
         val agent = valid.withUserAgent(Some("agent-\u4e2d")).validated
         val otp = valid.withOtp(Some("12\u4e2d34")).validated
 
         assertTrue(
-          agent == Left(invalid("userAgent", latin1Reason)),
-          otp == Left(invalid("otp", latin1Reason)),
-          !otp.left.toOption.exists(_.message.contains("12\u4e2d34"))
+          agent == Left(invalid("userAgent", asciiReason)),
+          otp == Left(invalid("otp", asciiReason)),
+          !otp.left.toOption.exists(err => err.message.contains("12\u4e2d34") || err.toString.contains("12\u4e2d34"))
         )
       },
-      test("accepts a basic password outside ISO-8859-1, because it is Base64-encoded") {
-        val config = valid.withAuth(Auth.Basic("octo", "pass-\u4e2d"))
+      test("accepts a basic password outside printable US-ASCII, because it is Base64-encoded") {
+        val unicodePassword = valid.withAuth(Auth.Basic("octo", "pass-\u4e2d"))
+        val latin1Password = valid.withAuth(Auth.Basic("octo", "pass-\u00e9"))
 
-        assertTrue(config.validated == Right(config))
+        assertTrue(
+          unicodePassword.validated == Right(unicodePassword),
+          latin1Password.validated == Right(latin1Password)
+        )
       },
-      test("rejects Token and OAuth2 outside ISO-8859-1 and Basic username containing a colon") {
+      test("rejects Token and OAuth2 outside printable US-ASCII and Basic username containing a colon") {
         val token = valid.withAuth(Auth.Token("tok-\u4e2d")).validated
         val oauth2 = valid.withAuth(Auth.OAuth2("tok-\u4e2d")).validated
         val basicColon = valid.withAuth(Auth.Basic("a:b", "pw")).validated
 
         assertTrue(
-          token == Left(invalid("auth.token", latin1Reason)),
-          oauth2 == Left(invalid("auth.token", latin1Reason)),
+          token == Left(invalid("auth.token", asciiReason)),
+          oauth2 == Left(invalid("auth.token", asciiReason)),
           basicColon == Left(invalid("auth.username", "must not contain ':'"))
+        )
+      },
+      test("rejects 0xA0..0xFF characters in token, otp, and userAgent without quoting them") {
+        val samples = List("\u00a0", "\u00e9", "\u00ff")
+        val cases = samples.flatMap { ch =>
+          val secret = s"val-$ch-secret"
+          List(
+            ("auth.token", secret, valid.withAuth(Auth.Token(secret)).validated),
+            ("auth.token", secret, valid.withAuth(Auth.OAuth2(secret)).validated),
+            ("otp", secret, valid.withOtp(Some(secret)).validated),
+            ("userAgent", secret, valid.withUserAgent(Some(secret)).validated)
+          )
+        }
+        val boundaryValid = valid
+          .withAuth(Auth.Token(" ~tok!"))
+          .withUserAgent(Some("agent/1.0~"))
+          .withOtp(Some("123456~"))
+
+        assertTrue(
+          cases.forall { case (field, secret, result) =>
+            result == Left(invalid(field, asciiReason)) &&
+            !result.left.toOption.exists(err => err.message.contains(secret) || err.toString.contains(secret))
+          },
+          boundaryValid.validated == Right(boundaryValid)
         )
       },
       test("Typesafe.settingKeys holds every Typesafe key except root") {

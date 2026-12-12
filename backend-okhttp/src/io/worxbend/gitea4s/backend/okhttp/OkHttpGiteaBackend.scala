@@ -75,6 +75,10 @@ object OkHttpGiteaBackend:
   def withToken(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withToken(baseUrl, token))
 
+  /** [[configured]] with `GiteaConfig.withOAuth2`; the client is owned the same way. */
+  def withOAuth2(baseUrl: Uri, token: String): ZLayer[Any, Throwable, GiteaClient] =
+    configured(GiteaConfig.withOAuth2(baseUrl, token))
+
   /** [[configured]] with `GiteaConfig.withBasic`; the client is owned the same way. */
   def withBasic(baseUrl: Uri, username: String, password: String): ZLayer[Any, Throwable, GiteaClient] =
     configured(GiteaConfig.withBasic(baseUrl, username, password))
@@ -164,7 +168,7 @@ object OkHttpGiteaBackend:
   private[okhttp] def ownedClient(config: GiteaConfig): OkHttpClient =
     val options = BackendOptions.Default
 
-    val builder = withGiteaSettings(OkHttpClient.Builder(), config)
+    val builder = withGiteaSettings(OkHttpClient.Builder(), validatedReadTimeoutMillis(config))
       .connectTimeout(options.connectionTimeout.toMillis, TimeUnit.MILLISECONDS)
       .callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
 
@@ -234,17 +238,17 @@ object OkHttpGiteaBackend:
 
     if readTimeoutMatches && !needsCallTimeout && !followsRedirects then client
     else
-      val builder = withGiteaSettings(client.newBuilder(), config)
+      val builder = withGiteaSettings(client.newBuilder(), readTimeoutMillis)
       (if needsCallTimeout then builder.callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS) else builder).build()
 
-  /** The read timeout from `config.timeout`, and no redirects followed by OkHttp itself.
+  /** The read timeout in milliseconds, and no redirects followed by OkHttp itself.
     *
     * Every client gitea4s sends through needs both; see [[ownedClient]] and
     * [[withRequestReadTimeout]] for why.
     */
-  private def withGiteaSettings(builder: OkHttpClient.Builder, config: GiteaConfig): OkHttpClient.Builder =
+  private def withGiteaSettings(builder: OkHttpClient.Builder, readTimeoutMillis: Long): OkHttpClient.Builder =
     builder
-      .readTimeout(validatedReadTimeoutMillis(config), TimeUnit.MILLISECONDS)
+      .readTimeout(readTimeoutMillis, TimeUnit.MILLISECONDS)
       .followRedirects(false)
       .followSslRedirects(false)
 
@@ -272,7 +276,7 @@ object OkHttpGiteaBackend:
     * published Scala API.
     */
   private[okhttp] def scopedOwnedClient(config: GiteaConfig): ZIO[Scope, Throwable, OkHttpClient] =
-    ZIO.acquireRelease(ZIO.attempt(ownedClient(config)))(client => ZIO.attemptBlocking(shutdown(client)).orDie)
+    ZIO.acquireRelease(ZIO.attemptBlocking(ownedClient(config)))(client => ZIO.attemptBlocking(shutdown(client)).orDie)
 
   /** OkHttp's documented shutdown, for a client nobody outside this layer holds:
     * cancel in-flight/queued calls, shut the dispatcher's executor down, and

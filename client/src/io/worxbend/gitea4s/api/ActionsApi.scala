@@ -19,10 +19,13 @@ import zio.{Chunk, IO}
   *
   * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
   * when they take `page` and `limit`.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait ActionsApi extends ActionsOperations:
 
   /** Downloads an artifact's zip archive, buffering the whole body in memory.
+    * `GET /repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip`.
     *
     * Gitea answers with a 302 redirect to blob storage, which the backend
     * follows; sttp drops the `Authorization` header on every redirect, so the
@@ -32,6 +35,10 @@ trait ActionsApi extends ActionsOperations:
     * followed, so that the one-time password is never replayed to another host,
     * and the effect fails with [[GiteaError.ServerError]] carrying status 302
     * and the response body.
+    *
+    * @param owner owner of the repository
+    * @param repo name of the repository
+    * @param artifactId ID of the artifact (`artifact_id` in the path)
     */
   def downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]]
 

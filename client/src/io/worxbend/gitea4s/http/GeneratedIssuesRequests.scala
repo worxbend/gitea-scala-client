@@ -13,6 +13,29 @@ import zio.json.*
   * sends nothing by itself; the client facades run it through the executor.
   */
 object GeneratedIssuesRequests:
+  /** Search for issues across the repositories that the user has access to. `GET /repos/issues/search`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param state State of the issue. Allowed values: `open`, `closed`, `all`.
+    * @param labels Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent
+    *   labels are discarded.
+    * @param milestones Comma-separated list of milestone names. Fetch only issues that have any of these milestones.
+    *   Non existent milestones are discarded.
+    * @param q Search string
+    * @param type Filter by issue type. Allowed values: `issues`, `pulls`.
+    * @param since Only show issues updated after the given time (RFC 3339 format)
+    * @param before Only show issues updated before the given time (RFC 3339 format)
+    * @param assigned Filter issues or pulls assigned to the authenticated user
+    * @param created Filter issues or pulls created by the authenticated user
+    * @param mentioned Filter issues or pulls mentioning the authenticated user
+    * @param reviewRequested Filter pull requests where the authenticated user's review was requested
+    * @param reviewed Filter pull requests reviewed by the authenticated user
+    * @param owner Filter by repository owner
+    * @param createdBy Only show items which were created by the given user
+    * @param team Filter by team (requires organization owner parameter)
+    * @param page Page number of results to return (1-based)
+    * @param limit Number of items per page
+    */
   def issueSearchIssues(
       config: GiteaConfig,
       state: Option[contract.IssueSearchState] = None,
@@ -60,6 +83,13 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Issue]](response, StatusCode.Ok)
     )
 
+  /** List comment's attachments. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    */
   def issueListIssueCommentAttachments(
       config: GiteaConfig,
       owner: String,
@@ -75,6 +105,14 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Attachment]](response, StatusCode.Ok)
     )
 
+  /** Get a comment attachment. `GET /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    * @param attachmentId id of the attachment to get
+    */
   def issueGetIssueCommentAttachment(
       config: GiteaConfig,
       owner: String,
@@ -91,6 +129,14 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode.Ok)
     )
 
+  /** Delete a comment attachment. `DELETE /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    * @param attachmentId id of the attachment to delete
+    */
   def issueDeleteIssueCommentAttachment(
       config: GiteaConfig,
       owner: String,
@@ -107,6 +153,14 @@ object GeneratedIssuesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit a comment attachment. `PATCH /repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param id id of the comment
+    * @param attachmentId id of the attachment to edit
+    */
   def issueEditIssueCommentAttachment(
       config: GiteaConfig,
       owner: String,
@@ -124,6 +178,13 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode.Created)
     )
 
+  /** List issue's attachments. `GET /repos/{owner}/{repo}/issues/{index}/assets`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    */
   def issueListIssueAttachments(
       config: GiteaConfig,
       owner: String,
@@ -139,6 +200,14 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Attachment]](response, StatusCode.Ok)
     )
 
+  /** Get an issue attachment. `GET /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param attachmentId id of the attachment to get
+    */
   def issueGetIssueAttachment(
       config: GiteaConfig,
       owner: String,
@@ -155,6 +224,14 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode.Ok)
     )
 
+  /** Delete an issue attachment. `DELETE /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param attachmentId id of the attachment to delete
+    */
   def issueDeleteIssueAttachment(
       config: GiteaConfig,
       owner: String,
@@ -171,6 +248,14 @@ object GeneratedIssuesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit an issue attachment. `PATCH /repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param attachmentId id of the attachment to edit
+    */
   def issueEditIssueAttachment(
       config: GiteaConfig,
       owner: String,
@@ -188,6 +273,14 @@ object GeneratedIssuesRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Attachment](response, StatusCode.Created)
     )
 
+  /** Delete a comment. `DELETE /repos/{owner}/{repo}/issues/{index}/comments/{id}`. Deprecated in Gitea's API.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index this parameter is ignored
+    * @param id id of comment to delete
+    */
   def issueDeleteCommentDeprecated(
       config: GiteaConfig,
       owner: String,
@@ -204,6 +297,15 @@ object GeneratedIssuesRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit a comment. `PATCH /repos/{owner}/{repo}/issues/{index}/comments/{id}`. `None` when the server answers 204
+    * with no body; `Some` for 200. Deprecated in Gitea's API.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index this parameter is ignored
+    * @param id id of the comment to edit
+    */
   def issueEditCommentDeprecated(
       config: GiteaConfig,
       owner: String,
@@ -225,6 +327,17 @@ object GeneratedIssuesRequests:
       )
     )
 
+  /** List all comments and events on an issue. `GET /repos/{owner}/{repo}/issues/{index}/timeline`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param index index of the issue
+    * @param since if provided, only comments updated since the specified time are returned.
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param before if provided, only comments updated before the provided time are returned.
+    */
   def issueGetCommentsAndTimeline(
       config: GiteaConfig,
       owner: String,

@@ -51,8 +51,11 @@ def artifact_files(data: dict, artifact: str, version: str) -> list[tuple[Path, 
     ]
 
 
-def _retry_delay(deadline: float) -> float:
-    return min(5, max(0, deadline - time.monotonic()))
+def _sleep_or_raise(deadline: float) -> None:
+    delay = min(5, max(0, deadline - time.monotonic()))
+    if delay <= 0:
+        raise
+    time.sleep(delay)
 
 
 def _download_with_retry(request: urllib.request.Request, deadline: float) -> bytes:
@@ -64,10 +67,7 @@ def _download_with_retry(request: urllib.request.Request, deadline: float) -> by
             error.close()
             if error.code not in TRANSIENT_HTTP_CODES:
                 raise
-            delay = _retry_delay(deadline)
-            if delay <= 0:
-                raise
-            time.sleep(delay)
+            _sleep_or_raise(deadline)
         except (
             urllib.error.URLError,
             TimeoutError,
@@ -75,10 +75,7 @@ def _download_with_retry(request: urllib.request.Request, deadline: float) -> by
             ConnectionError,
             ssl.SSLError,
         ):
-            delay = _retry_delay(deadline)
-            if delay <= 0:
-                raise
-            time.sleep(delay)
+            _sleep_or_raise(deadline)
 
 
 def main() -> None:

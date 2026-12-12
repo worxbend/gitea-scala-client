@@ -724,6 +724,16 @@ object CoreModelsSpec extends ZIOSpecDefault:
 
         assertTrue(emptyWithNext.isLastPage, !fullWithNext.isLastPage, fullWithoutNext.isLastPage)
       },
+      test("Page.map transforms items while preserving pagination metadata") {
+        val source = Page(Chunk(1, 2, 3), totalCount = Some(10L), page = 2, pageSize = 3, hasNext = true)
+        val mapped = source.map(_.toString)
+        val empty = Page(Chunk.empty[Int], totalCount = None, page = 1, pageSize = 50, hasNext = false)
+
+        assertTrue(
+          mapped == Page(Chunk("1", "2", "3"), totalCount = Some(10L), page = 2, pageSize = 3, hasNext = true),
+          empty.map(_.toString) == Page(Chunk.empty[String], totalCount = None, page = 1, pageSize = 50, hasNext = false)
+        )
+      },
       test("reuses one Page codec per element codec instead of re-deriving it") {
         // The given takes a type parameter, so Page memoises one codec per element codec.
         val first = summon[JsonCodec[Page[Int]]]

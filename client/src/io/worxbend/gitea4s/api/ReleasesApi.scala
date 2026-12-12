@@ -25,6 +25,8 @@ import zio.stream.ZStream
   *
   * Methods returning `Chunk` issue one request and return that single
   * response; they do not follow further pages.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait ReleasesApi extends ReleasesOperations:
   /** Uploads an attachment to release `id`. `POST /repos/{owner}/{repo}/releases/{id}/assets`.

@@ -11,6 +11,15 @@ import zio.json.*
   * sends nothing by itself; the client facades run it through the executor.
   */
 object GeneratedActionsRequests:
+  /** Lists all jobs. `GET /admin/actions/jobs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param sort sort jobs by attribute. Supported values are "id". Default is "id"
+    * @param order sort order, either "asc" (ascending) or "desc" (descending). Default is "asc"
+    */
   def listAdminWorkflowJobs(
       config: GiteaConfig,
       status: Option[String] = None,
@@ -34,6 +43,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode.Ok)
     )
 
+  /** Get all runners. `GET /admin/actions/runners`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param disabled filter by disabled status (true or false)
+    */
   def getAdminRunners(
       config: GiteaConfig,
       disabled: Option[Boolean] = None
@@ -47,6 +61,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode.Ok)
     )
 
+  /** Get a global actions runner registration token. `POST /admin/actions/runners/registration-token`. Discards the
+    * response body; prefer [[adminRunnerRegistrationToken]] to read the token.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def adminCreateRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -57,6 +76,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
+  /** Get a global runner. `GET /admin/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param runnerId id of the runner
+    */
   def getAdminRunner(config: GiteaConfig, runnerId: String): GiteaRequest[contract.ActionRunner] =
     GiteaRequests.fromContract(
       config,
@@ -67,6 +91,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Delete a global runner. `DELETE /admin/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param runnerId id of the runner
+    */
   def deleteAdminRunner(config: GiteaConfig, runnerId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -77,6 +106,11 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a global runner. `PATCH /admin/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param runnerId id of the runner
+    */
   def updateAdminRunner(
       config: GiteaConfig,
       runnerId: String,
@@ -91,6 +125,17 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Lists all runs. `GET /admin/actions/runs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param event workflow event name
+    * @param branch workflow branch
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param actor triggered by user
+    * @param headSha triggering sha of the workflow run
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def listAdminWorkflowRuns(
       config: GiteaConfig,
       event: Option[String] = None,
@@ -118,6 +163,14 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode.Ok)
     )
 
+  /** Get org-level workflow jobs. `GET /orgs/{org}/actions/jobs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getOrgWorkflowJobs(
       config: GiteaConfig,
       org: String,
@@ -138,6 +191,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode.Ok)
     )
 
+  /** Get org-level runners. `GET /orgs/{org}/actions/runners`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param disabled filter by disabled status (true or false)
+    */
   def getOrgRunners(
       config: GiteaConfig,
       org: String,
@@ -152,6 +211,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode.Ok)
     )
 
+  /** Get an organization's actions runner registration token. `POST /orgs/{org}/actions/runners/registration-token`.
+    * Discards the response body; prefer [[orgRunnerRegistrationToken]] to read the token.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgCreateRunnerRegistrationToken(config: GiteaConfig, org: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -162,6 +227,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
+  /** Get an org-level runner. `GET /orgs/{org}/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param runnerId id of the runner
+    */
   def getOrgRunner(config: GiteaConfig, org: String, runnerId: String): GiteaRequest[contract.ActionRunner] =
     GiteaRequests.fromContract(
       config,
@@ -172,6 +243,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Delete an org-level runner. `DELETE /orgs/{org}/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param runnerId id of the runner
+    */
   def deleteOrgRunner(config: GiteaConfig, org: String, runnerId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -182,6 +259,12 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update an org-level runner. `PATCH /orgs/{org}/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param runnerId id of the runner
+    */
   def updateOrgRunner(
       config: GiteaConfig,
       org: String,
@@ -197,6 +280,18 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Get org-level workflow runs. `GET /orgs/{org}/actions/runs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param event workflow event name
+    * @param branch workflow branch
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param actor triggered by user
+    * @param headSha triggering sha of the workflow run
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getOrgWorkflowRuns(
       config: GiteaConfig,
       org: String,
@@ -225,6 +320,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode.Ok)
     )
 
+  /** List an organization's actions secrets. `GET /orgs/{org}/actions/secrets`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListActionsSecrets(
       config: GiteaConfig,
       org: String,
@@ -240,6 +342,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Secret]](response, StatusCode.Ok)
     )
 
+  /** Create or Update a secret value in an organization. `PUT /orgs/{org}/actions/secrets/{secretname}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of organization
+    * @param secretname name of the secret
+    */
   def updateOrgSecret(
       config: GiteaConfig,
       org: String,
@@ -255,6 +363,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Delete a secret in an organization. `DELETE /orgs/{org}/actions/secrets/{secretname}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of organization
+    * @param secretname name of the secret
+    */
   def deleteOrgSecret(config: GiteaConfig, org: String, secretname: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -265,6 +379,13 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get an org-level variables list. `GET /orgs/{org}/actions/variables`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getOrgVariablesList(
       config: GiteaConfig,
       org: String,
@@ -280,6 +401,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ActionVariable]](response, StatusCode.Ok)
     )
 
+  /** Get an org-level variable. `GET /orgs/{org}/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param variablename name of the variable
+    */
   def getOrgVariable(config: GiteaConfig, org: String, variablename: String): GiteaRequest[contract.ActionVariable] =
     GiteaRequests.fromContract(
       config,
@@ -290,6 +417,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode.Ok)
     )
 
+  /** Update an org-level variable. `PUT /orgs/{org}/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param variablename name of the variable
+    */
   def updateOrgVariable(
       config: GiteaConfig,
       org: String,
@@ -305,6 +438,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Create an org-level variable. `POST /orgs/{org}/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param variablename name of the variable
+    */
   def createOrgVariable(
       config: GiteaConfig,
       org: String,
@@ -320,6 +459,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
+  /** Delete an org-level variable. `DELETE /orgs/{org}/actions/variables/{variablename}`. `None` when the server
+    * answers 201 or 204 with no body; `Some` for 200.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    * @param variablename name of the variable
+    */
   def deleteOrgVariable(
       config: GiteaConfig,
       org: String,
@@ -338,6 +484,13 @@ object GeneratedActionsRequests:
       )
     )
 
+  /** Lists all artifacts for a repository. `GET /repos/{owner}/{repo}/actions/artifacts`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param name name of the artifact
+    */
   def getArtifacts(
       config: GiteaConfig,
       owner: String,
@@ -353,6 +506,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode.Ok)
     )
 
+  /** Gets a specific artifact for a workflow run. `GET /repos/{owner}/{repo}/actions/artifacts/{artifact_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param artifactId id of the artifact
+    */
   def getArtifact(
       config: GiteaConfig,
       owner: String,
@@ -368,6 +528,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifact](response, StatusCode.Ok)
     )
 
+  /** Deletes a specific artifact for a workflow run. `DELETE /repos/{owner}/{repo}/actions/artifacts/{artifact_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param artifactId id of the artifact
+    */
   def deleteArtifact(config: GiteaConfig, owner: String, repo: String, artifactId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -378,6 +545,17 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Lists all jobs for a repository. `GET /repos/{owner}/{repo}/actions/jobs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param sort sort jobs by attribute. Supported values are "id". Default is "id"
+    * @param order sort order, either "asc" (ascending) or "desc" (descending). Default is "asc"
+    */
   def listWorkflowJobs(
       config: GiteaConfig,
       owner: String,
@@ -403,6 +581,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode.Ok)
     )
 
+  /** Gets a specific workflow job for a workflow run. `GET /repos/{owner}/{repo}/actions/jobs/{job_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param jobId id of the job
+    */
   def getWorkflowJob(
       config: GiteaConfig,
       owner: String,
@@ -418,6 +603,15 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJob](response, StatusCode.Ok)
     )
 
+  /** Downloads the job logs for a workflow run. `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs`. Buffers the
+    * full binary body in memory. Follows redirects without forwarding `Authorization`; when `GiteaConfig.otp` is set,
+    * redirects are not followed and a 3xx fails with `GiteaError.ServerError`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param jobId id of the job
+    */
   def downloadActionsRunJobLogs(
       config: GiteaConfig,
       owner: String,
@@ -431,6 +625,13 @@ object GeneratedActionsRequests:
       Nil
     )
 
+  /** Get repo-level runners. `GET /repos/{owner}/{repo}/actions/runners`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param disabled filter by disabled status (true or false)
+    */
   def getRepoRunners(
       config: GiteaConfig,
       owner: String,
@@ -446,6 +647,14 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode.Ok)
     )
 
+  /** Get a repository's actions runner registration token. `POST
+    * /repos/{owner}/{repo}/actions/runners/registration-token`. Discards the response body; prefer
+    * [[repoRunnerRegistrationToken]] to read the token.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoCreateRunnerRegistrationToken(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -456,6 +665,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
+  /** Get a repo-level runner. `GET /repos/{owner}/{repo}/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param runnerId id of the runner
+    */
   def getRepoRunner(
       config: GiteaConfig,
       owner: String,
@@ -471,6 +687,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Delete a repo-level runner. `DELETE /repos/{owner}/{repo}/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param runnerId id of the runner
+    */
   def deleteRepoRunner(config: GiteaConfig, owner: String, repo: String, runnerId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -481,6 +704,13 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a repo-level runner. `PATCH /repos/{owner}/{repo}/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param runnerId id of the runner
+    */
   def updateRepoRunner(
       config: GiteaConfig,
       owner: String,
@@ -497,6 +727,20 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Lists all runs for a repository run. `GET /repos/{owner}/{repo}/actions/runs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param event workflow event name
+    * @param branch workflow branch
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param actor triggered by user
+    * @param headSha triggering sha of the workflow run
+    * @param excludePullRequests if true, the `pull_requests` field on each returned run is emptied
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getWorkflowRuns(
       config: GiteaConfig,
       owner: String,
@@ -528,6 +772,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode.Ok)
     )
 
+  /** Gets a specific workflow run. `GET /repos/{owner}/{repo}/actions/runs/{run}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run id of the run
+    */
   def GetWorkflowRun(
       config: GiteaConfig,
       owner: String,
@@ -543,6 +794,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRun](response, StatusCode.Ok)
     )
 
+  /** Delete a workflow run. `DELETE /repos/{owner}/{repo}/actions/runs/{run}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run runid of the workflow run
+    */
   def deleteActionRun(config: GiteaConfig, owner: String, repo: String, run: Int): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -553,6 +811,14 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Lists all artifacts for a repository run. `GET /repos/{owner}/{repo}/actions/runs/{run}/artifacts`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run runid of the workflow run
+    * @param name name of the artifact
+    */
   def getArtifactsOfRun(
       config: GiteaConfig,
       owner: String,
@@ -569,6 +835,18 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode.Ok)
     )
 
+  /** Lists all jobs for a workflow run. `GET /repos/{owner}/{repo}/actions/runs/{run}/jobs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run runid of the workflow run
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param sort sort jobs by attribute. Supported values are "id". Default is "id"
+    * @param order sort order, either "asc" (ascending) or "desc" (descending). Default is "asc"
+    */
   def listWorkflowRunJobs(
       config: GiteaConfig,
       owner: String,
@@ -595,6 +873,14 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode.Ok)
     )
 
+  /** Reruns a specific workflow job in a run. `POST /repos/{owner}/{repo}/actions/runs/{run}/jobs/{job_id}/rerun`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run id of the run
+    * @param jobId id of the job
+    */
   def rerunWorkflowJob(
       config: GiteaConfig,
       owner: String,
@@ -611,6 +897,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJob](response, StatusCode.Created)
     )
 
+  /** Reruns an entire workflow run. `POST /repos/{owner}/{repo}/actions/runs/{run}/rerun`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run id of the run
+    */
   def rerunWorkflowRun(
       config: GiteaConfig,
       owner: String,
@@ -626,6 +919,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRun](response, StatusCode.Created)
     )
 
+  /** Reruns all failed jobs in a workflow run. `POST /repos/{owner}/{repo}/actions/runs/{run}/rerun-failed-jobs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param run id of the run
+    */
   def rerunFailedWorkflowRun(config: GiteaConfig, owner: String, repo: String, run: Int): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -636,6 +936,14 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
+  /** List an repo's actions secrets. `GET /repos/{owner}/{repo}/actions/secrets`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def repoListActionsSecrets(
       config: GiteaConfig,
       owner: String,
@@ -652,6 +960,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Secret]](response, StatusCode.Ok)
     )
 
+  /** Create or Update a secret value in a repository. `PUT /repos/{owner}/{repo}/actions/secrets/{secretname}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repository
+    * @param repo name of the repository
+    * @param secretname name of the secret
+    */
   def updateRepoSecret(
       config: GiteaConfig,
       owner: String,
@@ -668,6 +983,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Delete a secret in a repository. `DELETE /repos/{owner}/{repo}/actions/secrets/{secretname}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repository
+    * @param repo name of the repository
+    * @param secretname name of the secret
+    */
   def deleteRepoSecret(config: GiteaConfig, owner: String, repo: String, secretname: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -678,6 +1000,14 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List a repository's action tasks. `GET /repos/{owner}/{repo}/actions/tasks`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results, default maximum page size is 50
+    */
   def ListActionTasks(
       config: GiteaConfig,
       owner: String,
@@ -694,6 +1024,14 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionTaskResponse](response, StatusCode.Ok)
     )
 
+  /** Get repo-level variables list. `GET /repos/{owner}/{repo}/actions/variables`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getRepoVariablesList(
       config: GiteaConfig,
       owner: String,
@@ -710,6 +1048,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ActionVariable]](response, StatusCode.Ok)
     )
 
+  /** Get a repo-level variable. `GET /repos/{owner}/{repo}/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param variablename name of the variable
+    */
   def getRepoVariable(
       config: GiteaConfig,
       owner: String,
@@ -725,6 +1070,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode.Ok)
     )
 
+  /** Update a repo-level variable. `PUT /repos/{owner}/{repo}/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param variablename name of the variable
+    */
   def updateRepoVariable(
       config: GiteaConfig,
       owner: String,
@@ -741,6 +1093,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Create a repo-level variable. `POST /repos/{owner}/{repo}/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param variablename name of the variable
+    */
   def createRepoVariable(
       config: GiteaConfig,
       owner: String,
@@ -757,6 +1116,14 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
+  /** Delete a repo-level variable. `DELETE /repos/{owner}/{repo}/actions/variables/{variablename}`. `None` when the
+    * server answers 201 or 204 with no body; `Some` for 200.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repository
+    * @param variablename name of the variable
+    */
   def deleteRepoVariable(
       config: GiteaConfig,
       owner: String,
@@ -776,6 +1143,12 @@ object GeneratedActionsRequests:
       )
     )
 
+  /** List repository workflows. `GET /repos/{owner}/{repo}/actions/workflows`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def ActionsListRepositoryWorkflows(
       config: GiteaConfig,
       owner: String,
@@ -790,6 +1163,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowResponse](response, StatusCode.Ok)
     )
 
+  /** Get a workflow. `GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param workflowId id of the workflow
+    */
   def ActionsGetWorkflow(
       config: GiteaConfig,
       owner: String,
@@ -805,6 +1185,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflow](response, StatusCode.Ok)
     )
 
+  /** Disable a workflow. `PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/disable`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param workflowId id of the workflow
+    */
   def ActionsDisableWorkflow(config: GiteaConfig, owner: String, repo: String, workflowId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -815,6 +1202,17 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Create a workflow dispatch event. `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches`. `None`
+    * when the server answers 204 with no body; `Some` for 200.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param workflowId id of the workflow
+    * @param returnRunDetails Whether the response should include the workflow run ID and URLs.
+    * @param scopedWorkflowSourceRepoId For a scoped workflow, the ID of the source repository providing it; omit or 0
+    *   for a repo-level workflow.
+    */
   def ActionsDispatchWorkflow(
       config: GiteaConfig,
       owner: String,
@@ -840,6 +1238,13 @@ object GeneratedActionsRequests:
       )
     )
 
+  /** Enable a workflow. `PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    * @param workflowId id of the workflow
+    */
   def ActionsEnableWorkflow(config: GiteaConfig, owner: String, repo: String, workflowId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -850,6 +1255,15 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get workflow jobs. `GET /user/actions/jobs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    * @param sort sort jobs by attribute. Supported values are "id". Default is "id"
+    * @param order sort order, either "asc" (ascending) or "desc" (descending). Default is "asc"
+    */
   def getUserWorkflowJobs(
       config: GiteaConfig,
       status: Option[String] = None,
@@ -873,6 +1287,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowJobsResponse](response, StatusCode.Ok)
     )
 
+  /** Get user-level runners. `GET /user/actions/runners`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param disabled filter by disabled status (true or false)
+    */
   def getUserRunners(
       config: GiteaConfig,
       disabled: Option[Boolean] = None
@@ -886,6 +1305,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode.Ok)
     )
 
+  /** Get a user's actions runner registration token. `POST /user/actions/runners/registration-token`. Discards the
+    * response body; prefer [[userRunnerRegistrationToken]] to read the token.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userCreateRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -896,6 +1320,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Ok)
     )
 
+  /** Get a user-level runner. `GET /user/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param runnerId id of the runner
+    */
   def getUserRunner(config: GiteaConfig, runnerId: String): GiteaRequest[contract.ActionRunner] =
     GiteaRequests.fromContract(
       config,
@@ -906,6 +1335,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Delete a user-level runner. `DELETE /user/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param runnerId id of the runner
+    */
   def deleteUserRunner(config: GiteaConfig, runnerId: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -916,6 +1350,11 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Update a user-level runner. `PATCH /user/actions/runners/{runner_id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param runnerId id of the runner
+    */
   def updateUserRunner(
       config: GiteaConfig,
       runnerId: String,
@@ -930,6 +1369,17 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunner](response, StatusCode.Ok)
     )
 
+  /** Get workflow runs. `GET /user/actions/runs`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param event workflow event name
+    * @param branch workflow branch
+    * @param status workflow status (pending, queued, in_progress, failure, success, skipped)
+    * @param actor triggered by user
+    * @param headSha triggering sha of the workflow run
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getUserWorkflowRuns(
       config: GiteaConfig,
       event: Option[String] = None,
@@ -957,6 +1407,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionWorkflowRunsResponse](response, StatusCode.Ok)
     )
 
+  /** Create or Update a secret value in a user scope. `PUT /user/actions/secrets/{secretname}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param secretname name of the secret
+    */
   def updateUserSecret(
       config: GiteaConfig,
       secretname: String,
@@ -971,6 +1426,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Delete a secret in a user scope. `DELETE /user/actions/secrets/{secretname}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param secretname name of the secret
+    */
   def deleteUserSecret(config: GiteaConfig, secretname: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -981,6 +1441,12 @@ object GeneratedActionsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Get the user-level list of variables which is created by current doer. `GET /user/actions/variables`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def getUserVariablesList(
       config: GiteaConfig,
       page: Option[Int] = None,
@@ -995,6 +1461,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ActionVariable]](response, StatusCode.Ok)
     )
 
+  /** Get a user-level variable which is created by current doer. `GET /user/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param variablename name of the variable
+    */
   def getUserVariable(config: GiteaConfig, variablename: String): GiteaRequest[contract.ActionVariable] =
     GiteaRequests.fromContract(
       config,
@@ -1005,6 +1476,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionVariable](response, StatusCode.Ok)
     )
 
+  /** Update a user-level variable which is created by current doer. `PUT /user/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param variablename name of the variable
+    */
   def updateUserVariable(
       config: GiteaConfig,
       variablename: String,
@@ -1019,6 +1495,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Create a user-level variable. `POST /user/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param variablename name of the variable
+    */
   def createUserVariable(
       config: GiteaConfig,
       variablename: String,
@@ -1033,6 +1514,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, StatusCode.Created)
     )
 
+  /** Delete a user-level variable which is created by current doer. `DELETE /user/actions/variables/{variablename}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param variablename name of the variable
+    */
   def deleteUserVariable(config: GiteaConfig, variablename: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -1043,6 +1529,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeUnitAt(response, Set(StatusCode.Created, StatusCode.NoContent))
     )
 
+  /** Get a global actions runner registration token, returning the token. `POST
+    * /admin/actions/runners/registration-token`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def adminRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[contract.RunnerRegistrationToken] =
     GiteaRequests.fromContract(
       config,
@@ -1053,6 +1544,12 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode.Ok)
     )
 
+  /** Get an organization's actions runner registration token, returning the token. `POST
+    * /orgs/{org}/actions/runners/registration-token`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param org name of the organization
+    */
   def orgRunnerRegistrationToken(config: GiteaConfig, org: String): GiteaRequest[contract.RunnerRegistrationToken] =
     GiteaRequests.fromContract(
       config,
@@ -1063,6 +1560,13 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode.Ok)
     )
 
+  /** Get a repository's actions runner registration token, returning the token. `POST
+    * /repos/{owner}/{repo}/actions/runners/registration-token`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param owner owner of the repo
+    * @param repo name of the repo
+    */
   def repoRunnerRegistrationToken(
       config: GiteaConfig,
       owner: String,
@@ -1077,6 +1581,11 @@ object GeneratedActionsRequests:
       response => GiteaResponseMapper.decodeJsonAtRedacted[contract.RunnerRegistrationToken](response, StatusCode.Ok)
     )
 
+  /** Get a user's actions runner registration token, returning the token. `POST
+    * /user/actions/runners/registration-token`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    */
   def userRunnerRegistrationToken(config: GiteaConfig): GiteaRequest[contract.RunnerRegistrationToken] =
     GiteaRequests.fromContract(
       config,

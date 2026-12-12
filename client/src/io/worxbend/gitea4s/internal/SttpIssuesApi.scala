@@ -25,7 +25,6 @@ import io.worxbend.gitea4s.model.{
   IssueDeadline,
   IssueLabelsOption,
   IssueMeta,
-  IssueState,
   Label,
   LockIssueOption,
   Reaction,
@@ -106,9 +105,6 @@ private[gitea4s] final class SttpIssuesApi(
 
   override def edit(owner: String, repo: String, index: Long, body: EditIssue): IO[GiteaError, Issue] =
     executor.send(GiteaRequests.editIssue(config, owner, repo, index, body))
-
-  override def close(owner: String, repo: String, index: Long): IO[GiteaError, Issue] =
-    edit(owner, repo, index, EditIssue(state = Some(IssueState.Closed)))
 
   override def labels(owner: String, repo: String, index: Long): IO[GiteaError, Chunk[Label]] =
     executor.send(GiteaRequests.issueLabels(config, owner, repo, index))

@@ -26,6 +26,8 @@ import zio.stream.ZStream
   *
   * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
   * when they take `page` and `limit`.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait UsersApi extends UsersOperations:
   /** Fetches the authenticated user's profile. `GET /user`. */

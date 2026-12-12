@@ -22,6 +22,7 @@ import io.worxbend.gitea4s.model.{
   Label,
   LockIssueOption,
   IssueMeta,
+  IssueState,
   Reaction,
   TrackedTime,
   User,
@@ -51,6 +52,8 @@ import zio.stream.ZStream
   *
   * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
   * when they take `page` and `limit`.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait IssuesApi extends IssuesOperations:
   /** Uploads an attachment to issue comment `id`. `POST /repos/{owner}/{repo}/issues/comments/{id}/assets`.
@@ -208,7 +211,8 @@ trait IssuesApi extends IssuesOperations:
     * @param repo name of the repository
     * @param index issue number
     */
-  def close(owner: String, repo: String, index: Long): IO[GiteaError, Issue]
+  def close(owner: String, repo: String, index: Long): IO[GiteaError, Issue] =
+    edit(owner, repo, index, EditIssue(state = Some(IssueState.Closed)))
 
   /** Lists labels attached to an issue. `GET /repos/{owner}/{repo}/issues/{index}/labels`.
     *

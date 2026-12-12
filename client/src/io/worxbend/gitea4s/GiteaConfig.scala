@@ -76,7 +76,7 @@ final case class GiteaConfig(
     * timeout must lie between 1ms and `Int.MaxValue` milliseconds; `pageSize`
     * must be positive and `maxRetries` zero or more; credentials, `userAgent`
     * and `otp` must not contain control characters; tokens, `userAgent`, and
-    * `otp` must contain only ISO-8859-1 characters; and an HTTP Basic username
+    * `otp` must contain only printable US-ASCII characters; and an HTTP Basic username
     * must not contain `:`. The first breach is reported as
     * [[GiteaConfigError.InvalidConfig]] naming the field, never its value. The
     * config is returned unchanged; unlike the readers, userinfo in the base URL
@@ -108,13 +108,15 @@ final case class GiteaConfig(
   private[gitea4s] lazy val textPlainHeaders: Map[String, String] = buildHeaders(Accept.TextPlain.headerValue)
   private[gitea4s] lazy val htmlHeaders: Map[String, String] = buildHeaders(Accept.Html.headerValue)
 
-  private def buildHeaders(accept: String): Map[String, String] =
+  private lazy val sharedHeaders: Map[String, String] =
     List(
-      Some(HeaderNames.Accept -> accept),
       GiteaConfig.authorizationHeader(auth),
       userAgent.map(HeaderNames.UserAgent -> _),
       otp.map(CredentialHeaders.Otp -> _)
     ).flatten.toMap
+
+  private def buildHeaders(accept: String): Map[String, String] =
+    sharedHeaders + (HeaderNames.Accept -> accept)
 
   /** Redacts the one-time password, and any userinfo, query values, and fragment in the base URL.
     *

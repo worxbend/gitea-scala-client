@@ -11,6 +11,11 @@ import zio.json.*
   * nothing by itself; the client facades run it through the executor.
   */
 object GeneratedTeamsRequests:
+  /** Get a team. `GET /teams/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team to get
+    */
   def orgGetTeam(config: GiteaConfig, id: Long): GiteaRequest[contract.Team] =
     GiteaRequests.fromContract(
       config,
@@ -21,6 +26,11 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode.Ok)
     )
 
+  /** Delete a team. `DELETE /teams/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team to delete
+    */
   def orgDeleteTeam(config: GiteaConfig, id: Long): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -31,6 +41,11 @@ object GeneratedTeamsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Edit a team. `PATCH /teams/{id}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team to edit
+    */
   def orgEditTeam(config: GiteaConfig, id: Int, body: contract.EditTeamOption): GiteaRequest[contract.Team] =
     GiteaRequests.fromContract(
       config,
@@ -41,6 +56,14 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Team](response, StatusCode.Ok)
     )
 
+  /** List a team's activity feeds. `GET /teams/{id}/activities/feeds`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param date the date of the activities to be found
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListTeamActivityFeeds(
       config: GiteaConfig,
       id: Long,
@@ -61,6 +84,13 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Activity]](response, StatusCode.Ok)
     )
 
+  /** List a team's members. `GET /teams/{id}/members`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListTeamMembers(
       config: GiteaConfig,
       id: Long,
@@ -76,6 +106,12 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.User]](response, StatusCode.Ok)
     )
 
+  /** List a particular member of team. `GET /teams/{id}/members/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param username username of the user whose data is to be listed
+    */
   def orgListTeamMember(config: GiteaConfig, id: Long, username: String): GiteaRequest[contract.User] =
     GiteaRequests.fromContract(
       config,
@@ -86,6 +122,12 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.User](response, StatusCode.Ok)
     )
 
+  /** Add a team member. `PUT /teams/{id}/members/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param username username of the user to add to a team
+    */
   def orgAddTeamMember(config: GiteaConfig, id: Long, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -96,6 +138,12 @@ object GeneratedTeamsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Remove a team member. `DELETE /teams/{id}/members/{username}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param username username of the user to remove from a team
+    */
   def orgRemoveTeamMember(config: GiteaConfig, id: Long, username: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -106,6 +154,13 @@ object GeneratedTeamsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** List a team's repos. `GET /teams/{id}/repos`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param page page number of results to return (1-based)
+    * @param limit page size of results
+    */
   def orgListTeamRepos(
       config: GiteaConfig,
       id: Long,
@@ -121,6 +176,13 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.Repository]](response, StatusCode.Ok)
     )
 
+  /** List a particular repo of team. `GET /teams/{id}/repos/{org}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param org organization that owns the repo to list
+    * @param repo name of the repo to list
+    */
   def orgListTeamRepo(config: GiteaConfig, id: Long, org: String, repo: String): GiteaRequest[contract.Repository] =
     GiteaRequests.fromContract(
       config,
@@ -131,6 +193,13 @@ object GeneratedTeamsRequests:
       response => GiteaResponseMapper.decodeJsonAt[contract.Repository](response, StatusCode.Ok)
     )
 
+  /** Add a repository to a team. `PUT /teams/{id}/repos/{org}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param org organization that owns the repo to add
+    * @param repo name of the repo to add
+    */
   def orgAddTeamRepository(config: GiteaConfig, id: Long, org: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,
@@ -141,6 +210,13 @@ object GeneratedTeamsRequests:
       GiteaResponseMapper.decodeNoContent
     )
 
+  /** Remove a repository from a team. `DELETE /teams/{id}/repos/{org}/{repo}`.
+    *
+    * @param config Gitea instance base URL, authentication, and request settings
+    * @param id id of the team
+    * @param org organization that owns the repo to remove
+    * @param repo name of the repo to remove
+    */
   def orgRemoveTeamRepository(config: GiteaConfig, id: Long, org: String, repo: String): GiteaRequest[Unit] =
     GiteaRequests.fromContract(
       config,

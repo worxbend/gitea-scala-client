@@ -1,9 +1,8 @@
 package io.worxbend.gitea4s.internal.observability
 
+import io.worxbend.gitea4s.internal.BoundedCache
 import zio.metrics.{Metric, MetricKeyType, MetricLabel}
 import zio.{Chunk, UIO}
-
-import java.util.concurrent.ConcurrentHashMap
 
 /** Internal cache of tagged ZIO metric handles used by `GiteaObserver.metrics`. */
 private[gitea4s] object GiteaMetricsCache:
@@ -36,34 +35,24 @@ private[gitea4s] object GiteaMetricsCache:
   // Cap cached tag combinations so custom dynamic endpoints cannot grow the map without bound.
   private val maxCachedMetricHandles: Int = 2048
 
-  private val metricCache: ConcurrentHashMap[MetricKey, TaggedMetrics] =
-    new ConcurrentHashMap[MetricKey, TaggedMetrics]()
+  private val metricCache: BoundedCache[MetricKey, TaggedMetrics] =
+    BoundedCache[MetricKey, TaggedMetrics](maxCachedMetricHandles)
 
   private def taggedMetrics(method: String, operationId: String, succeeded: Boolean): TaggedMetrics =
     val key = MetricKey(method, operationId, succeeded)
-    val hit = metricCache.get(key)
-    if hit != null then hit
-    else createTaggedMetricsOnMiss(key)
+    metricCache.getOrElseCreate(key)(createTaggedMetrics(key))
 
-  private def createTaggedMetricsOnMiss(key: MetricKey): TaggedMetrics =
-    metricCache.synchronized {
-      val hit = metricCache.get(key)
-      if hit != null then hit
-      else
-        val tags = Set(
-          MetricLabel("method", key.method),
-          MetricLabel("operation", key.operationId),
-          MetricLabel("outcome", if key.succeeded then "success" else "failure")
-        )
-        val handles = TaggedMetrics(
-          requests = requestsTotal.tagged(tags),
-          attempts = requestAttemptsTotal.tagged(tags),
-          duration = requestDurationMs.tagged(tags)
-        )
-        if metricCache.size < maxCachedMetricHandles then
-          val _ = metricCache.put(key, handles)
-        handles
-    }
+  private def createTaggedMetrics(key: MetricKey): TaggedMetrics =
+    val tags = Set(
+      MetricLabel("method", key.method),
+      MetricLabel("operation", key.operationId),
+      MetricLabel("outcome", if key.succeeded then "success" else "failure")
+    )
+    TaggedMetrics(
+      requests = requestsTotal.tagged(tags),
+      attempts = requestAttemptsTotal.tagged(tags),
+      duration = requestDurationMs.tagged(tags)
+    )
 
   def record(
       method: String,

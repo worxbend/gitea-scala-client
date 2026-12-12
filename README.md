@@ -5,7 +5,7 @@ A Scala 3 client library for the [Gitea](https://gitea.io) API, built with
 [sttp client4](https://sttp.softwaremill.com), and zio-json.
 
 - **Package root:** `io.worxbend.gitea4s`
-- **JVM baseline:** Java 21 · **Scala:** 3.x
+- **JVM baseline:** Java 21 · **Scala:** 3.8.4
 - **API target:** Gitea `1.27.3` (`gitea-v1.27.3.yaml` is the current contract;
   `plugin-redoc-2.yaml` preserves the 1.26.2 reference)
 - **Source coverage:** 482 of 482 v1.27.3 operations; see the

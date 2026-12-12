@@ -37,7 +37,7 @@ def read_utf8(path: Path) -> str:
 
 
 def write_utf8(path: Path, text: str) -> None:
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -632,27 +632,40 @@ def check_model_fields(ctx: ContractContext, name: str, schema: SpecDict) -> Non
         scala_type(ctx, schema)
 
 
+def contract_import(source: str) -> str:
+    return f"import {CONTRACT_MODEL_PACKAGE}" if uses_type(source, "contract") else ""
+
+
+def scala_file_header(package: str, body: str, *imports: str) -> str:
+    """Common file header, package clause, `java.*` imports, and sorted non-Java imports for generated Scala."""
+    non_java = sorted(
+        {
+            line
+            for chunk in (*imports, type_imports(body, "zio."))
+            for raw in chunk.splitlines()
+            if (line := raw.strip())
+        },
+        key=lambda line: line.split("{", 1)[0],
+    )
+    import_block = "".join(f"{line}\n" for line in non_java)
+    trailing = f"{import_block}\n" if import_block else ""
+    return f"{GENERATED_HEADER}package {package}\n\n{java_imports(body)}{trailing}"
+
+
 def generate_models(ctx: ContractContext) -> None:
     ctx.models_dir.mkdir(parents=True, exist_ok=True)
     for name, schema in ctx.definitions.items():
         source = model(ctx, name, schema)
-        text = (
-            f"{GENERATED_HEADER}"
-            f"package {CONTRACT_MODEL_PACKAGE}\n\n"
-            f"{java_imports(source)}"
-            "import zio.json.*\n"
-            f"{type_imports(source, 'zio.')}\n"
-            f"{source}"
-        )
+        text = scala_file_header(CONTRACT_MODEL_PACKAGE, source, "import zio.json.*") + source
         write_utf8(ctx.models_dir / f"{name}.scala", text)
 
 
 def query_parameter(ctx: ContractContext, operation_id: str, key: str) -> SpecDict:
     """The query parameter `key` of a spec operation; fails naming both when the spec lacks it."""
     for parameter in ctx.spec_operation(operation_id).get("parameters", ()):
-        if parameter["name"] == key:
+        if parameter.get("in") == "query" and parameter["name"] == key:
             return parameter
-    raise KeyError(f"{operation_id}: no parameter named {key} (see QUERY_ENUMS)")
+    raise KeyError(f"{operation_id}: no query parameter named {key} (see QUERY_ENUMS)")
 
 
 def checked_case_names(enum_name: str, values: list[str]) -> list[str]:
@@ -812,36 +825,29 @@ def wire_keys(fixture: dict[str, JsonValue]) -> str:
     return packed("Set", [json.dumps(key) for key in fixture], 8)
 
 
+def round_trip_spec_case(ctx: ContractContext, name: str, schema: SpecDict) -> str:
+    """One round-trip spec case decoding `name`'s fixture, re-encoding it, and checking all wire keys."""
+    fixture = model_fixture(ctx, name)
+    checks = ["decoded.isRight", f"decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded"]
+    lines = [f"val json = {scala_string(fixture)}", f"val decoded = json.fromJson[{name}]"]
+    if is_record(schema):
+        require(isinstance(fixture, dict), f"{name}: record fixture must be a JSON object")
+        lines.append(f"val expected = {wire_keys(fixture)}")
+        checks.append(f"roundTripFields[{name}](json).contains(expected)")
+    return spec_case(name, [*lines, render(Call("assertTrue", tuple(checks)), 8)])
+
+
 def generate_model_tests(ctx: ContractContext) -> None:
     tests = ctx.model_spec_dir
     tests.mkdir(parents=True, exist_ok=True)
-    cases = []
-    for name, schema in ctx.definitions.items():
-        fixture = model_fixture(ctx, name)
-        checks = ["decoded.isRight", f"decoded.flatMap(value => value.toJson.fromJson[{name}]) == decoded"]
-        lines = [f"val json = {scala_string(fixture)}", f"val decoded = json.fromJson[{name}]"]
-        if is_record(schema):
-            require(isinstance(fixture, dict), f"{name}: record fixture must be a JSON object")
-            lines.append(f"val expected = {wire_keys(fixture)}")
-            checks.append(f"roundTripFields[{name}](json).contains(expected)")
-        cases.append(spec_case(name, [*lines, render(Call("assertTrue", tuple(checks)), 8)]))
+    cases = [round_trip_spec_case(ctx, name, schema) for name, schema in ctx.definitions.items()]
     models_spec = SpecFile(
         CONTRACT_MODEL_PACKAGE, ROUND_TRIP_SPEC_IMPORTS, "GeneratedModelsSpec",
         "every current-contract model round-trips all declared fields", ROUND_TRIP_FIELDS,
     )
     write_utf8(tests / "GeneratedModelsSpec.scala", models_spec.source(cases))
 
-    legacy_cases = []
-    for name in LEGACY_CONTRACT_MODELS:
-        schema = ctx.definitions[name]
-        fixture = scala_string(model_fixture(ctx, name))
-        expected = packed("Set", [json.dumps(field) for field in schema["properties"]], 8)
-        legacy_cases.append(spec_case(name, [
-            f"val json = {fixture}",
-            f"val decoded = json.fromJson[{name}]",
-            f"val expected = {expected}",
-            f"assertTrue(decoded.isRight, decoded.flatMap(_.toJson.fromJson[{name}]) == decoded, roundTripFields[{name}](json).contains(expected))",
-        ]))
+    legacy_cases = [round_trip_spec_case(ctx, name, ctx.definitions[name]) for name in LEGACY_CONTRACT_MODELS]
     legacy_spec = SpecFile(
         "io.worxbend.gitea4s.model", ROUND_TRIP_SPEC_IMPORTS, "ExistingContractModelsSpec",
         "handwritten response models retain every current field", ROUND_TRIP_FIELDS,
@@ -1146,7 +1152,9 @@ def check_generated_dirs(ctx: ContractContext) -> None:
         (ctx.client_dir / "api/generated", "*.scala"): {f"{group}Operations.scala" for group in groups},
         (ctx.client_dir / "internal/generated", "*.scala"): {f"Live{group}Operations.scala" for group in groups},
         (ctx.client_dir / "http", "Generated*.scala"): {"GeneratedEndpoints.scala"} | {f"Generated{group}Requests.scala" for group in groups},
-        (ctx.wire_spec_dir, "Generated*.scala"): {f"{name}.scala" for name, _ in wire_spec_chunks(ctx)} | {AUDIT_EXPECTATIONS_FILE},
+        (ctx.wire_spec_dir, "Generated*.scala"): (
+            {f"{name}.scala" for name, _ in wire_spec_chunks(ctx)} | {AUDIT_EXPECTATIONS_FILE, WIRE_SUPPORT_FILE}
+        ),
         (ctx.model_spec_dir, "Generated*.scala"): set(GENERATED_MODEL_SPECS),
     }
     for (directory, pattern), allowed in expected.items():
@@ -1658,7 +1666,10 @@ def accept_expr(op: SpecDict) -> str:
     )
 
 
-def request_method(ctx: ContractContext, path: str, op: SpecDict) -> str:
+CONFIG_PARAM_DOC = "Gitea instance base URL, authentication, and request settings"
+
+
+def request_method(ctx: ContractContext, path: str, method: str, op: SpecDict) -> str:
     method_name = identifier(op["operationId"])
     params = ("config: GiteaConfig", *(arg.declared() for arg in args_for(ctx, op)))
     result = success(ctx, op)
@@ -1677,7 +1688,8 @@ def request_method(ctx: ContractContext, path: str, op: SpecDict) -> str:
                 *media_args(op),
             ),
         )
-    return f"  {render(signature, 2)}\n    {render(call, 4)}\n"
+    doc = operation_scaladoc(ctx, (method, path), op, CONFIG_PARAM_DOC)
+    return f"{doc}  {render(signature, 2)}\n    {render(call, 4)}\n"
 
 
 def body_expr(op: SpecDict) -> str:
@@ -1757,18 +1769,49 @@ def documented_operations(ctx: ContractContext) -> list[tuple[str, str, SpecDict
     return [*ctx.remaining_operations, *exceptional]
 
 
-def scaladoc(ctx: ContractContext, method: str, path: str, op: SpecDict) -> str:
-    summary = doc_text(op.get("summary", "")).rstrip(".")
-    lead = f"{summary}. " if summary else ""
-    notes = "".join((
+def operation_notes(
+    ctx: ContractContext,
+    method: str,
+    op: SpecDict,
+    link_formatter: Callable[[str], str] | None = None,
+) -> str:
+    """Behavioral and decode notes for one operation, each prefixed by a space when present."""
+    if op["operationId"] in EXCEPTIONAL_OPERATIONS:
+        return "".join((
+            runner_token_companion_note(op, link_formatter),
+            binary_download_note(ctx, op),
+            override_doc_note(op),
+            deprecation_note(op),
+        ))
+    return "".join((
         optional_result_note(ctx, op),
-        runner_token_companion_note(op),
+        runner_token_companion_note(op, link_formatter),
         no_content_check_note(ctx, method, op),
         binary_download_note(ctx, op),
         override_doc_note(op),
         deprecation_note(op),
     ))
-    return doc_comment(f"{lead}`{method} {path}`.{notes}", 2, param_tags(op))
+
+
+def operation_scaladoc(
+    ctx: ContractContext,
+    route: tuple[str, str],
+    op: SpecDict,
+    config_doc: str | None = None,
+) -> str:
+    """Method Scaladoc with summary, route, behavioral notes, and `@param` tags (optionally leading with `config`)."""
+    method, path = route
+    summary = doc_text(op.get("summary", "")).rstrip(".")
+    lead = f"{summary}. " if summary else ""
+    notes = operation_notes(ctx, method, op)
+    tags = param_tags(op)
+    if config_doc:
+        tags = (f"@param config {config_doc}", *tags)
+    return doc_comment(f"{lead}`{method} {path}`.{notes}", 2, tags)
+
+
+def scaladoc(ctx: ContractContext, method: str, path: str, op: SpecDict) -> str:
+    return operation_scaladoc(ctx, (method, path), op)
 
 
 def markdown_operation_link(operation_id: str) -> str:
@@ -1803,7 +1846,13 @@ def no_content_check_note(ctx: ContractContext, method: str, op: SpecDict) -> st
 
 
 def binary_download_note(ctx: ContractContext, op: SpecDict) -> str:
-    if success(ctx, op).scala_type != "Chunk[Byte]":
+    signature = EXCEPTIONAL_OPERATIONS.get(op["operationId"])
+    is_binary = (
+        signature.endswith("Chunk[Byte]]")
+        if signature is not None
+        else success(ctx, op).scala_type == "Chunk[Byte]"
+    )
+    if not is_binary:
         return ""
     return (
         " Buffers the full binary body in memory. Follows redirects without forwarding `Authorization`; when "
@@ -1954,7 +2003,6 @@ def check_query_enums(ctx: ContractContext) -> None:
     """Fails when a QUERY_ENUMS entry names an absent/non-query/required parameter or invalid case names."""
     for (operation_id, key), enum_name in QUERY_ENUMS.items():
         parameter = query_parameter(ctx, operation_id, key)
-        require(parameter.get("in") == "query", f"{operation_id}: parameter {key} is not a query parameter (see QUERY_ENUMS)")
         require(
             not parameter.get("required"),
             f"{operation_id}: required enum query {key} is unsupported (query_arg expects an Option)",
@@ -2001,25 +2049,21 @@ def used_names(source: str, candidates: tuple[str, ...]) -> list[str]:
 
 
 def requests_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, SpecDict]]) -> str:
-    methods = "\n".join(request_method(ctx, p, o) for p, _, o in entries)
+    methods = "\n".join(request_method(ctx, p, m, o) for p, m, o in entries)
     gitea = used_names(methods, ("Accept", "GiteaConfig"))
-    contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(methods, "contract") else ""
     sttp_model = used_names(methods, ("MediaType", "StatusCode"))
-    chunk = "import zio.Chunk\n" if uses_type(methods, "Chunk") else ""
-    zio_json = "import zio.json.*\n" if ".toJson" in strip_non_code(methods) else ""
-    return (
-        f"{GENERATED_HEADER}"
-        "package io.worxbend.gitea4s.http\n\n"
-        f"{java_imports(methods)}"
-        f"{selector_import('io.worxbend.gitea4s', gitea)}"
-        f"{contract}"
-        f"{selector_import('sttp.model', sttp_model)}"
-        f"{chunk}"
-        f"{zio_json}"
-        f"{type_imports(methods, 'zio.')}\n"
-        f"{requests_scaladoc(group)}"
-        f"object Generated{group}Requests:\n"
-    ) + methods
+    chunk = "import zio.Chunk" if uses_type(methods, "Chunk") else ""
+    zio_json = "import zio.json.*" if ".toJson" in strip_non_code(methods) else ""
+    header = scala_file_header(
+        "io.worxbend.gitea4s.http",
+        methods,
+        selector_import("io.worxbend.gitea4s", gitea),
+        contract_import(methods),
+        selector_import("sttp.model", sttp_model),
+        chunk,
+        zio_json,
+    )
+    return f"{header}{requests_scaladoc(group)}object Generated{group}Requests:\n{methods}"
 
 
 def operation_signature(header: str, params: Iterable[str], result_type: str, suffix: str) -> Call:
@@ -2038,22 +2082,18 @@ def operations_trait_source(ctx: ContractContext, group: str, entries: list[tupl
         )
         decls.append(scaladoc(ctx, method, path, op) + f"  {render(signature, 2)}\n")
     methods = "\n".join(decls)
-    contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(methods, "contract") else ""
     has_list_chunk = any(
         success(ctx, op).scala_type.startswith("Chunk[") and success(ctx, op).scala_type != "Chunk[Byte]"
         for _, _, op in entries
     )
-    return (
-        f"{GENERATED_HEADER}"
-        "package io.worxbend.gitea4s.api.generated\n\n"
-        f"{java_imports(methods)}"
-        "import io.worxbend.gitea4s.error.GiteaError\n"
-        f"{contract}"
-        f"{zio_import(methods)}"
-        f"{type_imports(methods, 'zio.')}\n"
-        f"{operations_scaladoc(ctx, group, has_list_chunk)}"
-        f"trait {group}Operations:\n"
-    ) + methods
+    header = scala_file_header(
+        "io.worxbend.gitea4s.api.generated",
+        methods,
+        "import io.worxbend.gitea4s.error.GiteaError",
+        contract_import(methods),
+        zio_import(methods),
+    )
+    return f"{header}{operations_scaladoc(ctx, group, has_list_chunk)}trait {group}Operations:\n{methods}"
 
 
 def live_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, SpecDict]]) -> str:
@@ -2067,19 +2107,19 @@ def live_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str,
         send = Call("executor.send", (Call(f"Generated{group}Requests.{name}", ("config", *forwarded)),))
         methods.append(f"  {render(signature, 2)}\n    {render(send, 4)}\n")
     body = "\n".join(methods)
-    contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(body, "contract") else ""
+    header = scala_file_header(
+        "io.worxbend.gitea4s.internal.generated",
+        body,
+        "import io.worxbend.gitea4s.GiteaConfig",
+        f"import io.worxbend.gitea4s.api.generated.{group}Operations",
+        "import io.worxbend.gitea4s.error.GiteaError",
+        f"import io.worxbend.gitea4s.http.Generated{group}Requests",
+        "import io.worxbend.gitea4s.internal.GiteaRequestExecutor",
+        contract_import(body),
+        zio_import(body),
+    )
     return (
-        f"{GENERATED_HEADER}"
-        "package io.worxbend.gitea4s.internal.generated\n\n"
-        f"{java_imports(body)}"
-        "import io.worxbend.gitea4s.GiteaConfig\n"
-        f"import io.worxbend.gitea4s.api.generated.{group}Operations\n"
-        "import io.worxbend.gitea4s.error.GiteaError\n"
-        f"import io.worxbend.gitea4s.http.Generated{group}Requests\n"
-        "import io.worxbend.gitea4s.internal.GiteaRequestExecutor\n"
-        f"{contract}"
-        f"{zio_import(body)}"
-        f"{type_imports(body, 'zio.')}\n"
+        f"{header}"
         f"private[gitea4s] trait Live{group}Operations extends {group}Operations:\n"
         "  protected def config: GiteaConfig\n"
         "  protected def executor: GiteaRequestExecutor\n\n"
@@ -2356,46 +2396,66 @@ def wire_spec_chunks(ctx: ContractContext) -> list[tuple[str, tuple[tuple[str, s
     return [(f"GeneratedWire{number:02d}Spec", chunk) for number, chunk in enumerate(chunks)]
 
 
+WIRE_SUPPORT_FILE = "GeneratedWireSupport.scala"
+
+
+def wire_support_source() -> str:
+    """Shared package-private wire-spec helpers imported by every GeneratedWireXXSpec shard."""
+    body = (
+        "private[contract] object GeneratedWireSupport:\n"
+        "  /** A non-empty error payload, so a decoder that dropped the body on an error status would fail. */\n"
+        '  val errorBody: String = """{"message":"wire failure"}"""\n\n'
+        "  def decodeAt[A](built: GiteaRequest[A], body: String, status: StatusCode): Either[GiteaError, A] =\n"
+        "    built.decode(built.request.send(respond(body, status)))\n\n"
+        "  /** What `built` decodes from an `errorBody` response with `status`. */\n"
+        "  def decodedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =\n"
+        "    decodeAt(built, errorBody, status)\n\n"
+        "  /** What `GiteaResponseMapper.toError` makes of that same response. */\n"
+        "  def mappedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =\n"
+        "    val response = built.request.send(respond(errorBody, status))\n"
+        "    // The body type is abstract here; restating the body gives toError its Response[String].\n"
+        "    Left(GiteaResponseMapper.toError(response.copy(body = errorBody)))\n\n"
+        "  def fixture[A: JsonDecoder](json: String): A =\n"
+        '    json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)\n'
+    )
+    header = scala_file_header(
+        "io.worxbend.gitea4s.http.contract",
+        body,
+        "import io.worxbend.gitea4s.error.GiteaError",
+        "import io.worxbend.gitea4s.http.HttpSpecFixtures.respond",
+        "import io.worxbend.gitea4s.http.{GiteaRequest, GiteaResponseMapper}",
+        "import sttp.model.StatusCode",
+        "import zio.json.*",
+    )
+    return header + body
+
+
 def generate_wire_tests(ctx: ContractContext) -> None:
     ctx.wire_spec_dir.mkdir(parents=True, exist_ok=True)
+    write_utf8(ctx.wire_spec_dir / WIRE_SUPPORT_FILE, wire_support_source())
     for name, chunk in wire_spec_chunks(ctx):
         cases = [wire_case(ctx, p, m, o) for p, m, o in chunk]
         joined = ",\n".join(cases)
-        fixture_helper = (
-            "  private def fixture[A: JsonDecoder](json: String): A =\n"
-            '    json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)\n\n'
-            if re.search(r"\bfixture\[", strip_non_code(joined)) is not None else ""
-        )
+        gitea_error = ("io.worxbend.gitea4s.error.GiteaError",) if uses_type(joined, "GiteaError") else ()
+        contract = (CONTRACT_MODEL_PACKAGE,) if uses_type(joined, "contract") else ()
+        sttp_client = ("sttp.client4.*",) if uses_type(joined, "NoBody") else ()
         chunk_import = ("zio.Chunk",) if uses_type(joined, "Chunk") else ()
         stub_import = ("sttp.client4.testing.{BackendStub, ResponseStub}",) if uses_type(joined, "BackendStub") else ()
+        zio_json = ("zio.json.*",) if ".fromJson" in strip_non_code(joined) else ()
         imports = (
-            "io.worxbend.gitea4s.error.GiteaError",
+            "GeneratedWireSupport.*",
+            *gitea_error,
             "io.worxbend.gitea4s.http.*",
             "io.worxbend.gitea4s.http.HttpSpecFixtures.*",
-            CONTRACT_MODEL_PACKAGE,
-            "sttp.client4.*",
+            *contract,
+            *sttp_client,
             *stub_import,
             "sttp.model.StatusCode",
             *chunk_import,
-            "zio.json.*",
+            *zio_json,
             "zio.test.*",
         )
-        members = (
-            "  /** A non-empty error payload, so a decoder that dropped the body on an error status would fail. */\n"
-            '  private val errorBody = """{"message":"wire failure"}"""\n\n'
-            "  private def decodeAt[A](built: GiteaRequest[A], body: String, status: StatusCode): Either[GiteaError, A] =\n"
-            "    built.decode(built.request.send(respond(body, status)))\n\n"
-            "  /** What `built` decodes from an `errorBody` response with `status`. */\n"
-            "  private def decodedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =\n"
-            "    decodeAt(built, errorBody, status)\n\n"
-            "  /** What `GiteaResponseMapper.toError` makes of that same response. */\n"
-            "  private def mappedFailure(built: GiteaRequest[?], status: StatusCode): Either[GiteaError, Any] =\n"
-            "    val response = built.request.send(respond(errorBody, status))\n"
-            "    // The body type is abstract here; restating the body gives toError its Response[String].\n"
-            "    Left(GiteaResponseMapper.toError(response.copy(body = errorBody)))\n\n"
-            + fixture_helper
-        )
-        wire_spec = SpecFile("io.worxbend.gitea4s.http.contract", imports, name, "generated contract wire requests", members)
+        wire_spec = SpecFile("io.worxbend.gitea4s.http.contract", imports, name, "generated contract wire requests")
         write_utf8(ctx.wire_spec_dir / f"{name}.scala", wire_spec.source(cases))
 
 
@@ -2512,12 +2572,11 @@ def operation_doc_lines(ctx: ContractContext, path: str, method: str, op: SpecDi
         f"**{method} `{path}`** — ``client.{client_accessor(group)}.{documented_signature(ctx, op)}``",
         "",
     ]
-    notes = (
-        runner_token_companion_note(op, markdown_operation_link)
-        + deprecation_note(op)
-    ).strip()
-    if notes:
-        lines.extend([notes, ""])
+    summary = doc_text(op.get("summary", "")).rstrip(".")
+    notes = operation_notes(ctx, method, op, markdown_operation_link)
+    prose = f"{summary}.{notes}" if summary else notes.lstrip()
+    if prose:
+        lines.extend([prose, ""])
     for p in op.get("parameters", []):
         lines.append(operation_doc_parameter_line(op["operationId"], p))
     for status, response in op["responses"].items():
@@ -2611,17 +2670,25 @@ def check_schema_refs(ctx: ContractContext, schema: SpecDict) -> None:
     if "$ref" in schema:
         target = ref_name(schema)
         require(target in ctx.definitions, f"no definition for $ref {schema['$ref']}")
-    if schema.get("type") == "array":
-        items = schema.get("items")
-        if isinstance(items, dict):
-            check_schema_refs(ctx, items)
-    if schema.get("type") == "object":
-        additional = schema.get("additionalProperties")
-        if isinstance(additional, dict):
-            check_schema_refs(ctx, additional)
-        for prop in schema.get("properties", {}).values():
+    items = schema.get("items")
+    if isinstance(items, dict):
+        check_schema_refs(ctx, items)
+    additional = schema.get("additionalProperties")
+    if isinstance(additional, dict):
+        check_schema_refs(ctx, additional)
+    properties = schema.get("properties")
+    if isinstance(properties, dict):
+        for prop in properties.values():
             if isinstance(prop, dict):
                 check_schema_refs(ctx, prop)
+
+
+def check_response_refs(ctx: ContractContext, operation: SpecDict) -> None:
+    """Fails when any operation response `$ref` or nested response schema `$ref` is missing."""
+    for response in operation.get("responses", {}).values():
+        resolved = resolved_response(ctx, response)
+        if isinstance(resolved.get("schema"), dict):
+            check_schema_refs(ctx, resolved["schema"])
 
 
 def check_media_contract(operation: SpecDict) -> None:
@@ -2658,10 +2725,8 @@ def check_exceptional_operation(ctx: ContractContext, method: str, operation: Sp
         operation["operationId"] == "downloadArtifact" and "302" in responses
     )
     require(has_success, f"{operation['operationId']}: no 2xx success response declared")
+    check_response_refs(ctx, operation)
     for response in responses.values():
-        resolved = resolved_response(ctx, response)
-        if isinstance(resolved.get("schema"), dict):
-            check_schema_refs(ctx, resolved["schema"])
         response_label(response)
 
 
@@ -2675,8 +2740,7 @@ def check_operation(ctx: ContractContext, path: str, method: str, operation: Spe
     check_path_template(operation, path)
     check_media_contract(operation)
     require(bool(success_responses(operation)), f"{operation['operationId']}: no 2xx success response declared")
-    for response in operation.get("responses", {}).values():
-        resolved_response(ctx, response)
+    check_response_refs(ctx, operation)
     success(ctx, operation)
 
 

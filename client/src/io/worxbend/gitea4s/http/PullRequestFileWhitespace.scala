@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.internal.http.HttpEnumLookup
+import io.worxbend.gitea4s.internal.WireEnumLookup
 
 /** Fills the `whitespace` query parameter of `GET /repos/{owner}/{repo}/pulls/{index}/files`. */
 enum PullRequestFileWhitespace(val queryValue: String):
@@ -10,6 +10,6 @@ enum PullRequestFileWhitespace(val queryValue: String):
   case ShowAll extends PullRequestFileWhitespace("show-all")
 
 object PullRequestFileWhitespace:
-  private val lookup = HttpEnumLookup(values, "pull request file whitespace", _.queryValue)
+  private val lookup = WireEnumLookup(values, "pull request file whitespace", _.queryValue)
 
   def fromString(value: String): Either[String, PullRequestFileWhitespace] = lookup.fromString(value)

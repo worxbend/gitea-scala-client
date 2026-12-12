@@ -25,6 +25,8 @@ object GiteaResponseMapper:
   /** Gitea's total item count on a paged list response. */
   private val totalCountHeader: String = "x-total-count"
 
+  private val acceptedOrNoContentStatuses: Set[StatusCode] = Set(StatusCode.Accepted, StatusCode.NoContent)
+
   /** Decodes the JSON body of any 2xx response. */
   def decodeJson[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
     accepting(response, response.isSuccess)(decodeBody[A](response))
@@ -88,11 +90,11 @@ object GiteaResponseMapper:
 
   /** Accepts only 204; destructive endpoints must not accept an unrelated 200 login page as success. */
   def decodeNoContent(response: Response[String]): Either[GiteaError, Unit] =
-    accepting(response, response.code == StatusCode.NoContent)(Right(()))
+    decodeUnitAt(response, StatusCode.NoContent)
 
   /** Accepts only 202 or 204, discarding the body. */
   def decodeAcceptedOrNoContent(response: Response[String]): Either[GiteaError, Unit] =
-    accepting(response, response.code == StatusCode.Accepted || response.code == StatusCode.NoContent)(Right(()))
+    decodeUnitAt(response, acceptedOrNoContentStatuses)
 
   /** Succeeds only with a 2xx among the statuses the endpoint promises; any other status is an error. */
   private[gitea4s] def decodeUnitAt(response: Response[String], accepted: Set[StatusCode]): Either[GiteaError, Unit] =
@@ -206,7 +208,7 @@ object GiteaResponseMapper:
       pageSize: Int,
       values: Chunk[A]
   ): Page[A] =
-    val totalCount = RetryAfterHeaders.nonNegativeLongHeader(response, totalCountHeader)
+    val totalCount = nonNegativeLongHeader(response, totalCountHeader)
     Page(
       data = values,
       totalCount = totalCount,
@@ -283,6 +285,9 @@ object GiteaResponseMapper:
 
   private def nonBlank(candidate: Option[String]): Option[String] =
     candidate.filter(_.trim.nonEmpty)
+
+  private def nonNegativeLongHeader(response: HasHeaders, name: String): Option[Long] =
+    response.headers(name).iterator.flatMap(_.trim.toLongOption.filter(_ >= 0L)).nextOption()
 
   /** Whether another page exists, judged from what actually arrived.
     *

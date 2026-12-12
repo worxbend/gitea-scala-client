@@ -11,7 +11,8 @@ object GiteaErrorSpec extends ZIOSpecDefault:
   def spec =
     suite("GiteaError")(
       messageSuite,
-      statusCodeSuite
+      statusCodeSuite,
+      responseBodySuite
     )
 
   private def messageSuite =
@@ -76,6 +77,34 @@ object GiteaErrorSpec extends ZIOSpecDefault:
 
         val actual = cases.map((name, error, _) => name -> error.statusCode)
         val expected = cases.map((name, _, status) => name -> status)
+
+        assertTrue(actual == expected)
+      }
+    )
+
+  private def responseBodySuite =
+    suite("GiteaError.responseBody")(
+      test("returns Some(body) for all response-carrying cases and None for TransportError") {
+        val cases: List[(String, GiteaError, Option[String])] = List(
+          ("BadRequest", GiteaError.BadRequest("m", "b-400"), Some("b-400")),
+          ("Unauthorized", GiteaError.Unauthorized("m", "b-401"), Some("b-401")),
+          ("Forbidden", GiteaError.Forbidden("m", "b-403"), Some("b-403")),
+          ("NotFound", GiteaError.NotFound("m", "b-404"), Some("b-404")),
+          ("MethodNotAllowed", GiteaError.MethodNotAllowed("m", "b-405"), Some("b-405")),
+          ("Conflict", GiteaError.Conflict("m", "b-409"), Some("b-409")),
+          ("PreconditionFailed", GiteaError.PreconditionFailed("m", "b-412"), Some("b-412")),
+          ("UnprocessableEntity", GiteaError.UnprocessableEntity("m", "b-422"), Some("b-422")),
+          ("Locked", GiteaError.Locked("m", "b-423"), Some("b-423")),
+          ("RateLimited", GiteaError.RateLimited(None, "b-429"), Some("b-429")),
+          ("ServerError", GiteaError.ServerError(503, "b-503"), Some("b-503")),
+          ("DecodeError", GiteaError.DecodeError("bad json", body), Some(body)),
+          ("DecodeError(empty)", GiteaError.DecodeError("empty", ""), Some("")),
+          ("DecodeError(redacted)", GiteaError.DecodeError("bad secret", "<redacted>"), Some("<redacted>")),
+          ("TransportError", GiteaError.TransportError(IOException("reset")), None)
+        )
+
+        val actual = cases.map((name, error, _) => name -> error.responseBody)
+        val expected = cases.map((name, _, expectedBody) => name -> expectedBody)
 
         assertTrue(actual == expected)
       }

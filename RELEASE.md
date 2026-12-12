@@ -8,8 +8,8 @@ Central publishing path. The project is at `2.0.0`.
 
 - Use Java 21.
 - Keep `./mill` as the build entrypoint.
-- Keep the supported Scala version aligned across `build.mill`, CI, README
-  coordinates, and this document.
+- Keep the supported Scala version (`3.8.4`) aligned across `build.mill`, CI,
+  README coordinates, and this document.
 - Keep the Mill version aligned between the `build.mill` `//| mill-version`
   directive and the checked-in `mill` launcher's `DEFAULT_MILL_VERSION`.
 - Do not require live Gitea credentials for default validation. Live integration

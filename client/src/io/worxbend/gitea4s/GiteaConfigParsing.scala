@@ -1,6 +1,7 @@
 package io.worxbend.gitea4s
 
-import io.worxbend.gitea4s.internal.TimeoutBounds
+import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.internal.{ErrorTextTruncation, TimeoutBounds}
 import io.worxbend.gitea4s.internal.http.UriSanitization
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
@@ -118,19 +119,23 @@ private[gitea4s] object GiteaConfigParsing:
 
   /** [[headerSafe]] for a value sent verbatim as a header, such as an access token, user agent, or one-time password.
     *
-    * Both backends refuse a header value outside ISO-8859-1 on every request,
-    * and OkHttp quotes the value in that exception. Basic-auth credentials are
-    * excluded because they are Base64-encoded, so any non-control character
-    * works there.
+    * OkHttp 4.12.0 `Headers.checkValue` refuses any header character outside
+    * printable US-ASCII (`0x20..0x7E`, plus `\t` which [[headerSafe]] already
+    * rejects as a control character) and quotes the offending value—including
+    * `X-Gitea-OTP`—in `IllegalArgumentException`. Since [[headerSafe]] already
+    * rejects `0x00..0x1F` and `0x7F..0x9F`, rejecting characters above
+    * `MaxHeaderAsciiChar` (`'\u007e'`) bounds values to printable US-ASCII.
+    * Basic-auth credentials are excluded because they are Base64-encoded, so
+    * any non-control character works there.
     */
   def rawHeaderSafe(
       value: Option[String],
       invalid: String => GiteaConfigError
   ): Either[GiteaConfigError, Option[String]] =
     headerSafe(value, invalid).flatMap {
-      case Some(raw) if raw.exists(_ > MaxIso88591Char) =>
+      case Some(raw) if raw.exists(_ > MaxHeaderAsciiChar) =>
         // Names the setting, never the value, like headerSafe.
-        Left(invalid("must contain only ISO-8859-1 characters"))
+        Left(invalid("must contain only printable US-ASCII characters"))
       case other => Right(other)
     }
 
@@ -145,7 +150,7 @@ private[gitea4s] object GiteaConfigParsing:
       case other => Right(other)
     }
 
-  private val MaxIso88591Char: Char = '\u00ff'
+  private val MaxHeaderAsciiChar: Char = '\u007e'
 
   private def nonBlankSafe(
       value: Option[String],
@@ -203,7 +208,7 @@ private[gitea4s] object GiteaConfigParsing:
       case Auth.Anonymous => Right(auth)
 
   def safeMessage(error: Throwable): String =
-    Option(error.getMessage).filter(_.trim.nonEmpty).getOrElse(error.getClass.getName)
+    ErrorTextTruncation.throwableMessage(error, GiteaError.maxBodyChars)
 
   def stripUserInfo(uri: Uri): Uri =
     UriSanitization.stripUserInfo(uri)

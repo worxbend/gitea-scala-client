@@ -11,3 +11,9 @@ private[gitea4s] object ErrorTextTruncation:
         if Character.isHighSurrogate(text.charAt(maxChars - 1)) then maxChars - 1
         else maxChars
       text.substring(0, cut)
+
+  /** Returns `cause.getMessage` bounded at `maxChars` when non-blank, or `cause.getClass.getName` otherwise. */
+  def throwableMessage(cause: Throwable, maxChars: Int): String =
+    Option(cause.getMessage).filter(_.trim.nonEmpty) match
+      case Some(msg) => truncate(msg, maxChars)
+      case None      => cause.getClass.getName

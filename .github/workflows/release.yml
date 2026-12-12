@@ -73,7 +73,9 @@ jobs:
           GITHUB_PACKAGES_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/verify-published.py "$MAVEN_REPOSITORY"
       - name: Stage release jars
-        run: ./mill '{core,client,backend-zio,backend-okhttp}.publishM2Local' --m-2-repo-path "$RUNNER_TEMP/staging-m2"
+        run: |
+          rm -rf "$RUNNER_TEMP/staging-m2"
+          ./mill '{core,client,backend-zio,backend-okhttp}.publishM2Local' --m-2-repo-path "$RUNNER_TEMP/staging-m2"
       - name: Attach jars to the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,7 +83,14 @@ jobs:
           set -euo pipefail
           mapfile -t jars < <(find "$RUNNER_TEMP/staging-m2/com/worxbend" -type f -name '*.jar' | sort)
           test "${#jars[@]}" = 12
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          rc=0
+          view_err=$(gh release view "$GITHUB_REF_NAME" 2>&1 >/dev/null) || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            if printf '%s\n' "$view_err" | grep -qi 'release not found'; then
+              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+            else
+              printf '%s\n' "$view_err" >&2
+              exit "$rc"
+            fi
           fi
           gh release upload "$GITHUB_REF_NAME" "${jars[@]}" --clobber

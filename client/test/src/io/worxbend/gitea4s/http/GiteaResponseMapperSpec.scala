@@ -32,6 +32,35 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
               Left(GiteaError.NotFound("file missing", body))
           )
         },
+        test("maps 429 byte responses carrying Retry-After or x-ratelimit-reset headers to RateLimited") {
+          val retryDate = "Tue, 01 Jan 2030 00:02:00 GMT"
+          val expectedDate = java.time.Instant.parse("2030-01-01T00:02:00Z")
+          val reset = java.time.Instant.parse("2030-01-01T00:05:00Z")
+          val bodyText = """{"message":"slow down"}"""
+          val body = bodyText.getBytes(StandardCharsets.UTF_8)
+
+          val dateResult = GiteaResponseMapper.decodeBytes(
+            rawBytesWithHeaders(body, StatusCode.TooManyRequests, "retry-after" -> retryDate)
+          )
+          val resetResult = GiteaResponseMapper.decodeBytes(
+            rawBytesWithHeaders(body, StatusCode.TooManyRequests, "x-ratelimit-reset" -> reset.getEpochSecond.toString)
+          )
+
+          val before = java.time.Instant.now()
+          val delayResult = GiteaResponseMapper.decodeBytes(
+            rawBytesWithHeaders(body, StatusCode.TooManyRequests, "retry-after" -> "60")
+          )
+          val after = java.time.Instant.now()
+          val delayRetryAt = delayResult match
+            case Left(GiteaError.RateLimited(at, `bodyText`)) => at
+            case _                                            => None
+
+          assertTrue(
+            dateResult == Left(GiteaError.RateLimited(Some(expectedDate), bodyText)),
+            resetResult == Left(GiteaError.RateLimited(Some(reset), bodyText)),
+            delayRetryAt.exists(at => !at.isBefore(before.plusSeconds(60)) && !at.isAfter(after.plusSeconds(60)))
+          )
+        },
         test("sends byte response requests through the shared request executor") {
           val bytes = Array[Byte](0, 1, 2, -1, 65, 10)
           val backend =
@@ -65,6 +94,31 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       ),
       suite("status-set decoders")(
+        test("decodeUnit accepts any 2xx status and maps non-2xx through toError") {
+          val twoXx = List(StatusCode.Ok, StatusCode.Created, StatusCode.Accepted, StatusCode.NoContent)
+          val nonTwoXx = List(StatusCode.MultipleChoices, StatusCode.NotFound, StatusCode.InternalServerError)
+
+          assertTrue(
+            twoXx.forall(status => GiteaResponseMapper.decodeUnit(raw("ignored", status)) == Right(())),
+            nonTwoXx.forall { status =>
+              val response = raw("""{"message":"boom"}""", status)
+              GiteaResponseMapper.decodeUnit(response) == Left(GiteaResponseMapper.toError(response))
+            }
+          )
+        },
+        test("decodeString preserves the raw body on any 2xx status and maps non-2xx through toError") {
+          val ok = raw("raw diff\n+line\n", StatusCode.Ok)
+          val created = raw("", StatusCode.Created)
+          val notFound = raw("""{"message":"missing"}""", StatusCode.NotFound)
+          val serverError = raw("gateway error", StatusCode.BadGateway)
+
+          assertTrue(
+            GiteaResponseMapper.decodeString(ok) == Right("raw diff\n+line\n"),
+            GiteaResponseMapper.decodeString(created) == Right(""),
+            GiteaResponseMapper.decodeString(notFound) == Left(GiteaResponseMapper.toError(notFound)),
+            GiteaResponseMapper.decodeString(serverError) == Left(GiteaResponseMapper.toError(serverError))
+          )
+        },
         test("decodeJsonAt decodes only the exact single status when it is 2xx") {
           assertTrue(
             GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Created), StatusCode.Created) == Right(7),
@@ -552,3 +606,10 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
 
   private def rawBytes(body: Array[Byte], statusCode: StatusCode): Response[Array[Byte]] =
     ResponseStub(body, statusCode)
+
+  private def rawBytesWithHeaders(
+      body: Array[Byte],
+      statusCode: StatusCode,
+      headers: (String, String)*
+  ): Response[Array[Byte]] =
+    ResponseStub(body, statusCode, headers.map(sttp.model.Header(_, _)))

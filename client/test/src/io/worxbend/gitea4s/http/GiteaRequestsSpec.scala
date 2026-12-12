@@ -4595,6 +4595,58 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           !updated.toString.contains(";"),
           Uri.unsafeParse(updated.toString).paramsMap == Map("keep" -> "1", "k;1;2" -> "a/b;c%20d")
         )
+      },
+      test("querySegmentEncoding percent-encodes literal '+' as %2B in query keys and values while keeping spaces as '+'") {
+        val base = Uri.unsafeParse("https://gitea.example/root/api/v1/test")
+        val updated = base.addQuerySegments(
+          List(
+            Uri.QuerySegment.KeyValue(
+              "k+1++2",
+              "a + b",
+              GiteaRequestQueries.querySegmentEncoding,
+              GiteaRequestQueries.querySegmentEncoding
+            ),
+            Uri.QuerySegment.KeyValue(
+              "+lead+trail+",
+              "v1.0+build1;path/file",
+              GiteaRequestQueries.querySegmentEncoding,
+              GiteaRequestQueries.querySegmentEncoding
+            )
+          )
+        )
+        val searchCpp = GiteaRequests.userSearch(config, UserSearchParams(q = Some("c++"))).request
+        val searchTag = GiteaRequests.userSearch(config, UserSearchParams(q = Some("v1.0+build1"))).request
+        val searchEmail = GiteaRequests.userSearch(config, UserSearchParams(q = Some("user+tag@example.com"))).request
+        val searchPlusSpace = GiteaRequests.userSearch(config, UserSearchParams(q = Some("a + b"))).request
+        val branchPlusSlash =
+          GiteaRequests.repoBranches(config, "owner", "repo", query = "feat/c++;v1+2", page = 1).request
+
+        assertTrue(
+          GiteaRequestQueries.querySegmentEncoding("c++") == "c%2B%2B",
+          GiteaRequestQueries.querySegmentEncoding("v1.0+build1") == "v1.0%2Bbuild1",
+          GiteaRequestQueries.querySegmentEncoding("user+tag@example.com") == "user%2Btag@example.com",
+          GiteaRequestQueries.querySegmentEncoding("a + b") == "a+%2B+b",
+          GiteaRequestQueries.querySegmentEncoding("+a++b+") == "%2Ba%2B%2Bb%2B",
+          GiteaRequestQueries.querySegmentEncoding("a/b;c+d") == "a/b%3Bc%2Bd",
+          updated.toString ==
+            "https://gitea.example/root/api/v1/test?k%2B1%2B%2B2=a+%2B+b&%2Blead%2Btrail%2B=v1.0%2Bbuild1%3Bpath/file",
+          Uri.unsafeParse(updated.toString).paramsMap == Map(
+            "k+1++2" -> "a + b",
+            "+lead+trail+" -> "v1.0+build1;path/file"
+          ),
+          searchCpp.uri.toString == "https://gitea.example/root/api/v1/users/search?q=c%2B%2B&page=1&limit=25",
+          Uri.unsafeParse(searchCpp.uri.toString).paramsMap == Map("q" -> "c++", "page" -> "1", "limit" -> "25"),
+          Uri.unsafeParse(searchTag.uri.toString).paramsMap == Map("q" -> "v1.0+build1", "page" -> "1", "limit" -> "25"),
+          Uri.unsafeParse(searchEmail.uri.toString).paramsMap ==
+            Map("q" -> "user+tag@example.com", "page" -> "1", "limit" -> "25"),
+          searchPlusSpace.uri.toString ==
+            "https://gitea.example/root/api/v1/users/search?q=a+%2B+b&page=1&limit=25",
+          Uri.unsafeParse(searchPlusSpace.uri.toString).paramsMap == Map("q" -> "a + b", "page" -> "1", "limit" -> "25"),
+          branchPlusSlash.uri.toString ==
+            "https://gitea.example/root/api/v1/repos/owner/repo/branches?page=1&limit=25&q=feat/c%2B%2B%3Bv1%2B2",
+          Uri.unsafeParse(branchPlusSlash.uri.toString).paramsMap ==
+            Map("q" -> "feat/c++;v1+2", "page" -> "1", "limit" -> "25")
+        )
       }
     )
 

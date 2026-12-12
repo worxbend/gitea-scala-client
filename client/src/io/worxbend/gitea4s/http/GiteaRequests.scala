@@ -1,9 +1,18 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig}
+import io.worxbend.gitea4s.{Accept, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.internal.http.{EndpointMethods, UriSanitization}
-import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
+import io.worxbend.gitea4s.internal.http.{GiteaRequestBuilder, MultipartAttachments}
+import io.worxbend.gitea4s.internal.http.GiteaRequestBuilder.{
+  call,
+  delete,
+  get,
+  paginated,
+  paginatedWindow,
+  patch,
+  post,
+  put
+}
 import io.worxbend.gitea4s.internal.http.GiteaRequestQueries.*
 import io.worxbend.gitea4s.model.{
   ActionWorkflowJobsResponse,
@@ -89,8 +98,8 @@ import io.worxbend.gitea4s.model.{
   WatchInfo
 }
 import io.worxbend.gitea4s.model.contract.Attachment
-import sttp.client4.*
-import sttp.model.{MediaType, Method, StatusCode, Uri}
+import sttp.client4.{PartialRequest, Request, Response}
+import sttp.model.{MediaType, StatusCode}
 import zio.Chunk
 import zio.json.*
 
@@ -130,60 +139,10 @@ object GiteaRequests:
     binaryFromContract(config, GiteaEndpoints.downloadArtifact,
       List("repos", owner, repo, "actions", "artifacts", artifactId, "zip"))
 
-  private def uploadAttachment(
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      name: Option[String],
-      upload: AttachmentUpload
-  ): GiteaRequest[Attachment] =
-    val method = endpoint.httpMethod
-    val query = name.toList.map("name" -> _)
-    val request = jsonRequest(config)
-      .method(method, apiUri(config.baseUrl, path, query))
-      .multipartBody(multipart("attachment", upload.content.toArray).fileName(dispositionSafeFileName(upload.fileName)))
-    jsonCall(config, endpoint, method, request, response =>
-      GiteaResponseMapper.decodeJsonAt[Attachment](response, StatusCode.Created))
-
-  private val HexDigits: String = "0123456789ABCDEF"
-
-  private def needsDispositionEscape(ch: Char): Boolean =
-    Character.isISOControl(ch) || ch == '"' || ch == '\\'
-
-  /** Percent-encodes control characters, double quotes and backslashes, as OkHttp and browsers do.
-    *
-    * sttp writes the file name into `Content-Disposition` verbatim, so a CR or
-    * LF in it would start a new part header, a double quote would end the
-    * quoted `filename` value early, and a backslash would escape the closing
-    * quote for an RFC quoted-string parser.
-    */
-  private def dispositionSafeFileName(fileName: String): String =
-    val len = fileName.length
-    var index = 0
-    while index < len && !needsDispositionEscape(fileName.charAt(index)) do index += 1
-    if index == len then fileName
-    else
-      val out = new java.lang.StringBuilder(len + 8)
-      var sliceStart = 0
-      while index < len do
-        val ch = fileName.charAt(index)
-        if needsDispositionEscape(ch) then
-          if index > sliceStart then
-            val _ = out.append(fileName, sliceStart, index)
-          val code = ch.toInt
-          val _ = out.append('%')
-          val _ = out.append(HexDigits.charAt((code >>> 4) & 0xf))
-          val _ = out.append(HexDigits.charAt(code & 0xf))
-          sliceStart = index + 1
-        index += 1
-      if sliceStart < len then
-        val _ = out.append(fileName, sliceStart, len)
-      out.toString
-
   def issueCreateIssueCommentAttachment(
       config: GiteaConfig, owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None
   ): GiteaRequest[Attachment] =
-    uploadAttachment(config, GiteaEndpoints.issueCreateIssueCommentAttachment,
+    MultipartAttachments.uploadAttachment(config, GiteaEndpoints.issueCreateIssueCommentAttachment,
       List("repos", owner, repo, "issues", "comments", id.toString, "assets"), name, upload)
 
   def issueCreateIssueAttachment(
@@ -194,13 +153,13 @@ object GiteaRequests:
       upload: AttachmentUpload,
       name: Option[String] = None
   ): GiteaRequest[Attachment] =
-    uploadAttachment(config, GiteaEndpoints.issueCreateIssueAttachment,
+    MultipartAttachments.uploadAttachment(config, GiteaEndpoints.issueCreateIssueAttachment,
       List("repos", owner, repo, "issues", index.toString, "assets"), name, upload)
 
   def repoCreateReleaseAttachment(
       config: GiteaConfig, owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None
   ): GiteaRequest[Attachment] =
-    uploadAttachment(config, GiteaEndpoints.repoCreateReleaseAttachment,
+    MultipartAttachments.uploadAttachment(config, GiteaEndpoints.repoCreateReleaseAttachment,
       List("repos", owner, repo, "releases", id.toString, "assets"), name, upload)
 
   private[http] def fromContract[A](
@@ -234,31 +193,34 @@ object GiteaRequests:
   def createBranchProtection(
       config: GiteaConfig, owner: String, repo: String, body: CreateBranchProtectionOption
   ): GiteaRequest[BranchProtection] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoCreateBranchProtection,
       List("repos", owner, repo, "branch_protections"),
-      body.toJsonBody,
-      response => GiteaResponseMapper.decodeJsonAt[BranchProtection](response, StatusCode.Created)
+      response => GiteaResponseMapper.decodeJsonAt[BranchProtection](response, StatusCode.Created),
+      body = Some(body.toJsonBody)
     )
 
   def updateBranchProtectionPriorities(
       config: GiteaConfig, owner: String, repo: String, body: UpdateBranchProtectionPriorities
   ): GiteaRequest[Unit] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoUpdateBranchProtectionPriories,
       List("repos", owner, repo, "branch_protections", "priority"),
-      body.toJson,
-      GiteaResponseMapper.decodeNoContent
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def editBranchProtection(
       config: GiteaConfig, owner: String, repo: String, name: String, body: EditBranchProtectionOption
   ): GiteaRequest[BranchProtection] =
-    patchJson(
-      config, GiteaEndpoints.repoEditBranchProtection, List("repos", owner, repo, "branch_protections", name),
-      body.toJsonBody, response => GiteaResponseMapper.decodeJsonAt[BranchProtection](response, StatusCode.Ok)
+    patch(
+      config,
+      GiteaEndpoints.repoEditBranchProtection,
+      List("repos", owner, repo, "branch_protections", name),
+      response => GiteaResponseMapper.decodeJsonAt[BranchProtection](response, StatusCode.Ok),
+      body = Some(body.toJsonBody)
     )
 
   def deleteBranchProtection(config: GiteaConfig, owner: String, repo: String, name: String): GiteaRequest[Unit] =
@@ -268,36 +230,51 @@ object GiteaRequests:
     )
 
   def createCurrentUserRepo(config: GiteaConfig, body: CreateRepoOption): GiteaRequest[Repository] =
-    postJson(
-      config, GiteaEndpoints.createCurrentUserRepo, List("user", "repos"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Created)
+    post(
+      config,
+      GiteaEndpoints.createCurrentUserRepo,
+      List("user", "repos"),
+      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Created),
+      body = Some(body.toJson)
     )
 
   def createOrgRepo(config: GiteaConfig, org: String, body: CreateRepoOption): GiteaRequest[Repository] =
-    postJson(
-      config, GiteaEndpoints.createOrgRepo, List("orgs", org, "repos"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Created)
+    post(
+      config,
+      GiteaEndpoints.createOrgRepo,
+      List("orgs", org, "repos"),
+      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Created),
+      body = Some(body.toJson)
     )
 
   def createOrgRepoDeprecated(config: GiteaConfig, org: String, body: CreateRepoOption): GiteaRequest[Repository] =
-    postJson(
-      config, GiteaEndpoints.createOrgRepoDeprecated, List("org", org, "repos"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Created)
+    post(
+      config,
+      GiteaEndpoints.createOrgRepoDeprecated,
+      List("org", org, "repos"),
+      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Created),
+      body = Some(body.toJson)
     )
 
   def editRepository(config: GiteaConfig, owner: String, repo: String, body: EditRepoOption): GiteaRequest[Repository] =
-    patchJson(
-      config, GiteaEndpoints.repoEdit, List("repos", owner, repo), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Ok)
+    patch(
+      config,
+      GiteaEndpoints.repoEdit,
+      List("repos", owner, repo),
+      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Ok),
+      body = Some(body.toJson)
     )
 
   def deleteRepository(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Unit] =
     delete(config, GiteaEndpoints.repoDelete, List("repos", owner, repo), GiteaResponseMapper.decodeNoContent)
 
   def createFork(config: GiteaConfig, owner: String, repo: String, body: CreateForkOption): GiteaRequest[Repository] =
-    postJson(
-      config, GiteaEndpoints.createFork, List("repos", owner, repo, "forks"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Accepted)
+    post(
+      config,
+      GiteaEndpoints.createFork,
+      List("repos", owner, repo, "forks"),
+      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Accepted),
+      body = Some(body.toJson)
     )
 
   def createBranch(
@@ -306,9 +283,12 @@ object GiteaRequests:
       repo: String,
       body: CreateBranchRepoOption
   ): GiteaRequest[Branch] =
-    postJson(
-      config, GiteaEndpoints.repoCreateBranch, List("repos", owner, repo, "branches"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Branch](response, StatusCode.Created)
+    post(
+      config,
+      GiteaEndpoints.repoCreateBranch,
+      List("repos", owner, repo, "branches"),
+      response => GiteaResponseMapper.decodeJsonAt[Branch](response, StatusCode.Created),
+      body = Some(body.toJson)
     )
 
   def deleteBranch(config: GiteaConfig, owner: String, repo: String, branch: String): GiteaRequest[Unit] =
@@ -330,9 +310,12 @@ object GiteaRequests:
       branch: String,
       body: UpdateBranchRepoOption
   ): GiteaRequest[Unit] =
-    putJson(
-      config, GiteaEndpoints.repoUpdateBranch, List("repos", owner, repo, "branches", branch), body.toJson,
-      GiteaResponseMapper.decodeNoContent
+    put(
+      config,
+      GiteaEndpoints.repoUpdateBranch,
+      List("repos", owner, repo, "branches", branch),
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def renameBranch(
@@ -342,9 +325,12 @@ object GiteaRequests:
       branch: String,
       body: RenameBranchRepoOption
   ): GiteaRequest[Unit] =
-    patchJson(
-      config, GiteaEndpoints.repoRenameBranch, List("repos", owner, repo, "branches", branch), body.toJson,
-      GiteaResponseMapper.decodeNoContent
+    patch(
+      config,
+      GiteaEndpoints.repoRenameBranch,
+      List("repos", owner, repo, "branches", branch),
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def listGitHooks(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Chunk[GitHook]] =
@@ -372,9 +358,12 @@ object GiteaRequests:
       id: String,
       body: EditGitHookOption
   ): GiteaRequest[GitHook] =
-    patchJson(
-      config, GiteaEndpoints.repoEditGitHook, List("repos", owner, repo, "hooks", "git", id), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[GitHook](response, StatusCode.Ok)
+    patch(
+      config,
+      GiteaEndpoints.repoEditGitHook,
+      List("repos", owner, repo, "hooks", "git", id),
+      response => GiteaResponseMapper.decodeJsonAt[GitHook](response, StatusCode.Ok),
+      body = Some(body.toJson)
     )
 
   def createTagProtection(
@@ -383,9 +372,12 @@ object GiteaRequests:
       repo: String,
       body: CreateTagProtectionOption
   ): GiteaRequest[TagProtection] =
-    postJson(
-      config, GiteaEndpoints.repoCreateTagProtection, List("repos", owner, repo, "tag_protections"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[TagProtection](response, StatusCode.Created)
+    post(
+      config,
+      GiteaEndpoints.repoCreateTagProtection,
+      List("repos", owner, repo, "tag_protections"),
+      response => GiteaResponseMapper.decodeJsonAt[TagProtection](response, StatusCode.Created),
+      body = Some(body.toJson)
     )
 
   def deleteTagProtection(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -401,9 +393,12 @@ object GiteaRequests:
       id: Long,
       body: EditTagProtectionOption
   ): GiteaRequest[TagProtection] =
-    patchJson(
-      config, GiteaEndpoints.repoEditTagProtection, List("repos", owner, repo, "tag_protections", id.toString),
-      body.toJson, response => GiteaResponseMapper.decodeJsonAt[TagProtection](response, StatusCode.Ok)
+    patch(
+      config,
+      GiteaEndpoints.repoEditTagProtection,
+      List("repos", owner, repo, "tag_protections", id.toString),
+      response => GiteaResponseMapper.decodeJsonAt[TagProtection](response, StatusCode.Ok),
+      body = Some(body.toJson)
     )
 
   def transferRepository(
@@ -412,9 +407,12 @@ object GiteaRequests:
       repo: String,
       body: TransferRepoOption
   ): GiteaRequest[Repository] =
-    postJson(
-      config, GiteaEndpoints.repoTransfer, List("repos", owner, repo, "transfer"), body.toJson,
-      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Accepted)
+    post(
+      config,
+      GiteaEndpoints.repoTransfer,
+      List("repos", owner, repo, "transfer"),
+      response => GiteaResponseMapper.decodeJsonAt[Repository](response, StatusCode.Accepted),
+      body = Some(body.toJson)
     )
 
   def acceptRepositoryTransfer(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Repository] =
@@ -483,12 +481,12 @@ object GiteaRequests:
       commentId: Long,
       body: String
   ): GiteaRequest[PullReviewComment] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoCreatePullReviewCommentReply,
       List("repos", owner, repo, "pulls", index.toString, "comments", commentId.toString, "replies"),
-      CreatePullReviewCommentReplyOptions(body).toJson,
-      GiteaResponseMapper.decodeJson[PullReviewComment]
+      GiteaResponseMapper.decodeJson[PullReviewComment],
+      body = Some(CreatePullReviewCommentReplyOptions(body).toJson)
     )
 
   def orgDeleteRepos(config: GiteaConfig, org: String): GiteaRequest[Unit] =
@@ -515,12 +513,12 @@ object GiteaRequests:
       index: Long,
       body: IssueAssigneesOption
   ): GiteaRequest[Issue] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueAddAssignees,
       List("repos", owner, repo, "issues", index.toString, "assignees"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def issueRemoveAssignees(
@@ -530,12 +528,12 @@ object GiteaRequests:
       index: Long,
       body: IssueAssigneesOption
   ): GiteaRequest[Issue] =
-    deleteJson(
+    delete(
       config,
       GiteaEndpoints.issueRemoveAssignees,
       List("repos", owner, repo, "issues", index.toString, "assignees"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def issueCheckAssignee(
@@ -566,14 +564,14 @@ object GiteaRequests:
     get(config, GiteaEndpoints.userGet, List("users", username), Nil, GiteaResponseMapper.decodeJson[User])
 
   def userSearch(config: GiteaConfig, params: UserSearchParams = UserSearchParams.default): GiteaRequest[Page[User]] =
-    pagedGet(
+    GiteaRequestBuilder.pagedGet(
       config = config,
       endpoint = GiteaEndpoints.userSearch,
       path = List("users", "search"),
       requestedPage = params.page,
       requestedLimit = params.limit,
       query = userSearchQuery(params, _),
-      decodePage = windowed(GiteaResponseMapper.decodeUserSearchPage)
+      decodePage = GiteaResponseMapper.decodeUserSearchPage
     )
 
   def userStopwatches(config: GiteaConfig, page: Int = 1): GiteaRequest[Page[StopWatch]] =
@@ -634,14 +632,14 @@ object GiteaRequests:
     )
 
   def repoTopics(config: GiteaConfig, owner: String, repo: String, page: Int = 1): GiteaRequest[Page[String]] =
-    pagedGet(
+    GiteaRequestBuilder.pagedGet(
       config = config,
       endpoint = GiteaEndpoints.repoListTopics,
       path = List("repos", owner, repo, "topics"),
       requestedPage = Some(page),
       requestedLimit = None,
       query = identity,
-      decodePage = windowed(GiteaResponseMapper.decodeTopicNamesPage)
+      decodePage = GiteaResponseMapper.decodeTopicNamesPage
     )
 
   def repoNewPinAllowed(config: GiteaConfig, owner: String, repo: String): GiteaRequest[NewIssuePinsAllowed] =
@@ -703,7 +701,7 @@ object GiteaRequests:
       List("repos", owner, repo, "branches"),
       Some(page),
       None,
-      pageQuery => pageQuery :+ ("q" -> query)
+      repoBranchesQuery(query, _)
     )
 
   def repoTags(config: GiteaConfig, owner: String, repo: String, page: Int = 1): GiteaRequest[Page[Tag]] =
@@ -950,12 +948,12 @@ object GiteaRequests:
       sha: String,
       body: CreateStatusOption
   ): GiteaRequest[CommitStatus] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoCreateStatus,
       List("repos", owner, repo, "statuses", sha),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[CommitStatus]
+      GiteaResponseMapper.decodeJson[CommitStatus],
+      body = Some(body.toJson)
     )
 
   def repoCommitPullRequest(config: GiteaConfig, owner: String, repo: String, sha: String): GiteaRequest[PullRequest] =
@@ -1177,12 +1175,12 @@ object GiteaRequests:
       repo: String,
       body: CreatePullRequestOption
   ): GiteaRequest[PullRequest] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoCreatePullRequest,
       List("repos", owner, repo, "pulls"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[PullRequest]
+      GiteaResponseMapper.decodeJson[PullRequest],
+      body = Some(body.toJson)
     )
 
   def pinnedPullRequests(config: GiteaConfig, owner: String, repo: String): GiteaRequest[Chunk[PullRequest]] =
@@ -1225,12 +1223,12 @@ object GiteaRequests:
       index: Long,
       body: EditPullRequestOption
   ): GiteaRequest[PullRequest] =
-    patchJson(
+    patch(
       config,
       GiteaEndpoints.repoEditPullRequest,
       List("repos", owner, repo, "pulls", index.toString),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[PullRequest]
+      GiteaResponseMapper.decodeJson[PullRequest],
+      body = Some(body.toJson)
     )
 
   def repoPullRequestIsMerged(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Boolean] =
@@ -1249,12 +1247,12 @@ object GiteaRequests:
       index: Long,
       body: MergePullRequestOption
   ): GiteaRequest[Unit] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoMergePullRequest,
       List("repos", owner, repo, "pulls", index.toString, "merge"),
-      body.toJson,
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeUnit,
+      body = Some(body.toJson)
     )
 
   def cancelScheduledAutoMerge(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1276,8 +1274,8 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoUpdatePullRequest,
       List("repos", owner, repo, "pulls", index.toString, "update"),
-      List("style" -> style.queryValue),
-      GiteaResponseMapper.decodeUnit
+      GiteaResponseMapper.decodeUnit,
+      query = updatePullRequestQuery(style)
     )
 
   def resolvePullReviewComment(config: GiteaConfig, owner: String, repo: String, id: Long): GiteaRequest[Unit] =
@@ -1303,12 +1301,12 @@ object GiteaRequests:
       index: Long,
       body: PullReviewRequestOptions
   ): GiteaRequest[Chunk[PullReview]] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoCreatePullReviewRequests,
       List("repos", owner, repo, "pulls", index.toString, "requested_reviewers"),
-      body.toJson,
-      GiteaResponseMapper.decodeChunk[PullReview]
+      GiteaResponseMapper.decodeChunk[PullReview],
+      body = Some(body.toJson)
     )
 
   def deletePullReviewRequests(
@@ -1318,12 +1316,12 @@ object GiteaRequests:
       index: Long,
       body: PullReviewRequestOptions
   ): GiteaRequest[Unit] =
-    deleteJson(
+    delete(
       config,
       GiteaEndpoints.repoDeletePullReviewRequests,
       List("repos", owner, repo, "pulls", index.toString, "requested_reviewers"),
-      body.toJson,
-      GiteaResponseMapper.decodeNoContent
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def repoPullReviews(
@@ -1347,12 +1345,12 @@ object GiteaRequests:
       index: Long,
       body: CreatePullReviewOptions
   ): GiteaRequest[PullReview] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoCreatePullReview,
       List("repos", owner, repo, "pulls", index.toString, "reviews"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[PullReview]
+      GiteaResponseMapper.decodeJson[PullReview],
+      body = Some(body.toJson)
     )
 
   def repoPullReview(
@@ -1378,12 +1376,12 @@ object GiteaRequests:
       id: Long,
       body: SubmitPullReviewOptions
   ): GiteaRequest[PullReview] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoSubmitPullReview,
       List("repos", owner, repo, "pulls", index.toString, "reviews", id.toString),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[PullReview]
+      GiteaResponseMapper.decodeJson[PullReview],
+      body = Some(body.toJson)
     )
 
   def deletePullReview(
@@ -1408,12 +1406,12 @@ object GiteaRequests:
       id: Long,
       body: DismissPullReviewOptions
   ): GiteaRequest[PullReview] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.repoDismissPullReview,
       List("repos", owner, repo, "pulls", index.toString, "reviews", id.toString, "dismissals"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[PullReview]
+      GiteaResponseMapper.decodeJson[PullReview],
+      body = Some(body.toJson)
     )
 
   def undismissPullReview(
@@ -1457,7 +1455,7 @@ object GiteaRequests:
       config,
       GiteaEndpoints.repoDownloadPullDiffOrPatch,
       List("repos", owner, repo, "pulls", s"$index.${diffType.pathValue}"),
-      optionalParam("binary", binary).toList,
+      pullRequestDiffOrPatchQuery(binary),
       GiteaResponseMapper.decodeString,
       accept = Accept.TextPlain
     )
@@ -1562,12 +1560,12 @@ object GiteaRequests:
     )
 
   def createIssue(config: GiteaConfig, owner: String, repo: String, body: CreateIssue): GiteaRequest[Issue] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueCreateIssue,
       List("repos", owner, repo, "issues"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def editIssue(
@@ -1577,12 +1575,12 @@ object GiteaRequests:
       index: Long,
       body: EditIssue
   ): GiteaRequest[Issue] =
-    patchJson(
+    patch(
       config,
       GiteaEndpoints.issueEditIssue,
       List("repos", owner, repo, "issues", index.toString),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def createIssueComment(
@@ -1592,12 +1590,12 @@ object GiteaRequests:
       index: Long,
       body: CreateIssueComment
   ): GiteaRequest[Comment] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueCreateComment,
       List("repos", owner, repo, "issues", index.toString, "comments"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Comment]
+      GiteaResponseMapper.decodeJson[Comment],
+      body = Some(body.toJson)
     )
 
   def issueComments(
@@ -1646,12 +1644,12 @@ object GiteaRequests:
       id: Long,
       body: EditIssueComment
   ): GiteaRequest[Comment] =
-    patchJson(
+    patch(
       config,
       GiteaEndpoints.issueEditComment,
       List("repos", owner, repo, "issues", "comments", id.toString),
-      body.toJson,
-      GiteaResponseMapper.decodeJsonUnlessNoContent[Comment](_, notPlainComment(id))
+      GiteaResponseMapper.decodeJsonUnlessNoContent[Comment](_, notPlainComment(id)),
+      body = Some(body.toJson)
     )
 
   /** Gitea answers 204 for a comment id that exists but is not a plain comment (for example a label event). */
@@ -1687,12 +1685,12 @@ object GiteaRequests:
       id: Long,
       body: EditReactionOption
   ): GiteaRequest[Reaction] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issuePostCommentReaction,
       List("repos", owner, repo, "issues", "comments", id.toString, "reactions"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Reaction]
+      GiteaResponseMapper.decodeJson[Reaction],
+      body = Some(body.toJson)
     )
 
   def deleteIssueCommentReaction(
@@ -1702,12 +1700,12 @@ object GiteaRequests:
       id: Long,
       body: EditReactionOption
   ): GiteaRequest[Unit] =
-    deleteJson(
+    delete(
       config,
       GiteaEndpoints.issueDeleteCommentReaction,
       List("repos", owner, repo, "issues", "comments", id.toString, "reactions"),
-      body.toJson,
-      GiteaResponseMapper.decodeNoContent
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def issueBlocks(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
@@ -1726,12 +1724,12 @@ object GiteaRequests:
       index: Long,
       body: IssueMeta
   ): GiteaRequest[Issue] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueCreateIssueBlocking,
       List("repos", owner, repo, "issues", index.toString, "blocks"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def removeIssueBlocking(
@@ -1741,12 +1739,12 @@ object GiteaRequests:
       index: Long,
       body: IssueMeta
   ): GiteaRequest[Issue] =
-    deleteJson(
+    delete(
       config,
       GiteaEndpoints.issueRemoveIssueBlocking,
       List("repos", owner, repo, "issues", index.toString, "blocks"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def issueDependencies(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
@@ -1765,12 +1763,12 @@ object GiteaRequests:
       index: Long,
       body: IssueMeta
   ): GiteaRequest[Issue] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueCreateIssueDependencies,
       List("repos", owner, repo, "issues", index.toString, "dependencies"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def removeIssueDependency(
@@ -1780,12 +1778,12 @@ object GiteaRequests:
       index: Long,
       body: IssueMeta
   ): GiteaRequest[Issue] =
-    deleteJson(
+    delete(
       config,
       GiteaEndpoints.issueRemoveIssueDependencies,
       List("repos", owner, repo, "issues", index.toString, "dependencies"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Issue]
+      GiteaResponseMapper.decodeJson[Issue],
+      body = Some(body.toJson)
     )
 
   def issueLabels(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Chunk[Label]] =
@@ -1804,12 +1802,12 @@ object GiteaRequests:
       index: Long,
       body: IssueLabelsOption
   ): GiteaRequest[Chunk[Label]] =
-    putJson(
+    put(
       config,
       GiteaEndpoints.issueReplaceLabels,
       List("repos", owner, repo, "issues", index.toString, "labels"),
-      body.toJson,
-      GiteaResponseMapper.decodeChunk[Label]
+      GiteaResponseMapper.decodeChunk[Label],
+      body = Some(body.toJson)
     )
 
   def addIssueLabels(
@@ -1819,12 +1817,12 @@ object GiteaRequests:
       index: Long,
       body: IssueLabelsOption
   ): GiteaRequest[Chunk[Label]] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueAddLabel,
       List("repos", owner, repo, "issues", index.toString, "labels"),
-      body.toJson,
-      GiteaResponseMapper.decodeChunk[Label]
+      GiteaResponseMapper.decodeChunk[Label],
+      body = Some(body.toJson)
     )
 
   def clearIssueLabels(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1856,12 +1854,12 @@ object GiteaRequests:
       index: Long,
       body: LockIssueOption
   ): GiteaRequest[Unit] =
-    putJson(
+    put(
       config,
       GiteaEndpoints.issueLockIssue,
       List("repos", owner, repo, "issues", index.toString, "lock"),
-      body.toJson,
-      GiteaResponseMapper.decodeNoContent
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def unlockIssue(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -1879,12 +1877,12 @@ object GiteaRequests:
       index: Long,
       body: EditDeadlineOption
   ): GiteaRequest[IssueDeadline] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueEditIssueDeadline,
       List("repos", owner, repo, "issues", index.toString, "deadline"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[IssueDeadline]
+      GiteaResponseMapper.decodeJson[IssueDeadline],
+      body = Some(body.toJson)
     )
 
   def issueReactions(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
@@ -1903,12 +1901,12 @@ object GiteaRequests:
       index: Long,
       body: EditReactionOption
   ): GiteaRequest[Reaction] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issuePostIssueReaction,
       List("repos", owner, repo, "issues", index.toString, "reactions"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[Reaction]
+      GiteaResponseMapper.decodeJson[Reaction],
+      body = Some(body.toJson)
     )
 
   def deleteIssueReaction(
@@ -1918,12 +1916,12 @@ object GiteaRequests:
       index: Long,
       body: EditReactionOption
   ): GiteaRequest[Unit] =
-    deleteJson(
+    delete(
       config,
       GiteaEndpoints.issueDeleteIssueReaction,
       List("repos", owner, repo, "issues", index.toString, "reactions"),
-      body.toJson,
-      GiteaResponseMapper.decodeNoContent
+      GiteaResponseMapper.decodeNoContent,
+      body = Some(body.toJson)
     )
 
   def issueSubscriptions(config: GiteaConfig, owner: String, repo: String, index: Long, page: Int = 1)
@@ -1995,12 +1993,12 @@ object GiteaRequests:
       index: Long,
       body: AddTimeOption
   ): GiteaRequest[TrackedTime] =
-    postJson(
+    post(
       config,
       GiteaEndpoints.issueAddTime,
       List("repos", owner, repo, "issues", index.toString, "times"),
-      body.toJson,
-      GiteaResponseMapper.decodeJson[TrackedTime]
+      GiteaResponseMapper.decodeJson[TrackedTime],
+      body = Some(body.toJson)
     )
 
   def resetIssueTrackedTime(config: GiteaConfig, owner: String, repo: String, index: Long): GiteaRequest[Unit] =
@@ -2101,152 +2099,11 @@ object GiteaRequests:
     * the read timeout or retries; the caller owns those.
     */
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
-    val sanitizedUri = UriSanitization.stripUserInfoAndFragment(request.uri)
-    val sanitizedRequest = if sanitizedUri eq request.uri then request else request.copy(uri = sanitizedUri)
-    redirectPolicy(config, withJson(sanitizedRequest, json).headers(config.headersAccepting(Accept.Json)))
+    GiteaRequestBuilder.withJsonBody(config, request, json)
 
-  // sttp's `asStringAlways` and `asByteArrayAlways` are `def`s whose bodies
-  // capture the charset, so every call rebuilds an identical description graph
-  // for what is a compile-time constant. sttp shares one itself for the same
-  // reason (`val quickRequest = basicRequest.response(asStringAlways)`).
-  private val stringResponse: ResponseAs[String] = asStringAlways
-  private val byteArrayResponse: ResponseAs[Array[Byte]] = asByteArrayAlways
-
-  /** Ceiling on a buffered JSON (or diff/patch) response body.
-    *
-    * sttp's default is no limit at all, so a hostile or simply broken server
-    * could stream an unbounded body into the heap; `readTimeout` does not
-    * help, because a body that arrives steadily never trips it. Real Gitea API
-    * pages are orders of magnitude below this.
-    *
-    * The limit counts bytes as they arrive on the wire, before decompression:
-    * both shipped backends apply it to the raw body and decompress afterwards,
-    * and `basicRequest` sends `Accept-Encoding: gzip, deflate`. A highly
-    * compressible payload can therefore still expand well past this figure
-    * once decoded, which is why the number is a safety ceiling rather than a
-    * tight bound.
-    */
-  private val jsonBodyLimitBytes: Long = 32L * 1024 * 1024
-
-  /** The base request for a JSON endpoint, carrying the body-size ceiling. */
-  private def jsonRequest(config: GiteaConfig): PartialRequest[Either[String, String]] =
-    redirectPolicy(config, basicRequest.maxResponseBodyLength(jsonBodyLimitBytes))
-
-  /** Stops a configured one-time password from being replayed to a redirect target.
-    *
-    * sttp strips `Authorization` on every redirect, so the API token is never
-    * forwarded. It does not strip `X-Gitea-OTP`, which is not in its sensitive
-    * header set, so a `Location` pointing anywhere — including a plain-HTTP
-    * host — would receive the second factor. Wrapping the backend in another
-    * `FollowRedirectsBackend` with a wider sensitive set does not help: the
-    * inner, default-configured wrapper is closer to the socket and handles the
-    * 3xx before the outer one ever sees it. Declining to follow redirects at
-    * all is the containment that works, and it only applies to configs that
-    * actually set an OTP.
-    */
+  /** Stops a configured one-time password from being replayed to a redirect target. */
   private[gitea4s] def redirectPolicy[T](config: GiteaConfig, request: PartialRequest[T]): PartialRequest[T] =
-    containingOtp(config, request)
-
-  /** [[redirectPolicy]] for a request that already has a method and URI. */
-  private def redirectPolicy[T](config: GiteaConfig, request: Request[T]): Request[T] =
-    containingOtp(config, request)
-
-  private def hasOtpHeader(headerNames: IterableOnce[String]): Boolean =
-    headerNames.iterator.exists(_.equalsIgnoreCase(CredentialHeaders.Otp))
-
-  private def shouldDisableRedirects(config: GiteaConfig, headerNames: => IterableOnce[String]): Boolean =
-    config.otp.isDefined || hasOtpHeader(headerNames)
-
-  /** The one body behind both [[redirectPolicy]] overloads. */
-  private def containingOtp[PR <: PartialRequestBuilder[PR, ?]](config: GiteaConfig, request: PR): PR =
-    if shouldDisableRedirects(config, request.headers.iterator.map(_.name)) then request.followRedirects(false)
-    else request
-
-  /** Finishes a JSON request with what every endpoint shares: the string
-    * response, the read timeout, the common headers, and the retry policy
-    * implied by the verb.
-    */
-  private def jsonCall[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      method: Method,
-      request: Request[Either[String, String]],
-      decode: Response[String] => Either[GiteaError, A],
-      accept: Accept = Accept.Json
-  ): GiteaRequest[A] =
-    GiteaRequest(
-      endpoint = endpoint,
-      request = request
-        .response(stringResponse)
-        .readTimeout(config.timeout)
-        .headers(config.headersAccepting(accept)),
-      decode = decode,
-      retryable = EndpointMethods.isReadOnly(method)
-    )
-
-  /** The request body every write helper attaches, spelled once. */
-  private def withJson[T](
-      request: Request[T],
-      json: String,
-      contentType: MediaType = MediaType.ApplicationJson
-  ): Request[T] =
-    request.body(json).contentType(contentType)
-
-  /** Builds one JSON endpoint call for [[fromContract]]; verb helpers reach the overload below through [[verbCall]].
-    *
-    * The verb comes from `endpoint` alone, so a helper cannot send a method its endpoint does not declare.
-    */
-  private def call[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)],
-      body: Option[String],
-      decode: Response[String] => Either[GiteaError, A],
-      contentType: MediaType,
-      accept: Accept
-  ): GiteaRequest[A] =
-    call(endpoint.httpMethod, config, endpoint, path, query, body, decode, contentType, accept)
-
-  /** [[call]] for a verb the caller has already parsed from `endpoint`, so it is read once per build. */
-  private def call[A](
-      method: Method,
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)],
-      body: Option[String],
-      decode: Response[String] => Either[GiteaError, A],
-      contentType: MediaType,
-      accept: Accept
-  ): GiteaRequest[A] =
-    val request = jsonRequest(config).method(method, apiUri(config.baseUrl, path, query))
-    jsonCall(config, endpoint, method, body.fold(request)(withJson(request, _, contentType)), decode, accept)
-
-  private def get[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)],
-      decode: Response[String] => Either[GiteaError, A],
-      accept: Accept = Accept.Json
-  ): GiteaRequest[A] =
-    verbCall(Method.GET, config, endpoint, path, query, None, decode, accept)
-
-  /** Builds a call through a verb-named helper, failing fast when the helper and its endpoint disagree on the verb. */
-  private def verbCall[A](
-      expected: Method,
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)],
-      body: Option[String],
-      decode: Response[String] => Either[GiteaError, A],
-      accept: Accept
-  ): GiteaRequest[A] =
-    val method = endpoint.httpMethod
-    require(method == expected, s"${endpoint.operationId} is ${endpoint.method}, not $expected")
-    call(method, config, endpoint, path, query, body, decode, MediaType.ApplicationJson, accept)
+    GiteaRequestBuilder.redirectPolicy(config, request)
 
   /** Where one binary endpoint lives, named once so the buffered and
     * streaming builders for the same file or archive address the same request.
@@ -2271,21 +2128,10 @@ object GiteaRequests:
     BinaryTarget(GiteaEndpoints.repoGetArchive, List("repos", owner, repo, "archive", archive), archiveQuery(params))
 
   private def getBytes(config: GiteaConfig, target: BinaryTarget): GiteaRequest[Chunk[Byte]] =
-    val built = binaryGet(config, download(config, target))
-    GiteaRequest.withBody[Chunk[Byte], Array[Byte]](
-      endpoint = target.endpoint,
-      request = built.response(byteArrayResponse),
-      decode = GiteaResponseMapper.decodeBytes,
-      retryable = EndpointMethods.isReadOnly(built.method)
-    )
+    GiteaRequestBuilder.getBytes(config, target.endpoint, target.path, target.query)
 
   private def download(config: GiteaConfig, target: BinaryTarget): GiteaDownloadRequest =
-    GiteaDownloadRequest(
-      endpoint = target.endpoint,
-      uri = apiUri(config.baseUrl, target.path, target.query),
-      headers = config.headersAccepting(Accept.OctetStream),
-      timeout = config.timeout
-    )
+    GiteaRequestBuilder.download(config, target.endpoint, target.path, target.query)
 
   /** The binary GET a download descriptor describes, shared by the buffered
     * builders here and backend-zio's streaming `GiteaDownloads`; callers pick
@@ -2295,167 +2141,7 @@ object GiteaRequests:
       config: GiteaConfig,
       descriptor: GiteaDownloadRequest
   ): Request[Either[String, String]] =
-    val disableRedirects = shouldDisableRedirects(config, descriptor.headers.keys)
-    // Deliberately uncapped: large archives are ordinary; callers should prefer backend-zio's GiteaDownloads.
-    basicRequest
-      .followRedirects(!disableRedirects)
-      .method(descriptor.endpoint.httpMethod, UriSanitization.stripUserInfoAndFragment(descriptor.uri))
-      .headers(descriptor.headers)
-      .readTimeout(descriptor.timeout)
-
-  private def post[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      query: List[(String, String)],
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.POST, config, endpoint, path, query, None, decode, Accept.Json)
-
-  private def post[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.POST, config, endpoint, path, Nil, None, decode, Accept.Json)
-
-  private def postJson[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      json: String,
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.POST, config, endpoint, path, Nil, Some(json), decode, Accept.Json)
-
-  private def putJson[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      json: String,
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.PUT, config, endpoint, path, Nil, Some(json), decode, Accept.Json)
-
-  private def put[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.PUT, config, endpoint, path, Nil, None, decode, Accept.Json)
-
-  private def patchJson[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      json: String,
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.PATCH, config, endpoint, path, Nil, Some(json), decode, Accept.Json)
-
-  private def patch[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.PATCH, config, endpoint, path, Nil, None, decode, Accept.Json)
-
-  private def delete[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.DELETE, config, endpoint, path, Nil, None, decode, Accept.Json)
-
-  private def deleteJson[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      json: String,
-      decode: Response[String] => Either[GiteaError, A]
-  ): GiteaRequest[A] =
-    verbCall(Method.DELETE, config, endpoint, path, Nil, Some(json), decode, Accept.Json)
-
-  /** Userinfo, query segments, and fragments are stripped from `baseUrl`
-    * because a programmatic `baseUrl` may carry `user:password@`,
-    * `?access_token=...`, or `#access_token=...`, which sttp renders into
-    * exception messages and would otherwise send or echo in `TransportError`.
-    * Dot segments (`"."` and `".."`) are percent-encoded so caller-supplied path
-    * parameters cannot trigger RFC 3986 path traversal on proxies or servers.
-    */
-  private val pathSegmentEncoding: String => String =
-    case "."   => "%2E"
-    case ".."  => "%2E%2E"
-    case other => Uri.PathSegmentEncoding.Standard(other)
-
-  private val apiPrefixSegments: List[Uri.Segment] =
-    List(Uri.Segment("api", pathSegmentEncoding), Uri.Segment("v1", pathSegmentEncoding))
-
-  private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
-    UriSanitization
-      .stripBaseUrlCredentials(baseUrl)
-      .addPathSegments(apiPrefixSegments ::: path.map(Uri.Segment(_, pathSegmentEncoding)))
-      .addQuerySegments(
-        query.map((key, paramValue) =>
-          Uri.QuerySegment.KeyValue(key, paramValue, querySegmentEncoding, querySegmentEncoding)
-        )
-      )
-
-  /** A plain paged GET: one whose only query parameters are `page` and `limit`. */
-  private def paginated[A: JsonDecoder](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      page: Int
-  ): GiteaRequest[Page[A]] =
-    paginatedWindow[A](config, endpoint, path, Some(page), None)
-
-  /** A paged GET whose window comes from a caller's `*Params` and whose reply is a plain JSON array. */
-  private def paginatedWindow[A: JsonDecoder](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      requestedPage: Option[Int],
-      requestedLimit: Option[Int],
-      query: List[(String, String)] => List[(String, String)] = identity
-  ): GiteaRequest[Page[A]] =
-    pagedGet(
-      config,
-      endpoint,
-      path,
-      requestedPage,
-      requestedLimit,
-      query,
-      windowed(GiteaResponseMapper.decodePage[A])
-    )
-
-  /** A paged GET with a caller-chosen page decoder, for replies wrapped in an envelope.
-    *
-    * The page and size are resolved once and fed to both the query sent and
-    * the `Page` built from the reply, so the two cannot disagree.
-    */
-  private def pagedGet[A](
-      config: GiteaConfig,
-      endpoint: GiteaEndpoint,
-      path: List[String],
-      requestedPage: Option[Int],
-      requestedLimit: Option[Int],
-      query: List[(String, String)] => List[(String, String)],
-      decodePage: (Response[String], PageWindow) => Either[GiteaError, Page[A]]
-  ): GiteaRequest[Page[A]] =
-    val window = resolvedPaging(config, requestedPage, requestedLimit)
-
-    get(config, endpoint, path, query(window.query), decodePage(_, window))
-
-  /** Adapts a mapper page decoder to the resolved window, so its page and size come from one value. */
-  private def windowed[A](
-      decode: (Response[String], Int, Int) => Either[GiteaError, Page[A]]
-  ): (Response[String], PageWindow) => Either[GiteaError, Page[A]] =
-    (response, window) => decode(response, window.page, window.size)
+    GiteaRequestBuilder.binaryGet(config, descriptor)
 
   /** The page and size actually sent: page 1 and `GiteaConfig.pageSize` fill whichever is absent. */
   private def resolvedPaging(
@@ -2463,12 +2149,10 @@ object GiteaRequests:
       requestedPage: Option[Int],
       requestedLimit: Option[Int]
   ): PageWindow =
-    PageWindow(page = requestedPage.getOrElse(1), size = requestedLimit.getOrElse(config.pageSize))
+    val (page, size) = GiteaRequestBuilder.resolvedPageSize(config, requestedPage, requestedLimit)
+    PageWindow(page, size)
 
   /** The resolved page number and page size, named so the two cannot be swapped. */
   private final case class PageWindow(page: Int, size: Int):
     def query: List[(String, String)] =
-      List(
-        "page" -> page.toString,
-        "limit" -> size.toString
-      )
+      GiteaRequestBuilder.pagingQuery(page, size)

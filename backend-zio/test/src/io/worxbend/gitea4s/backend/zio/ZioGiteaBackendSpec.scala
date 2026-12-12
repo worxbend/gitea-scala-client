@@ -1,20 +1,21 @@
 package io.worxbend.gitea4s.backend.zio
 
 import com.sun.net.httpserver.{HttpExchange, HttpServer}
+import io.worxbend.gitea4s.backend.zio.internal.ProxyAuthenticators
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{CredentialHeaders, GiteaClient, GiteaConfig}
+import sttp.client4.BackendOptions
 import sttp.model.{HeaderNames, Method, Uri}
 import zio.{Chunk, Exit, IO, Promise, Ref, Scope, Tag, UIO, ZIO, ZLayer, durationInt}
 import zio.test.*
 
-import java.net.InetSocketAddress
-import java.net.URI
 import java.net.http.HttpResponse.BodyHandlers
 import java.net.http.{HttpClient, HttpRequest}
+import java.net.{Authenticator, InetAddress, InetSocketAddress, ProxySelector, URI}
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.duration.{FiniteDuration, MICROSECONDS, MILLISECONDS}
 
@@ -129,10 +130,105 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       credentialTest("sends the token credential from the token convenience layer", Some("token secret"))(
         ZioGiteaBackend.withToken(_, "secret")
       ),
+      credentialTest("sends the bearer credential from the OAuth2 convenience layer", Some("Bearer secret"))(
+        ZioGiteaBackend.withOAuth2(_, "secret")
+      ),
       credentialTest("sends the basic credential from the basic convenience layer", Some(basicCredential))(
         ZioGiteaBackend.withBasic(_, "alice", "pw")
       ),
       credentialTest("sends no credential from the anonymous convenience layer", None)(ZioGiteaBackend.anonymous),
+      test("proxy authenticator answers matching HTTP proxy challenges case-insensitively") {
+        val authenticator =
+          ProxyAuthenticators.httpProxy("proxy.example", 8080, BackendOptions.ProxyAuth("proxy-user", "proxy-pw"))
+        val exactMatch =
+          requestProxyAuth(authenticator, "proxy.example", 8080, Authenticator.RequestorType.PROXY)
+        val caseInsensitiveMatch =
+          requestProxyAuth(authenticator, "PROXY.EXAMPLE", 8080, Authenticator.RequestorType.PROXY)
+
+        assertTrue(
+          Option(exactMatch).exists(auth =>
+            auth.getUserName == "proxy-user" && String(auth.getPassword) == "proxy-pw"
+          ),
+          Option(caseInsensitiveMatch).exists(auth =>
+            auth.getUserName == "proxy-user" && String(auth.getPassword) == "proxy-pw"
+          )
+        )
+      },
+      test("proxy authenticator refuses mismatched host/port (nonProxyHosts 407) and RequestorType.SERVER") {
+        val authenticator =
+          ProxyAuthenticators.httpProxy("proxy.example", 8080, BackendOptions.ProxyAuth("proxy-user", "proxy-pw"))
+
+        assertTrue(
+          Option(requestProxyAuth(authenticator, "origin.example", 8080, Authenticator.RequestorType.PROXY)).isEmpty,
+          Option(requestProxyAuth(authenticator, null, 8080, Authenticator.RequestorType.PROXY)).isEmpty,
+          Option(requestProxyAuth(authenticator, "proxy.example", 8443, Authenticator.RequestorType.PROXY)).isEmpty,
+          Option(requestProxyAuth(authenticator, "proxy.example", 8080, Authenticator.RequestorType.SERVER)).isEmpty,
+          Option(requestProxyAuth(authenticator, "origin.example", 443, Authenticator.RequestorType.SERVER)).isEmpty
+        )
+      },
+      test("authenticates matching HTTP proxy 407 challenge over HttpClient") {
+        val proxyAuth = BackendOptions.ProxyAuth("proxy-user", "proxy-pw")
+        val attempts = AtomicInteger(0)
+        withServerAnswering(ServerAnswer.ProxyChallengeOnce(attempts)) { proxyServer =>
+          val proxyPort = proxyServer.url.port.getOrElse(0)
+          val httpClient = HttpClient
+            .newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .proxy(ProxySelector.of(InetSocketAddress("127.0.0.1", proxyPort)))
+            .authenticator(ProxyAuthenticators.httpProxy("127.0.0.1", proxyPort, proxyAuth))
+            .build()
+
+          withBorrowedClient(httpClient) { borrowed =>
+            val config = GiteaConfig.anonymous(Uri.unsafeParse("http://gitea.example.test/"))
+            for
+              user <- currentUser(ZioGiteaBackend.usingClient(config, borrowed))
+              lastRequest <- proxyServer.lastRequest
+            yield assertTrue(
+              user == expectedUser,
+              attempts.get == 2,
+              lastRequest.flatMap(_.proxyAuthorization).contains(proxyCredential)
+            )
+          }
+        }
+      },
+      test("does not leak proxy credentials to a nonProxyHosts origin server returning 407") {
+        val proxyAuth = BackendOptions.ProxyAuth("proxy-user", "proxy-pw")
+        val attempts = AtomicInteger(0)
+        withServerAnswering(ServerAnswer.OriginProxyChallenge(attempts)) { originServer =>
+          val originPort = originServer.url.port.getOrElse(0)
+          val mismatchedProxyPort = if originPort == 65535 then originPort - 1 else originPort + 1
+          val nonProxySelector = BackendOptions
+            .Proxy(
+              "127.0.0.1",
+              mismatchedProxyPort,
+              BackendOptions.ProxyType.Http,
+              nonProxyHosts = List("127.0.0.1")
+            )
+            .asJavaProxySelector
+          val httpClient = HttpClient
+            .newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .proxy(nonProxySelector)
+            .authenticator(ProxyAuthenticators.httpProxy("127.0.0.1", mismatchedProxyPort, proxyAuth))
+            .build()
+
+          withBorrowedClient(httpClient) { borrowed =>
+            val config = GiteaConfig.anonymous(originServer.url).withMaxRetries(0)
+            for
+              result <- currentUser(ZioGiteaBackend.usingClient(config, borrowed)).either
+              lastRequest <- originServer.lastRequest
+            yield assertTrue(
+              result.left.exists {
+                case GiteaError.TransportError(cause) =>
+                  Option(cause.getCause).flatMap(c => Option(c.getMessage)).exists(_.contains("No credentials"))
+                case _ => false
+              },
+              attempts.get == 1,
+              lastRequest.flatMap(_.proxyAuthorization).isEmpty
+            )
+          }
+        }
+      },
       test("drops the Authorization header when following a redirect to another origin") {
         withLocalServer { target =>
           withServerAnswering(ServerAnswer.RedirectTo(Uri.unsafeParse(s"${target.url}api/v1/user"))) { redirector =>
@@ -295,6 +391,25 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
     ) @@ TestAspect.timeout(60.seconds)
 
   private val rawReadmePath = "/api/v1/repos/alice/api/raw/README.md"
+  private val proxyCredential =
+    s"Basic ${Base64.getEncoder.encodeToString("proxy-user:proxy-pw".getBytes(StandardCharsets.UTF_8))}"
+
+  private def requestProxyAuth(
+      authenticator: Authenticator,
+      host: String,
+      port: Int,
+      requestorType: Authenticator.RequestorType
+  ) =
+    authenticator.requestPasswordAuthenticationInstance(
+      host,
+      InetAddress.getLoopbackAddress,
+      port,
+      "http",
+      "proxy",
+      "Basic",
+      null,
+      requestorType
+    )
 
   private val rawReadme: ZIO[GiteaDownloads, GiteaError, Chunk[Byte]] =
     ZIO.serviceWithZIO[GiteaDownloads](_.rawFile("alice", "api", "README.md").runCollect)
@@ -428,6 +543,7 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       method: Method,
       path: String,
       authorization: Option[String],
+      proxyAuthorization: Option[String],
       otp: Option[String]
   ):
     def isCurrentUserRequest: Boolean = method == Method.GET && path == "/api/v1/user"
@@ -447,6 +563,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
   /** What a loopback server sends back for every request it receives. */
   private enum ServerAnswer:
     case CurrentUser
+    case ProxyChallengeOnce(attempts: AtomicInteger)
+    case OriginProxyChallenge(attempts: AtomicInteger)
     case RedirectTo(location: Uri)
     case RedirectLoop
     case StatusWithBody(status: Int, body: String)
@@ -477,6 +595,7 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       Method.unsafeApply(exchange.getRequestMethod),
       exchange.getRequestURI.getPath,
       Option(exchange.getRequestHeaders.getFirst(HeaderNames.Authorization)),
+      Option(exchange.getRequestHeaders.getFirst(HeaderNames.ProxyAuthorization)),
       Option(exchange.getRequestHeaders.getFirst(CredentialHeaders.Otp))
     )
 
@@ -486,6 +605,25 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         exchange.sendResponseHeaders(200, currentUserBody.length.toLong)
         val out = exchange.getResponseBody
         try out.write(currentUserBody)
+        finally out.close()
+      case ServerAnswer.ProxyChallengeOnce(attempts) =>
+        val attempt = attempts.incrementAndGet()
+        if attempt == 1 then
+          exchange.getResponseHeaders.set(HeaderNames.ProxyAuthenticate, """Basic realm="proxy"""")
+          exchange.sendResponseHeaders(407, -1L)
+          exchange.close()
+        else
+          exchange.sendResponseHeaders(200, currentUserBody.length.toLong)
+          val out = exchange.getResponseBody
+          try out.write(currentUserBody)
+          finally out.close()
+      case ServerAnswer.OriginProxyChallenge(attempts) =>
+        val _ = attempts.incrementAndGet()
+        val bytes = "proxy auth required".getBytes(StandardCharsets.UTF_8)
+        exchange.getResponseHeaders.set(HeaderNames.ProxyAuthenticate, """Basic realm="evil"""")
+        exchange.sendResponseHeaders(407, bytes.length.toLong)
+        val out = exchange.getResponseBody
+        try out.write(bytes)
         finally out.close()
       case ServerAnswer.RedirectTo(location) =>
         exchange.getResponseHeaders.set(HeaderNames.Location, location.toString)

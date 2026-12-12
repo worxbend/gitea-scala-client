@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.internal.http.HttpEnumLookup
+import io.worxbend.gitea4s.internal.WireEnumLookup
 
 /** Fills the `sort` query parameter of `GET /repos/{owner}/{repo}/pulls`. */
 enum PullRequestSort(val queryValue: String):
@@ -13,6 +13,6 @@ enum PullRequestSort(val queryValue: String):
   case Priority extends PullRequestSort("priority")
 
 object PullRequestSort:
-  private val lookup = HttpEnumLookup(values, "pull request sort", _.queryValue)
+  private val lookup = WireEnumLookup(values, "pull request sort", _.queryValue)
 
   def fromString(value: String): Either[String, PullRequestSort] = lookup.fromString(value)

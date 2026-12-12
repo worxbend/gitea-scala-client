@@ -1,10 +1,9 @@
 package io.worxbend.gitea4s
 
-import com.typesafe.config.{Config, ConfigException, ConfigValueType}
+import com.typesafe.config.{Config, ConfigException, ConfigValue, ConfigValueType}
 import io.worxbend.gitea4s.GiteaConfig.Typesafe
 import io.worxbend.gitea4s.GiteaConfigParsing.*
-import io.worxbend.gitea4s.internal.TimeoutBounds
-import io.worxbend.gitea4s.model.Auth
+import io.worxbend.gitea4s.internal.ConfigFieldReaders
 import sttp.model.Uri
 
 import java.util.Locale
@@ -29,13 +28,14 @@ private[gitea4s] object GiteaConfigTypesafeReader:
 
     for
       section <- typesafeSection(config, path)
+      fields = fieldReader(section)
       baseUrl <- requiredBaseUrl(section, key(Typesafe.url))
-      auth <- authFromConfig(section, key(Typesafe.token), key(Typesafe.username), key(Typesafe.password))
+      auth <- fields.credentials(key(Typesafe.token), key(Typesafe.username), key(Typesafe.password))
       pageSize <- int(section, key(Typesafe.pageSize), GiteaConfig.defaultPageSize, IntRequirement.Positive)
       timeout <- finiteDuration(section, key(Typesafe.timeout), GiteaConfig.defaultTimeout)
       maxRetries <- int(section, key(Typesafe.maxRetries), GiteaConfig.defaultMaxRetries, IntRequirement.NonNegative)
-      userAgent <- optionalRawHeader(section, key(Typesafe.userAgent))
-      otp <- optionalRawHeader(section, key(Typesafe.otp))
+      userAgent <- fields.optionalRawHeader(key(Typesafe.userAgent))
+      otp <- fields.optionalRawHeader(key(Typesafe.otp))
     yield ParsedSettings(
       baseUrl = baseUrl,
       auth = auth,
@@ -125,27 +125,19 @@ private[gitea4s] object GiteaConfigTypesafeReader:
         )
       }
 
+  private def fieldReader(config: Config): ConfigFieldReaders[SettingKey] =
+    ConfigFieldReaders(
+      read = key => optionalString(config, key),
+      label = _.qualified,
+      invalid = (key, reason) => GiteaConfigError.InvalidConfig(key.qualified, reason)
+    )
+
   private def requiredBaseUrl(config: Config, key: SettingKey): Either[GiteaConfigError, Uri] =
     optionalString(config, key).flatMap {
       case None => Left(GiteaConfigError.MissingRequiredConfig(key.qualified))
       case Some(raw) =>
         parseBaseUrl(raw, GiteaConfigError.InvalidConfig(key.qualified, baseUrlRequirement))
     }
-
-  private def authFromConfig(
-      config: Config,
-      tokenKey: SettingKey,
-      usernameKey: SettingKey,
-      passwordKey: SettingKey
-  ): Either[GiteaConfigError, Auth] =
-    val labels = CredentialLabels(tokenKey.qualified, usernameKey.qualified, passwordKey.qualified)
-
-    for
-      token <- optionalRawHeader(config, tokenKey)
-      username <- optionalBasicUsername(config, usernameKey)
-      password <- optionalHeader(config, passwordKey)
-      auth <- credentials(token, username, password, labels)
-    yield auth
 
   private def int(
       config: Config,
@@ -159,8 +151,7 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       case Some(_) => Left(GiteaConfigError.InvalidConfig(key.qualified, requirement.message))
     }
 
-  private val MinDuration: java.time.Duration = java.time.Duration.ofMillis(TimeoutBounds.minMillis)
-  private val MaxDuration: java.time.Duration = java.time.Duration.ofMillis(TimeoutBounds.maxMillis)
+  private val MaxScalaFiniteDuration: java.time.Duration = java.time.Duration.ofNanos(Long.MaxValue)
 
   private def finiteDuration(
       config: Config,
@@ -177,13 +168,16 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       case Some(_) =>
         readSetting(key.qualified, fallbackReason(durationRequirement))(config.getDuration(key.local)).flatMap {
           parsed =>
-            if parsed.compareTo(MinDuration) >= 0 && parsed.compareTo(MaxDuration) <= 0 then Right(parsed.toScala)
+            if !parsed.isNegative && parsed.compareTo(MaxScalaFiniteDuration) <= 0 then
+              positiveFinite(parsed.toScala, invalid)
             else Left(invalid)
         }
     }
 
-  private def isBlankStringValue(value: com.typesafe.config.ConfigValue): Boolean =
-    value.valueType == ConfigValueType.STRING && value.unwrapped.asInstanceOf[String].trim.isEmpty
+  private def isBlankStringValue(value: ConfigValue): Boolean =
+    value.valueType == ConfigValueType.STRING && (value.unwrapped match
+      case raw: String => raw.trim.isEmpty
+      case _ => false)
 
   /** Whether a HOCON duration was written without a unit.
     *
@@ -201,26 +195,19 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     * parser does not (`30 m`, `1 day`), and reading them with a shared grammar
     * would break configuration files that already work.
     */
-  private def isUnitlessDurationValue(value: com.typesafe.config.ConfigValue): Boolean =
+  private def isUnitlessDurationValue(value: ConfigValue): Boolean =
     value.valueType match
       case ConfigValueType.NUMBER => true
-      case ConfigValueType.STRING => !value.unwrapped.asInstanceOf[String].trim.lastOption.exists(_.isLetter)
+      case ConfigValueType.STRING =>
+        value.unwrapped match
+          case raw: String => !endsWithUnitLetter(raw)
+          case _ => false
       case _ => false
 
-  /** Reads a HOCON string that will be sent as a header value. */
-  private def optionalHeader(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
-    optionalString(config, key)
-      .flatMap(value => headerSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
-
-  /** Reads a HOCON string for an HTTP Basic username. */
-  private def optionalBasicUsername(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
-    optionalString(config, key)
-      .flatMap(value => basicUsernameSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
-
-  /** Reads a HOCON string that will be sent verbatim as a header value. */
-  private def optionalRawHeader(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
-    optionalString(config, key)
-      .flatMap(value => rawHeaderSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
+  private def endsWithUnitLetter(raw: String): Boolean =
+    var index = raw.length - 1
+    while index >= 0 && raw.charAt(index).isWhitespace do index -= 1
+    index >= 0 && raw.charAt(index).isLetter
 
   private def optionalString(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
     readSetting(key.qualified, safeConfigReason) {
@@ -244,9 +231,12 @@ private[gitea4s] object GiteaConfigTypesafeReader:
                 Right(Some(n.intValue))
               case _ => Left(invalid)
           case ConfigValueType.STRING =>
-            val trimmed = value.unwrapped.asInstanceOf[String].trim
-            if trimmed.isEmpty then Right(None)
-            else trimmed.toIntOption.map(Some(_)).toRight(invalid)
+            value.unwrapped match
+              case raw: String =>
+                val trimmed = raw.trim
+                if trimmed.isEmpty then Right(None)
+                else trimmed.toIntOption.map(Some(_)).toRight(invalid)
+              case _ => Left(invalid)
           case _ => Left(invalid)
     }
 

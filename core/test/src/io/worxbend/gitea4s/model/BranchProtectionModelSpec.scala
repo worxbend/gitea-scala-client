@@ -144,6 +144,44 @@ object BranchProtectionModelSpec extends ZIOSpecDefault:
 
         assertTrue(actual == expected)
       },
+      test("create and edit options round-trip via JsonCodec") {
+        val emptyCreate = CreateBranchProtectionOption()
+        val namedCreate = CreateBranchProtectionOption(branchName = Some("release/*"), ruleName = Some("release"))
+        val fullCreate = CreateBranchProtectionOption(settings, Some("main"), Some("main rule"))
+        val emptyEdit = EditBranchProtectionOption()
+        val fullEdit = EditBranchProtectionOption(settings)
+        val createBatch = List(
+          CreateBranchProtectionOption(BranchProtectionSettings(priority = Some(0L))),
+          CreateBranchProtectionOption(
+            BranchProtectionSettings(requiredApprovals = Some(2L)),
+            branchName = Some("main"),
+            ruleName = Some("main rule")
+          )
+        )
+        val withNullAndUnknown = """{"priority":1,"branch_name":null,"rule_name":"r","unknown":{"nested":[1,2]}}"""
+
+        assertTrue(
+          emptyCreate.toJson == "{}",
+          emptyCreate.toJson.fromJson[CreateBranchProtectionOption] == Right(emptyCreate),
+          namedCreate.toJson == namedCreate.toJsonBody,
+          namedCreate.toJson.fromJson[CreateBranchProtectionOption] == Right(namedCreate),
+          fullCreate.toJson == fullCreate.toJsonBody,
+          fullCreate.toJson.fromJson[CreateBranchProtectionOption] == Right(fullCreate),
+          fullCreate.toJsonPretty.fromJson[CreateBranchProtectionOption] == Right(fullCreate),
+          CreateBranchProtectionOption(branchName = Some("main")).toJsonPretty.fromJson[CreateBranchProtectionOption] ==
+            Right(CreateBranchProtectionOption(branchName = Some("main"))),
+          createBatch.toJson.fromJson[List[CreateBranchProtectionOption]] == Right(createBatch),
+          withNullAndUnknown.fromJson[CreateBranchProtectionOption] ==
+            Right(CreateBranchProtectionOption(BranchProtectionSettings(priority = Some(1L)), ruleName = Some("r"))),
+          """{"branch_name":123}""".fromJson[CreateBranchProtectionOption].isLeft,
+          """{"priority":0,"rule_name":false}""".fromJson[CreateBranchProtectionOption].isLeft,
+          emptyEdit.toJson == "{}",
+          emptyEdit.toJson.fromJson[EditBranchProtectionOption] == Right(emptyEdit),
+          fullEdit.toJson == fullEdit.toJsonBody,
+          fullEdit.toJson == settings.toJson,
+          fullEdit.toJson.fromJson[EditBranchProtectionOption] == Right(fullEdit)
+        )
+      },
       test("priority request uses the documented ids field") {
         val body = UpdateBranchProtectionPriorities(List(2L, 1L))
         val json = """{"ids":[2,1]}"""
