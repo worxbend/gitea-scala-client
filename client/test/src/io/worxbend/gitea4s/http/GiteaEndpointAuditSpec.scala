@@ -1163,6 +1163,22 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
         assertTrue(failures.isEmpty) ?? failures.mkString("\n")
       },
+      test("issue list query enums match gitea-v1.27.3.yaml") {
+        val failures =
+          compareSwagger(
+            "issueListIssues state enum",
+            IssueListState.values.map(_.queryValue).toList.sorted,
+            swagger
+              .parameterEnumValues(
+                "/repos/{owner}/{repo}/issues",
+                "GET",
+                "state"
+              )
+              .map(_.sorted)
+          )
+
+        assertTrue(failures.isEmpty) ?? failures.mkString("\n")
+      },
       test("path enum values match gitea-v1.27.3.yaml") {
         val failures = pathEnumAudits.flatMap(auditPathEnum(swagger, _))
 

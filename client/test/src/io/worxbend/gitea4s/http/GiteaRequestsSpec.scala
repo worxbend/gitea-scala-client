@@ -2572,6 +2572,71 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           )
         )
       },
+      test("encodes IssueListState.All and lets listState override state") {
+        val allOnly = GiteaRequests.issues(
+          config,
+          "owner",
+          "repo",
+          IssueListParams(listState = Some(IssueListState.All))
+        ).request
+        val overridden = GiteaRequests.issues(
+          config,
+          "owner",
+          "repo",
+          IssueListParams(state = Some(IssueState.Closed), listState = Some(IssueListState.All))
+        ).request
+
+        assertTrue(
+          allOnly.uri.paramsMap.get("state").contains("all"),
+          overridden.uri.paramsMap.get("state").contains("all")
+        )
+      },
+      test("IssueListParams retains its twelve-argument JVM constructor, apply and copy") {
+        val parameters = Array[Class[?]](
+          classOf[Option[?]],
+          classOf[Chunk[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Chunk[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]]
+        )
+        val constructor = classOf[IssueListParams].getConstructor(parameters*)
+        val apply = IssueListParams.getClass.getMethod("apply", parameters*)
+        val staticApply = classOf[IssueListParams].getMethod("apply", parameters*)
+        val copy = classOf[IssueListParams].getMethod("copy", parameters*)
+        val arguments = Array[AnyRef](
+          Some(IssueState.Open),
+          Chunk("bug"),
+          Some("query"),
+          Some(IssueListType.Issues),
+          Chunk("v1"),
+          None,
+          None,
+          Some("alice"),
+          None,
+          None,
+          Some(Integer.valueOf(2)),
+          Some(Integer.valueOf(25))
+        )
+
+        val constructed = constructor.newInstance(arguments*)
+        val applied = apply.invoke(IssueListParams, arguments*).asInstanceOf[IssueListParams]
+        val staticallyApplied = staticApply.invoke(null, arguments*).asInstanceOf[IssueListParams]
+        val copied = copy.invoke(applied.copy(listState = Some(IssueListState.All)), arguments*).asInstanceOf[IssueListParams]
+
+        assertTrue(
+          constructed == applied,
+          staticallyApplied == applied,
+          applied.listState.isEmpty,
+          copied.listState.contains(IssueListState.All)
+        )
+      },
       test("builds schema-traceable get issue request") {
         val built = GiteaRequests.issue(config, "worx bend", "gitea/scala", 99)
         val endpoint = built.endpoint
@@ -3328,6 +3393,40 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
         val notFollowing = GiteaRequests.withJsonBody(noOtpConfig, base.followRedirects(false), "{}")
 
         assertTrue(following.options.followRedirects, !notFollowing.options.followRedirects)
+      },
+      test("withJsonBody stops following redirects when the request carries an X-Gitea-OTP header") {
+        val base = basicRequest
+          .post(uri"https://gitea.example/root/api/v1/user/repos")
+          .header("X-Gitea-OTP", "123456")
+          .response(asStringAlways)
+        val lowercaseBase = basicRequest
+          .post(uri"https://gitea.example/root/api/v1/user/repos")
+          .header("x-gitea-otp", "654321")
+          .response(asStringAlways)
+
+        val built = GiteaRequests.withJsonBody(noOtpConfig, base, "{}")
+        val lowercaseBuilt = GiteaRequests.withJsonBody(noOtpConfig, lowercaseBase, "{}")
+
+        assertTrue(
+          !built.options.followRedirects,
+          built.header("X-Gitea-OTP").contains("123456"),
+          !lowercaseBuilt.options.followRedirects,
+          lowercaseBuilt.header("x-gitea-otp").contains("654321")
+        )
+      },
+      test("withJsonBody strips URI userinfo before attaching body and headers") {
+        val base = basicRequest
+          .post(uri"https://alice:hunter2@gitea.example/root/api/v1/user/repos")
+          .response(asStringAlways)
+        val built = GiteaRequests.withJsonBody(noOtpConfig, base, """{"name":"repo"}""")
+
+        assertTrue(
+          built.uri.authority.flatMap(_.userInfo).isEmpty,
+          !built.uri.toString.contains("hunter2"),
+          built.uri.toString == "https://gitea.example/root/api/v1/user/repos",
+          built.header("Content-Type").exists(_.startsWith("application/json")),
+          HttpSpecFixtures.stringBody(built) == """{"name":"repo"}"""
+        )
       },
       test("builds schema-traceable edit issue request with JSON body") {
         val body = EditIssue(

@@ -48,7 +48,7 @@ client.repos.collaborators(owner, repo).runCollect</code></pre>
 <pre><code>client.issues.create(owner, repo, CreateIssue(title = "Bug report", body = Some("...")))
 client.issues.edit(owner, repo, index = 12, EditIssue(title = Some("Updated")))
 client.issues.close(owner, repo, index = 12)
-client.issues.comment(owner, repo, index = 12, body = "Confirmed")
+client.issues.createComment(owner, repo, index = 12, body = "Confirmed")
 client.issues.addLabels(owner, repo, index = 12, labels = Chunk(1L, 2L))
 client.issues.list(owner, repo).runCollect</code></pre>
 

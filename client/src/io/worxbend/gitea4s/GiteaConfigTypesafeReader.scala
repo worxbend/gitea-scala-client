@@ -48,23 +48,35 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   // A HOCON syntax error quotes the offending source text back, and that text
   // is frequently adjacent to the token: a missing `=` after `token` yields
   // "Key 'token ghp_SUPERSECRET' may not be followed by token". Report the
-  // position instead, which is what a person needs to fix the file. Only parse
-  // failures are narrowed: the type errors raised elsewhere in this object name
-  // a path and a type and never quote a value. An unresolved substitution is a
-  // `Parse` subtype whose message names the substitution, never a value, so it
-  // keeps that message and must be matched first. The origin description
-  // already ends in the line number.
+  // position instead, which is what a person needs to fix the file. Type and
+  // missing errors name a path and type without quoting a value, and an
+  // unresolved substitution names only the substitution. `NotResolved` and any
+  // other value-bearing `ConfigException` subtypes embed raw HOCON fragments
+  // (such as `ConfigConcatenation` or `ConfigDelayedMerge` pieces), so they
+  // are mapped to fixed non-quoting text.
   def parseFailureMessage(error: Throwable): String =
     error match
-      case unresolved: ConfigException.UnresolvedSubstitution => safeMessage(unresolved)
+      case configError: ConfigException => safeConfigReason(configError)
+      case other => safeMessage(other)
+
+  private def safeConfigReason(error: ConfigException): String =
+    error match
+      case _: ConfigException.NotResolved => "must be resolved before reading"
+      case _: ConfigException.UnresolvedSubstitution | _: ConfigException.Missing | _: ConfigException.WrongType |
+          _: ConfigException.IO =>
+        safeMessage(error)
       case parse: ConfigException.Parse =>
         Option(parse.origin)
           .map(origin => s"could not parse HOCON at ${origin.description}")
           .getOrElse("could not parse HOCON")
-      case other => safeMessage(other)
+      case _: ConfigException.BadValue => "has an invalid value"
+      case other =>
+        Option(other.origin)
+          .map(origin => s"is invalid at ${origin.description}")
+          .getOrElse("is invalid")
 
   private def typesafeSection(config: Config, path: String): Either[GiteaConfigError, Config] =
-    readSetting(path, safeMessage) {
+    readSetting(path, safeConfigReason) {
       if config.hasPath(path) then
         val section = config.getConfig(path)
         misspelledKey(section, path).toLeft(section)
@@ -204,7 +216,7 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       .flatMap(value => rawHeaderSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
 
   private def optionalString(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
-    readSetting(key.qualified, safeMessage) {
+    readSetting(key.qualified, safeConfigReason) {
       if !config.hasPath(key.local) then None
       else Option(config.getString(key.local)).map(_.trim).filter(_.nonEmpty)
     }

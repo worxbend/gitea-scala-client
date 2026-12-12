@@ -143,6 +143,20 @@ private[gitea4s] object GiteaConfigParsing:
 
   private val MaxIso88591Char: Char = '\u00ff'
 
+  private def nonBlankSafe(
+      value: Option[String],
+      invalid: String => GiteaConfigError
+  ): Either[GiteaConfigError, Option[String]] =
+    value match
+      case Some(raw) if raw.trim.isEmpty => Left(invalid("must not be blank"))
+      case other => Right(other)
+
+  private def nonBlankRawHeaderSafe(
+      value: Option[String],
+      invalid: String => GiteaConfigError
+  ): Either[GiteaConfigError, Option[String]] =
+    nonBlankSafe(value, invalid).flatMap(rawHeaderSafe(_, invalid))
+
   /** Applies the readers' rules to a config built in code, reporting the first breach.
     *
     * Each failure is an [[GiteaConfigError.InvalidConfig]] whose `path` is the
@@ -158,8 +172,8 @@ private[gitea4s] object GiteaConfigParsing:
       _ <- meets(config.pageSize, IntRequirement.Positive, invalid("pageSize"))
       _ <- meets(config.maxRetries, IntRequirement.NonNegative, invalid("maxRetries"))
       _ <- headerSafeCredentials(config.auth, invalid)
-      _ <- rawHeaderSafe(config.userAgent, invalid("userAgent"))
-      _ <- rawHeaderSafe(config.otp, invalid("otp"))
+      _ <- nonBlankRawHeaderSafe(config.userAgent, invalid("userAgent"))
+      _ <- nonBlankRawHeaderSafe(config.otp, invalid("otp"))
     yield config
 
   private def meets(
@@ -174,10 +188,11 @@ private[gitea4s] object GiteaConfigParsing:
       invalid: String => String => GiteaConfigError
   ): Either[GiteaConfigError, Auth] =
     auth match
-      case Auth.Token(value) => rawHeaderSafe(Some(value), invalid("auth.token")).map(_ => auth)
-      case Auth.OAuth2(token) => rawHeaderSafe(Some(token), invalid("auth.token")).map(_ => auth)
+      case Auth.Token(value) => nonBlankRawHeaderSafe(Some(value), invalid("auth.token")).map(_ => auth)
+      case Auth.OAuth2(token) => nonBlankRawHeaderSafe(Some(token), invalid("auth.token")).map(_ => auth)
       case Auth.Basic(username, password) =>
         for
+          _ <- nonBlankSafe(Some(username), invalid("auth.username"))
           _ <- basicUsernameSafe(Some(username), invalid("auth.username"))
           _ <- headerSafe(Some(password), invalid("auth.password"))
         yield auth

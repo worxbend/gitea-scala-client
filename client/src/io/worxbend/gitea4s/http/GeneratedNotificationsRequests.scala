@@ -7,7 +7,6 @@ import io.worxbend.gitea4s.GiteaConfig
 import io.worxbend.gitea4s.model.contract
 import sttp.model.StatusCode
 import zio.Chunk
-import zio.json.*
 
 /** Request builders for the generated Notifications operations. Each method returns a lazy, immutable `GiteaRequest`
   * that sends nothing by itself; the client facades run it through the executor.
@@ -30,7 +29,10 @@ object GeneratedNotificationsRequests:
         toStatus.map(value => ("to-status", value)).toList
       ),
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode.ResetContent)
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](
+        response,
+        StatusCode.ResetContent
+      )
     )
 
   def notifyReadThread(
@@ -100,5 +102,8 @@ object GeneratedNotificationsRequests:
         ).flatten
       ),
       None,
-      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode.ResetContent)
+      response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](
+        response,
+        StatusCode.ResetContent
+      )
     )

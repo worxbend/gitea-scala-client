@@ -19,6 +19,7 @@ import java.time.Instant
   * @param mentionedBy username mentioned in the item, sent as `mentioned_by`
   * @param page 1-based page, sent as `page`; the default `Some(1)` behaves exactly like `None`
   * @param limit items per page, sent as `limit`; absent means `GiteaConfig.pageSize`, and Gitea clamps it to its own maximum
+  * @param listState open, closed, or all, sent as `state`; takes precedence over `state` when both are set
   */
 final case class IssueListParams(
     state: Option[IssueState] = None,
@@ -32,8 +33,99 @@ final case class IssueListParams(
     assignedBy: Option[String] = None,
     mentionedBy: Option[String] = None,
     page: Option[Int] = Some(1),
-    limit: Option[Int] = None
-)
+    limit: Option[Int] = None,
+    listState: Option[IssueListState] = None
+):
+  // Preserve the signatures emitted for the twelve-field case class before listState was added.
+  def this(
+      state: Option[IssueState],
+      labels: Chunk[String],
+      q: Option[String],
+      issueType: Option[IssueListType],
+      milestones: Chunk[String],
+      since: Option[Instant],
+      before: Option[Instant],
+      createdBy: Option[String],
+      assignedBy: Option[String],
+      mentionedBy: Option[String],
+      page: Option[Int],
+      limit: Option[Int]
+  ) =
+    this(
+      state,
+      labels,
+      q,
+      issueType,
+      milestones,
+      since,
+      before,
+      createdBy,
+      assignedBy,
+      mentionedBy,
+      page,
+      limit,
+      None
+    )
+
+  def copy(
+      state: Option[IssueState],
+      labels: Chunk[String],
+      q: Option[String],
+      issueType: Option[IssueListType],
+      milestones: Chunk[String],
+      since: Option[Instant],
+      before: Option[Instant],
+      createdBy: Option[String],
+      assignedBy: Option[String],
+      mentionedBy: Option[String],
+      page: Option[Int],
+      limit: Option[Int]
+  ): IssueListParams =
+    new IssueListParams(
+      state,
+      labels,
+      q,
+      issueType,
+      milestones,
+      since,
+      before,
+      createdBy,
+      assignedBy,
+      mentionedBy,
+      page,
+      limit,
+      listState
+    )
 
 object IssueListParams:
   val default: IssueListParams = IssueListParams()
+
+  def apply(
+      state: Option[IssueState],
+      labels: Chunk[String],
+      q: Option[String],
+      issueType: Option[IssueListType],
+      milestones: Chunk[String],
+      since: Option[Instant],
+      before: Option[Instant],
+      createdBy: Option[String],
+      assignedBy: Option[String],
+      mentionedBy: Option[String],
+      page: Option[Int],
+      limit: Option[Int]
+  ): IssueListParams =
+    new IssueListParams(
+      state,
+      labels,
+      q,
+      issueType,
+      milestones,
+      since,
+      before,
+      createdBy,
+      assignedBy,
+      mentionedBy,
+      page,
+      limit,
+      None
+    )

@@ -927,7 +927,11 @@ public interface io.worxbend.gitea4s.api.ReposApi extends io.worxbend.gitea4s.ap
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.AnnotatedTag> annotatedTag(java.lang.String, java.lang.String, java.lang.String);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.Reference>> gitRefs(java.lang.String, java.lang.String);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.Reference>> gitRefs(java.lang.String, java.lang.String, java.lang.String);
+  public static zio.ZIO contents$(io.worxbend.gitea4s.api.ReposApi, java.lang.String, java.lang.String);
+  public default zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.ContentsResponse>> contents(java.lang.String, java.lang.String);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<io.worxbend.gitea4s.model.ContentsResponse>> contents(java.lang.String, java.lang.String, io.worxbend.gitea4s.http.ContentsParams);
+  public static zio.ZIO contents$(io.worxbend.gitea4s.api.ReposApi, java.lang.String, java.lang.String, java.lang.String);
+  public default zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.ContentsResponse> contents(java.lang.String, java.lang.String, java.lang.String);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.ContentsResponse> contents(java.lang.String, java.lang.String, java.lang.String, io.worxbend.gitea4s.http.ContentsParams);
   public abstract zio.ZIO<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, zio.Chunk<java.lang.Object>> rawFile(java.lang.String, java.lang.String, java.lang.String, io.worxbend.gitea4s.http.ContentsParams);
   public static io.worxbend.gitea4s.http.ContentsParams rawFile$default$4$(io.worxbend.gitea4s.api.ReposApi);
@@ -5390,7 +5394,7 @@ public final class io.worxbend.gitea4s.http.IssueCommentListParams$ implements s
 
 ## io.worxbend.gitea4s.http.IssueListParams
 public final class io.worxbend.gitea4s.http.IssueListParams implements scala.Product,java.io.Serializable {
-  public io.worxbend.gitea4s.http.IssueListParams(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public io.worxbend.gitea4s.http.IssueListParams(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<io.worxbend.gitea4s.http.IssueListState>);
   public scala.collection.Iterator<java.lang.Object> productIterator();
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public int hashCode();
@@ -5413,7 +5417,10 @@ public final class io.worxbend.gitea4s.http.IssueListParams implements scala.Pro
   public scala.Option<java.lang.String> mentionedBy();
   public scala.Option<java.lang.Object> page();
   public scala.Option<java.lang.Object> limit();
+  public scala.Option<io.worxbend.gitea4s.http.IssueListState> listState();
+  public io.worxbend.gitea4s.http.IssueListParams(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
   public io.worxbend.gitea4s.http.IssueListParams copy(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public io.worxbend.gitea4s.http.IssueListParams copy(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<io.worxbend.gitea4s.http.IssueListState>);
   public scala.Option<io.worxbend.gitea4s.model.IssueState> copy$default$1();
   public zio.Chunk<java.lang.String> copy$default$2();
   public scala.Option<java.lang.String> copy$default$3();
@@ -5426,6 +5433,7 @@ public final class io.worxbend.gitea4s.http.IssueListParams implements scala.Pro
   public scala.Option<java.lang.String> copy$default$10();
   public scala.Option<java.lang.Object> copy$default$11();
   public scala.Option<java.lang.Object> copy$default$12();
+  public scala.Option<io.worxbend.gitea4s.http.IssueListState> copy$default$13();
   public scala.Option<io.worxbend.gitea4s.model.IssueState> _1();
   public zio.Chunk<java.lang.String> _2();
   public scala.Option<java.lang.String> _3();
@@ -5438,7 +5446,9 @@ public final class io.worxbend.gitea4s.http.IssueListParams implements scala.Pro
   public scala.Option<java.lang.String> _10();
   public scala.Option<java.lang.Object> _11();
   public scala.Option<java.lang.Object> _12();
+  public scala.Option<io.worxbend.gitea4s.http.IssueListState> _13();
   public static io.worxbend.gitea4s.http.IssueListParams apply(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public static io.worxbend.gitea4s.http.IssueListParams apply(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<io.worxbend.gitea4s.http.IssueListState>);
   public static io.worxbend.gitea4s.http.IssueListParams default();
   public static io.worxbend.gitea4s.http.IssueListParams fromProduct(scala.Product);
   public static io.worxbend.gitea4s.http.IssueListParams unapply(io.worxbend.gitea4s.http.IssueListParams);
@@ -5454,13 +5464,14 @@ public final class io.worxbend.gitea4s.http.IssueListParams implements scala.Pro
   public static scala.Option<java.lang.String> $lessinit$greater$default$10();
   public static scala.Option<java.lang.Object> $lessinit$greater$default$11();
   public static scala.Option<java.lang.Object> $lessinit$greater$default$12();
+  public static scala.Option<io.worxbend.gitea4s.http.IssueListState> $lessinit$greater$default$13();
 }
 
 ## io.worxbend.gitea4s.http.IssueListParams$
 public final class io.worxbend.gitea4s.http.IssueListParams$ implements scala.deriving.Mirror$Product,java.io.Serializable {
   public static final io.worxbend.gitea4s.http.IssueListParams$ MODULE$;
   public static {};
-  public io.worxbend.gitea4s.http.IssueListParams apply(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
+  public io.worxbend.gitea4s.http.IssueListParams apply(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>, scala.Option<io.worxbend.gitea4s.http.IssueListState>);
   public io.worxbend.gitea4s.http.IssueListParams unapply(io.worxbend.gitea4s.http.IssueListParams);
   public scala.Option<io.worxbend.gitea4s.model.IssueState> $lessinit$greater$default$1();
   public zio.Chunk<java.lang.String> $lessinit$greater$default$2();
@@ -5474,9 +5485,40 @@ public final class io.worxbend.gitea4s.http.IssueListParams$ implements scala.de
   public scala.Option<java.lang.String> $lessinit$greater$default$10();
   public scala.Option<java.lang.Object> $lessinit$greater$default$11();
   public scala.Option<java.lang.Object> $lessinit$greater$default$12();
+  public scala.Option<io.worxbend.gitea4s.http.IssueListState> $lessinit$greater$default$13();
   public io.worxbend.gitea4s.http.IssueListParams default();
+  public io.worxbend.gitea4s.http.IssueListParams apply(scala.Option<io.worxbend.gitea4s.model.IssueState>, zio.Chunk<java.lang.String>, scala.Option<java.lang.String>, scala.Option<io.worxbend.gitea4s.http.IssueListType>, zio.Chunk<java.lang.String>, scala.Option<java.time.Instant>, scala.Option<java.time.Instant>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.String>, scala.Option<java.lang.Object>, scala.Option<java.lang.Object>);
   public io.worxbend.gitea4s.http.IssueListParams fromProduct(scala.Product);
   public java.lang.Object fromProduct(scala.Product);
+}
+
+## io.worxbend.gitea4s.http.IssueListState
+public abstract class io.worxbend.gitea4s.http.IssueListState implements scala.reflect.Enum {
+  public io.worxbend.gitea4s.http.IssueListState(java.lang.String);
+  public scala.collection.Iterator<java.lang.Object> productIterator();
+  public java.lang.String productPrefix();
+  public java.lang.String productElementName(int);
+  public scala.collection.Iterator<java.lang.String> productElementNames();
+  public java.lang.String queryValue();
+  public static io.worxbend.gitea4s.http.IssueListState fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.IssueListState> fromString(java.lang.String);
+  public static io.worxbend.gitea4s.http.IssueListState valueOf(java.lang.String);
+  public static io.worxbend.gitea4s.http.IssueListState[] values();
+}
+
+## io.worxbend.gitea4s.http.IssueListState$
+public final class io.worxbend.gitea4s.http.IssueListState$ implements scala.deriving.Mirror$Sum,java.io.Serializable {
+  public static final io.worxbend.gitea4s.http.IssueListState Open;
+  public static final io.worxbend.gitea4s.http.IssueListState Closed;
+  public static final io.worxbend.gitea4s.http.IssueListState All;
+  public static final io.worxbend.gitea4s.http.IssueListState$ MODULE$;
+  public static {};
+  public io.worxbend.gitea4s.http.IssueListState[] values();
+  public io.worxbend.gitea4s.http.IssueListState valueOf(java.lang.String);
+  public io.worxbend.gitea4s.http.IssueListState fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.IssueListState> fromString(java.lang.String);
+  public int ordinal(io.worxbend.gitea4s.http.IssueListState);
+  public int ordinal(java.lang.Object);
 }
 
 ## io.worxbend.gitea4s.http.IssueListType
@@ -6359,7 +6401,6 @@ public interface io.worxbend.gitea4s.observability.GiteaObserver {
 
 ## io.worxbend.gitea4s.observability.GiteaObserver$
 public final class io.worxbend.gitea4s.observability.GiteaObserver$ implements java.io.Serializable {
-  public static final zio.metrics.Metric<zio.metrics.MetricKeyType$Counter$, java.lang.Object, zio.metrics.MetricState$Counter> io$worxbend$gitea4s$observability$GiteaObserver$$$requestsTotal;
   public static final io.worxbend.gitea4s.observability.GiteaObserver$ MODULE$;
   public static {};
   public io.worxbend.gitea4s.observability.GiteaObserver noop();
@@ -6371,9 +6412,6 @@ public final class io.worxbend.gitea4s.observability.GiteaObserver$ implements j
   public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$_$$anonfun$1();
   public static java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$_$$anonfun$adapted$1(java.lang.Object);
   public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$onComplete$$anonfun$5(io.worxbend.gitea4s.http.GiteaEndpoint, long, java.lang.String, java.lang.String, io.worxbend.gitea4s.error.GiteaError);
-  public static final long io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$6();
-  public static final zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$7(scala.collection.immutable.Set, io.worxbend.gitea4s.observability.RequestEvent);
-  public static final zio.ZIO io$worxbend$gitea4s$observability$GiteaObserver$$anon$5$$_$onComplete$$anonfun$8(scala.collection.immutable.Set, io.worxbend.gitea4s.observability.RequestEvent);
 }
 
 ## io.worxbend.gitea4s.observability.RequestEvent

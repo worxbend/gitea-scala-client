@@ -176,21 +176,27 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           borrowed.followRedirects()
         )
       },
-      test("dies building a borrowed-client layer when config.timeout is out of bounds") {
-        val invalidConfig = config.copy(timeout = -1.millis)
-        val borrowed = OkHttpClient()
-
-        ZIO.scoped(OkHttpGiteaBackend.usingClient(invalidConfig, borrowed).build).exit.ensuring(shutDown(borrowed)).map {
-          exit =>
-            assertTrue(exit.causeOption.flatMap(_.dieOption).exists(_.isInstanceOf[IllegalStateException]))
-        }
-      },
-      test("fails building an owned-client layer when config.timeout is out of bounds") {
-        val invalidConfig = config.copy(timeout = -1.millis)
-        ZIO.scoped(OkHttpGiteaBackend.configured(invalidConfig).build).either.map { result =>
-          assertTrue(result.left.exists(_.isInstanceOf[IllegalStateException]))
-        }
-      },
+      borrowedTimeoutDefectSpec("dies building a borrowed-client layer when config.timeout is out of bounds", -1.millis),
+      borrowedTimeoutDefectSpec("dies building a borrowed-client layer when config.timeout is zero", 0.millis),
+      borrowedTimeoutDefectSpec(
+        "dies building a borrowed-client layer when config.timeout is sub-millisecond",
+        500.micros
+      ),
+      borrowedTimeoutDefectSpec(
+        "dies building a borrowed-client layer with zero read timeout when config.timeout is zero",
+        0.millis,
+        () =>
+          OkHttpClient
+            .Builder()
+            .readTimeout(0L, TimeUnit.MILLISECONDS)
+            .callTimeout(42L, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+      ),
+      ownedTimeoutFailureSpec("fails building an owned-client layer when config.timeout is out of bounds", -1.millis),
+      ownedTimeoutFailureSpec("fails building an owned-client layer when config.timeout is zero", 0.millis),
+      ownedTimeoutFailureSpec("fails building an owned-client layer when config.timeout is sub-millisecond", 500.micros),
       test("answers a first proxy challenge with Basic credentials and preserves existing headers") {
         val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).header("X-Custom", "keep").build()
 
@@ -252,10 +258,10 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
             client <- scope.extend(OkHttpGiteaBackend.scopedOwnedClient(localConfig))
             call = client.newCall(OkHttpRequest.Builder().url(server.url.toString).build())
             inFlight <- ZIO.attemptBlocking(call.execute()).either.fork
-            _ <- ZIO.attemptBlocking(arrived.await(5, TimeUnit.SECONDS))
+            arrivedInTime <- ZIO.attemptBlocking(arrived.await(5, TimeUnit.SECONDS))
             _ <- scope.close(zio.Exit.unit)
             result <- inFlight.join
-          yield assertTrue(result.left.exists(_.isInstanceOf[java.io.IOException]), call.isCanceled))
+          yield assertTrue(arrivedInTime, result.left.exists(_.isInstanceOf[java.io.IOException]), call.isCanceled))
             .ensuring(ZIO.succeed(release.countDown()))
         }
       }
@@ -264,6 +270,29 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private val proxyAuthenticator =
     OkHttpGiteaBackend.proxyAuthenticator(BackendOptions.ProxyAuth("proxy-user", "proxy-pw"))
   private val proxyCredentials = Credentials.basic("proxy-user", "proxy-pw")
+
+  private def borrowedTimeoutDefectSpec(
+      name: String,
+      timeout: FiniteDuration,
+      buildClient: () => OkHttpClient = () => OkHttpClient()
+  ): Spec[Any, Nothing] =
+    test(name) {
+      val invalidConfig = config.copy(timeout = timeout)
+      val borrowed = buildClient()
+
+      ZIO.scoped(OkHttpGiteaBackend.usingClient(invalidConfig, borrowed).build).exit.ensuring(shutDown(borrowed)).map {
+        exit =>
+          assertTrue(exit.causeOption.flatMap(_.dieOption).exists(_.isInstanceOf[IllegalStateException]))
+      }
+    }
+
+  private def ownedTimeoutFailureSpec(name: String, timeout: FiniteDuration): Spec[Any, Nothing] =
+    test(name) {
+      val invalidConfig = config.copy(timeout = timeout)
+      ZIO.scoped(OkHttpGiteaBackend.configured(invalidConfig).build).either.map { result =>
+        assertTrue(result.left.exists(_.isInstanceOf[IllegalStateException]))
+      }
+    }
 
   /** A 407 answer to `request`, as OkHttp hands it to a proxy authenticator. */
   private def proxyChallenge(request: OkHttpRequest): OkHttpResponse =

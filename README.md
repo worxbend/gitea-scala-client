@@ -17,10 +17,11 @@ A Scala 3 client library for the [Gitea](https://gitea.io) API, built with
 
 > Version `2.0.0` includes the full typed Gitea v1.27.3 surface and uses the
 > `com.worxbend` Maven group. Upgrade from `1.0.0` by updating dependency
-> coordinates and recompiling against the current API. The 312 added routes are
-> available through the ordinary `GiteaClient` namespaces, with generated DTOs
-> in `io.worxbend.gitea4s.model.contract`. Exercise destructive routes only
-> against instances you are authorized to change.
+> coordinates and recompiling against the current API. The 316 added operations
+> (312 generated routes plus 4 hand-written exceptional routes) are available
+> through the ordinary `GiteaClient` namespaces, with generated DTOs in
+> `io.worxbend.gitea4s.model.contract`. Exercise destructive routes only against
+> instances you are authorized to change.
 
 ## Installation
 
@@ -281,6 +282,13 @@ The client is organized into resource namespaces; every call goes through one:
 | `client.notifications` | notification threads and counts |
 | `client.users` | the current user (`users.me`), lookup, search, followers |
 | `client.orgs` | organizations and their members/repositories |
+| `client.tokens` | current access-token metadata and revocation |
+| `client.actions` | workflows, runs, and jobs |
+| `client.settings` | public instance settings |
+| `client.admin` | site administration: users, organizations, hooks, cron tasks, emails |
+| `client.teams` | organization teams and their members/repositories |
+| `client.packages` | package registry entries, versions, and files |
+| `client.catalog` | instance-wide lookups: templates, markup rendering, signing keys, topics, version |
 
 ## Models
 

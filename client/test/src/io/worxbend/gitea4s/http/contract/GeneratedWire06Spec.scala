@@ -79,6 +79,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(fixture[contract.Milestone](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"description\":\"example\",\"due_on\":\"2026-09-29T00:00:00Z\",\"state\":\"open\",\"title\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -112,6 +113,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -178,6 +180,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(fixture[Chunk[contract.NotificationThread]](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(("all", "example"), ("status-types", "one"), ("status-types", "two"), ("to-status", "example"), ("last_read_at", "2026-09-29T00:00:00Z")),
           request.body == NoBody
         )
@@ -269,6 +272,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -287,6 +291,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(409)) == mappedFailure(built, StatusCode(409)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"body\":\"example\",\"draft\":false,\"name\":\"example\",\"prerelease\":false,\"tag_message\":\"example\",\"tag_name\":\"example\",\"target_commitish\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -305,6 +310,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -322,6 +328,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -355,6 +362,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -372,6 +380,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decoded == Right(fixture[contract.Attachment](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"name\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -439,6 +448,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -480,6 +490,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(409)) == mappedFailure(built, StatusCode(409)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
           decodedFailure(built, StatusCode(423)) == mappedFailure(built, StatusCode(423)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -499,6 +510,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(405)) == mappedFailure(built, StatusCode(405)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -518,6 +530,7 @@ object GeneratedWire06Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(405)) == mappedFailure(built, StatusCode(405)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )

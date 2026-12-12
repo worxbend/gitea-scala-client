@@ -9,7 +9,7 @@ lives in `README.md`; the roadmap lives in `PLAN.md`.
 ```bash
 ./mill __.compile            # compile all modules
 ./mill __.test               # hermetic unit tests
-GITEA_IT=1 ./mill it.test    # opt-in live integration tests (see below)
+GITEA_IT=1 ./mill --no-server it.test    # opt-in live integration tests (see below)
 ./mill examples.run          # hermetic by default
 ./mill compatibility.check   # public-API binary-compat guard
 ./mill __.docJar __.sourceJar __.publishArtifacts
@@ -107,8 +107,11 @@ also lives) genuinely hermetic for a maintainer.
 Baseline (authenticated user + repo stream):
 
 ```bash
-GITEA_IT=1 GITEA_URL=https://gitea.example GITEA_TOKEN=... ./mill it.test
+GITEA_IT=1 GITEA_URL=https://gitea.example GITEA_TOKEN=... ./mill --no-server it.test
 ```
+
+Pass `--no-server` so a pre-started Mill daemon cannot keep `sys.env` stale and
+leave live tests ignored.
 
 Basic auth works too: `GITEA_USERNAME` + `GITEA_PASSWORD` in place of
 `GITEA_TOKEN`. Both paths are gated equally — previously only the token was
@@ -169,7 +172,7 @@ Dependency PRs should run the full release-readiness validation:
 
 ```bash
 ./mill __.compile __.test examples.run compatibility.check
-GITEA_IT=1 ./mill it.test    # only with a live server configured
+GITEA_IT=1 ./mill --no-server it.test    # only with a live server configured
 ./mill __.docJar __.sourceJar __.publishArtifacts
 ```
 

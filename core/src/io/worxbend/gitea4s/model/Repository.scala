@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.model
 
 import java.time.Instant
 import zio.json.*
+import zio.json.ast.Json
 
 final case class Repository(
     id: Option[Long] = None,
@@ -109,7 +110,31 @@ final case class WatchInfo(
 )
 
 object WatchInfo:
-  given JsonCodec[WatchInfo] = DeriveJsonCodec.gen[WatchInfo]
+  private val encoder: JsonEncoder[WatchInfo] =
+    DeriveJsonEncoder.gen[WatchInfo]
+
+  private val decoder: JsonDecoder[WatchInfo] =
+    summon[JsonDecoder[contract.WatchInfo]].map { wire =>
+      WatchInfo(
+        createdAt = wire.createdAt,
+        ignored = wire.ignored,
+        reason = normalizeReason(wire.reason),
+        repositoryUrl = wire.repositoryUrl,
+        subscribed = wire.subscribed,
+        url = wire.url
+      )
+    }
+
+  // Gitea emits `{}` for an empty interface{} reason rather than null or an omitted field.
+  private def normalizeReason(reason: Option[Json]): Option[String] =
+    reason match
+      case None | Some(Json.Null) => None
+      case Some(Json.Str(value)) => Some(value)
+      case Some(Json.Obj(fields)) if fields.isEmpty => None
+      case Some(other) => Some(other.toJson)
+
+  given JsonCodec[WatchInfo] =
+    JsonCodec(encoder, decoder)
 
 /** Git object hash format of a repository (`object_format_name`).
   *

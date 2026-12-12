@@ -11,7 +11,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StubBody}
 import sttp.model.{Header, StatusCode}
 import zio.test.*
-import zio.{Chunk, Duration, Ref, Task, UIO, ZIO}
+import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
 
 import java.time.Instant
 
@@ -280,6 +280,61 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
 
           assertTrue(limitInCauseChain == Some(1024L), attempts == 1)
         }
+      },
+      test("retries normally when a transport failure has a cyclic cause chain") {
+        val cyclic = new RuntimeException("cyclic cause"):
+          override def getCause: Throwable = this
+        val okBackend = taskStub.whenAnyRequest.thenRespond(ok(user))
+
+        for
+          sent <- Ref.make(0)
+          backend = new Backend[Task]:
+            override def send[T](request: GenericRequest[T, sttp.capabilities.Effect[Task]]): Task[Response[T]] =
+              sent.getAndUpdate(_ + 1).flatMap { previous =>
+                if previous == 0 then ZIO.fail(cyclic)
+                else okBackend.send(request)
+              }
+            override def close(): Task[Unit] = ZIO.unit
+            override def monad: sttp.monad.MonadError[Task] = okBackend.monad
+          fiber <- GiteaRequestExecutor(backend, maxRetries = 1)
+            .send(GiteaRequests.currentUser(config))
+            .fork
+          _ <- elapseRetrySleeps(1)
+          result <- fiber.join
+          attempts <- sent.get
+        yield assertTrue(result.login.contains("alice"), attempts == 2)
+      },
+      test("caps exponential backoff past maxBackoffDoublings without shift overflow") {
+        // With maxRetries = 12, attempt 12 has attempt - 1 = 11 > maxBackoffDoublings (10),
+        // exercising the doubling cap while keeping jittered waits within [4s, 6s].
+        val maxRetries = 12
+        val maxJitteredBackoff = Duration.fromSeconds(6)
+
+        def measureNextRetrySleep: UIO[Duration] =
+          for
+            now <- Clock.instant
+            _ <- awaitRetrySleep
+            sleeps <- TestClock.sleeps
+            deadline = sleeps.filter(d => d.isAfter(now) && d.isBefore(now.plusSeconds(61))).min
+            _ <- TestClock.setTime(deadline)
+          yield java.time.Duration.between(now, deadline)
+
+        for
+          sent <- Ref.make(0)
+          fiber <- GiteaRequestExecutor(serviceUnavailableForever(sent), maxRetries = maxRetries)
+            .send(GiteaRequests.currentUser(config))
+            .either
+            .fork
+          delays <- ZIO.foreach(1 to maxRetries)(_ => measureNextRetrySleep)
+          result <- fiber.join
+          attempts <- sent.get
+        yield assertTrue(
+          result == Left(GiteaError.ServerError(503, "")),
+          attempts == maxRetries + 1,
+          delays.size == maxRetries,
+          delays.forall(d => !d.isZero && !d.isNegative && d.compareTo(maxJitteredBackoff) <= 0),
+          delays.drop(10).forall(d => d.toMillis >= 4000L && d.toMillis <= 6000L)
+        )
       },
       test("retries the transient server statuses 500, 502, 503 and 504") {
         check(Gen.fromIterable(List(500, 502, 503, 504))) { code =>

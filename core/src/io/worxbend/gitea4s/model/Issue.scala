@@ -47,11 +47,51 @@ final case class CreateIssue(
     @jsonField("due_date") dueDate: Option[Instant] = None,
     labels: Option[List[Long]] = None,
     milestone: Option[Long] = None,
-    ref: Option[String] = None
-)
+    ref: Option[String] = None,
+    projects: Option[List[Long]] = None
+):
+  // Preserve the signatures emitted for the nine-field case class in 1.0.0.
+  def this(
+      title: String,
+      assignee: Option[String],
+      assignees: Option[List[String]],
+      body: Option[String],
+      closed: Option[Boolean],
+      dueDate: Option[Instant],
+      labels: Option[List[Long]],
+      milestone: Option[Long],
+      ref: Option[String]
+  ) =
+    this(title, assignee, assignees, body, closed, dueDate, labels, milestone, ref, None)
+
+  def copy(
+      title: String,
+      assignee: Option[String],
+      assignees: Option[List[String]],
+      body: Option[String],
+      closed: Option[Boolean],
+      dueDate: Option[Instant],
+      labels: Option[List[Long]],
+      milestone: Option[Long],
+      ref: Option[String]
+  ): CreateIssue =
+    new CreateIssue(title, assignee, assignees, body, closed, dueDate, labels, milestone, ref, projects)
 
 object CreateIssue:
   given JsonCodec[CreateIssue] = DeriveJsonCodec.gen[CreateIssue]
+
+  def apply(
+      title: String,
+      assignee: Option[String],
+      assignees: Option[List[String]],
+      body: Option[String],
+      closed: Option[Boolean],
+      dueDate: Option[Instant],
+      labels: Option[List[Long]],
+      milestone: Option[Long],
+      ref: Option[String]
+  ): CreateIssue =
+    new CreateIssue(title, assignee, assignees, body, closed, dueDate, labels, milestone, ref, None)
 
 /** A partial update to an issue.
   *
@@ -68,11 +108,78 @@ final case class EditIssue(
     ref: Option[String] = None,
     state: Option[IssueState] = None,
     title: Option[String] = None,
-    @jsonField("unset_due_date") unsetDueDate: Option[Boolean] = None
-)
+    @jsonField("unset_due_date") unsetDueDate: Option[Boolean] = None,
+    projects: Option[List[Long]] = None
+):
+  // Preserve the signatures emitted for the ten-field case class in 1.0.0.
+  def this(
+      assignee: Option[String],
+      assignees: Option[List[String]],
+      body: Option[String],
+      contentVersion: Option[Long],
+      dueDate: Option[Instant],
+      milestone: Option[Long],
+      ref: Option[String],
+      state: Option[IssueState],
+      title: Option[String],
+      unsetDueDate: Option[Boolean]
+  ) =
+    this(assignee, assignees, body, contentVersion, dueDate, milestone, ref, state, title, unsetDueDate, None)
+
+  def copy(
+      assignee: Option[String],
+      assignees: Option[List[String]],
+      body: Option[String],
+      contentVersion: Option[Long],
+      dueDate: Option[Instant],
+      milestone: Option[Long],
+      ref: Option[String],
+      state: Option[IssueState],
+      title: Option[String],
+      unsetDueDate: Option[Boolean]
+  ): EditIssue =
+    new EditIssue(
+      assignee,
+      assignees,
+      body,
+      contentVersion,
+      dueDate,
+      milestone,
+      ref,
+      state,
+      title,
+      unsetDueDate,
+      projects
+    )
 
 object EditIssue:
   given JsonCodec[EditIssue] = DeriveJsonCodec.gen[EditIssue]
+
+  def apply(
+      assignee: Option[String],
+      assignees: Option[List[String]],
+      body: Option[String],
+      contentVersion: Option[Long],
+      dueDate: Option[Instant],
+      milestone: Option[Long],
+      ref: Option[String],
+      state: Option[IssueState],
+      title: Option[String],
+      unsetDueDate: Option[Boolean]
+  ): EditIssue =
+    new EditIssue(
+      assignee,
+      assignees,
+      body,
+      contentVersion,
+      dueDate,
+      milestone,
+      ref,
+      state,
+      title,
+      unsetDueDate,
+      None
+    )
 
 final case class NewIssuePinsAllowed(
     issues: Option[Boolean] = None,

@@ -13,7 +13,8 @@ Central publishing path. The project is at `2.0.0`.
 - Keep the Mill version aligned between the `build.mill` `//| mill-version`
   directive and the checked-in `mill` launcher's `DEFAULT_MILL_VERSION`.
 - Do not require live Gitea credentials for default validation. Live integration
-  tests must remain opt-in through `GITEA_URL` and `GITEA_TOKEN`.
+  tests must remain opt-in through `GITEA_IT` alongside `GITEA_URL` and either
+  `GITEA_TOKEN` or `GITEA_USERNAME`/`GITEA_PASSWORD`.
 - Configure the four repository secrets listed below before publishing.
 - Use a non-`-SNAPSHOT` `Versions.library` value for Maven Central releases.
 
@@ -31,8 +32,9 @@ Run these commands before a release checkpoint:
 ./mill __.publishM2Local
 ```
 
-`it.test` is expected to report live tests as ignored when `GITEA_URL` and
-`GITEA_TOKEN` are absent.
+`it.test` is expected to report live tests as ignored when `GITEA_IT`,
+`GITEA_URL`, or credentials (`GITEA_TOKEN` or `GITEA_USERNAME`/`GITEA_PASSWORD`)
+are absent.
 
 ## Version Checklist
 

@@ -1,12 +1,18 @@
 """Release guards must reject mismatched tags, coordinates and incomplete uploads."""
 
+import base64
+import contextlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
+import urllib.error
+import urllib.request
 
 
 def load(name):
@@ -87,7 +93,60 @@ class ReleaseGuardTest(unittest.TestCase):
                     self.run_guard()
 
 
+GITHUB_PACKAGES = 'https://maven.pkg.github.com/worxbend/gitea-scala-client'
+
+
+class _FakeResponse:
+    def __init__(self, body: bytes):
+        self._body = body
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+
 class PublishedArtifactsTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.artifacts = {}
+        self.expected_bytes = {}
+        group_path = verify.ORGANIZATION.replace('.', '/')
+        for module, artifact in verify.ARTIFACTS.items():
+            payload = []
+            for suffix in ('.pom', '.jar', '-sources.jar', '-javadoc.jar'):
+                name = f'{artifact}-1.2.3{suffix}'
+                path = Path(self.folder.name) / name
+                content = f'artifact:{name}'.encode()
+                path.write_bytes(content)
+                payload.append([f'ref:v0:hash:{path}', name])
+                self.expected_bytes[f'{group_path}/{artifact}/1.2.3/{name}'] = content
+            self.artifacts[f'{module}.publishArtifacts'] = {
+                'meta': {'group': verify.ORGANIZATION, 'id': artifact, 'version': '1.2.3'},
+                'payload': payload,
+            }
+
+    @contextlib.contextmanager
+    def _patched_main(self, repository, urlopen_side_effect, monotonic_side_effect, extra_env=None):
+        env = {'GITHUB_REF_TYPE': 'tag', 'GITHUB_REF_NAME': 'v1.2.3'}
+        if extra_env:
+            env.update(extra_env)
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(sys, 'argv', ['verify-published.py', repository]),
+            patch.object(verify, 'output', return_value=json.dumps(self.artifacts)),
+            patch('urllib.request.urlopen', side_effect=urlopen_side_effect) as urlopen_mock,
+            patch('time.monotonic', side_effect=monotonic_side_effect),
+            patch('time.sleep') as sleep_mock,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            yield urlopen_mock, sleep_mock
+
     def test_requires_all_four_files_and_exact_coordinates(self):
         artifact = next(iter(verify.ARTIFACTS.values()))
         data = {'meta': {'group': 'com.worxbend', 'id': artifact, 'version': '1.2.3'},
@@ -106,6 +165,142 @@ class PublishedArtifactsTest(unittest.TestCase):
             verify.request_headers('https://example.com/maven')
         with self.assertRaises(ValueError):
             verify.request_headers('https://maven.pkg.github.com/someone/else')
+
+    def test_github_packages_basic_auth_header_format(self):
+        expected_token = base64.b64encode(b'octocat:secret-token').decode()
+        with patch.dict(
+            os.environ,
+            {'GITHUB_PACKAGES_USERNAME': 'octocat', 'GITHUB_PACKAGES_PASSWORD': 'secret-token'},
+            clear=True,
+        ):
+            self.assertEqual(
+                verify.request_headers(GITHUB_PACKAGES),
+                {'Authorization': f'Basic {expected_token}'},
+            )
+
+    def test_missing_or_empty_github_packages_credentials_raise(self):
+        cases = (
+            {},
+            {'GITHUB_PACKAGES_USERNAME': 'octocat'},
+            {'GITHUB_PACKAGES_PASSWORD': 'secret-token'},
+            {'GITHUB_PACKAGES_USERNAME': '', 'GITHUB_PACKAGES_PASSWORD': 'secret-token'},
+            {'GITHUB_PACKAGES_USERNAME': 'octocat', 'GITHUB_PACKAGES_PASSWORD': ''},
+        )
+        for env in cases:
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True):
+                with self.assertRaises(ValueError):
+                    verify.request_headers(GITHUB_PACKAGES)
+
+    def test_main_verifies_digests_and_places_auth_in_unredirected_hdrs(self):
+        seen_requests = []
+        expected_header = 'Basic ' + base64.b64encode(b'octocat:secret-token').decode()
+
+        def fake_urlopen(request, timeout=30):
+            self.assertEqual(timeout, 30)
+            seen_requests.append(request)
+            relative = request.full_url.removeprefix(f'{GITHUB_PACKAGES}/')
+            return _FakeResponse(self.expected_bytes[relative])
+
+        with self._patched_main(
+            GITHUB_PACKAGES,
+            urlopen_side_effect=fake_urlopen,
+            monotonic_side_effect=[10.0],
+            extra_env={
+                'GITHUB_PACKAGES_USERNAME': 'octocat',
+                'GITHUB_PACKAGES_PASSWORD': 'secret-token',
+            },
+        ) as (_, sleep_mock):
+            verify.main()
+        self.assertEqual(len(seen_requests), len(self.expected_bytes))
+        for request in seen_requests:
+            self.assertEqual(request.unredirected_hdrs.get('Authorization'), expected_header)
+            self.assertNotIn('Authorization', request.headers)
+        sleep_mock.assert_not_called()
+
+    def test_main_rejects_sha256_mismatch(self):
+        def mismatched_urlopen(request, timeout=30):
+            return _FakeResponse(b'corrupted-payload')
+
+        with self._patched_main(
+            verify.CENTRAL,
+            urlopen_side_effect=mismatched_urlopen,
+            monotonic_side_effect=[10.0],
+        ):
+            with self.assertRaises(ValueError):
+                verify.main()
+
+    def test_main_retries_transient_404_and_503_closing_errors_with_clamped_sleep(self):
+        fp_404 = io.BytesIO(b'not found')
+        fp_503 = io.BytesIO(b'unavailable')
+        err_404 = urllib.error.HTTPError(f'{GITHUB_PACKAGES}/x', 404, 'Not Found', {}, fp_404)
+        err_503 = urllib.error.HTTPError(f'{GITHUB_PACKAGES}/x', 503, 'Unavailable', {}, fp_503)
+        attempts = 0
+
+        def flaky_urlopen(request, timeout=30):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise err_404
+            if attempts == 2:
+                raise err_503
+            relative = request.full_url.removeprefix(f'{GITHUB_PACKAGES}/')
+            return _FakeResponse(self.expected_bytes[relative])
+
+        # Deadline is 100.0 + 120.0 = 220.0; second retry at 217.5 clamps sleep to 2.5s.
+        with self._patched_main(
+            GITHUB_PACKAGES,
+            urlopen_side_effect=flaky_urlopen,
+            monotonic_side_effect=[100.0, 110.0, 217.5],
+            extra_env={
+                'GITHUB_PACKAGES_USERNAME': 'octocat',
+                'GITHUB_PACKAGES_PASSWORD': 'secret-token',
+            },
+        ) as (_, sleep_mock):
+            verify.main()
+        self.assertTrue(fp_404.closed)
+        self.assertTrue(fp_503.closed)
+        self.assertEqual(sleep_mock.call_args_list, [call(5), call(2.5)])
+
+    def test_main_fails_immediately_on_403(self):
+        err_403 = urllib.error.HTTPError(f'{verify.CENTRAL}/x', 403, 'Forbidden', {}, io.BytesIO(b'denied'))
+        self.addCleanup(err_403.close)
+        with self._patched_main(
+            verify.CENTRAL,
+            urlopen_side_effect=[err_403],
+            monotonic_side_effect=[100.0],
+        ) as (urlopen_mock, sleep_mock):
+            with self.assertRaises(urllib.error.HTTPError) as raised:
+                verify.main()
+        self.assertEqual(raised.exception.code, 403)
+        self.assertEqual(urlopen_mock.call_count, 1)
+        sleep_mock.assert_not_called()
+
+    def test_main_fails_on_deadline_exhaustion_for_http_and_url_errors(self):
+        err_503 = urllib.error.HTTPError(f'{verify.CENTRAL}/x', 503, 'Unavailable', {}, io.BytesIO(b'busy'))
+        self.addCleanup(err_503.close)
+        with self._patched_main(
+            verify.CENTRAL,
+            urlopen_side_effect=[err_503],
+            monotonic_side_effect=[100.0, 1000.0],
+        ) as (urlopen_mock, sleep_mock):
+            with self.assertRaises(urllib.error.HTTPError) as raised:
+                verify.main()
+        self.assertEqual(raised.exception.code, 503)
+        self.assertEqual(urlopen_mock.call_count, 1)
+        sleep_mock.assert_not_called()
+
+        with self._patched_main(
+            verify.CENTRAL,
+            urlopen_side_effect=[
+                urllib.error.URLError('temporary'),
+                urllib.error.URLError('still down'),
+            ],
+            monotonic_side_effect=[100.0, 998.0, 1000.0],
+        ) as (urlopen_mock, sleep_mock):
+            with self.assertRaises(urllib.error.URLError):
+                verify.main()
+        self.assertEqual(urlopen_mock.call_count, 2)
+        self.assertEqual(sleep_mock.call_args_list, [call(2.0)])
 
 
 if __name__ == '__main__':

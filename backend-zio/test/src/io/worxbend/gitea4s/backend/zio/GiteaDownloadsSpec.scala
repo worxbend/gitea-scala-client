@@ -11,7 +11,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StreamBackendStub}
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.monad.MonadError
-import zio.{Chunk, Promise, Ref, Task, ZIO, durationInt}
+import zio.{Chunk, Clock, Promise, Ref, Task, ZIO, durationInt}
 import zio.stream.ZStream
 import zio.test.*
 
@@ -24,6 +24,9 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
 
   private def utf8Body(text: String): ZStream[Any, Throwable, Byte] =
     ZStream.fromChunk(Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8)))
+
+  private val awaitPendingSleep: ZIO[Any, Nothing, Unit] =
+    (ZIO.yieldNow *> TestClock.sleeps).repeatUntil(_.nonEmpty).unit
 
   private def streamStub: StreamBackendStub[Task, ZioStreams]#WhenRequest =
     StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
@@ -156,20 +159,55 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         // quiet from holding the consumer open forever.
         val body: ZStream[Any, Throwable, Byte] = ZStream.fromChunk(Chunk[Byte](1, 2, 3)) ++ ZStream.fromZIO(ZIO.never)
 
-        // A real clock and a short budget, rather than forking and nudging a
-        // `TestClock`: that races the forked fiber, so it passes when the
-        // fiber happens to reach the sleep first and hangs when it does not.
-        ZioGiteaDownloads
-          .withStallTimeout(config, stubBackend(body), 200.millis)
-          .archive("alice", "api", "main.zip")
-          .runCollect
-          .either
-          .map {
-            case Left(GiteaError.TransportError(cause: TimeoutException)) =>
-              assertTrue(cause.getMessage == "Gitea download produced no data for PT0.2S")
-            case other => assertNever(s"expected a stall timeout, got $other")
+        for
+          fiber <- ZioGiteaDownloads
+            .withStallTimeout(config, stubBackend(body), 200.millis)
+            .archive("alice", "api", "main.zip")
+            .runCollect
+            .either
+            .fork
+          _ <- awaitPendingSleep
+          _ <- TestClock.adjust(200.millis)
+          result <- fiber.join
+        yield result match
+          case Left(GiteaError.TransportError(cause: TimeoutException)) =>
+            assertTrue(cause.getMessage == "Gitea download produced no data for PT0.2S")
+          case other => assertNever(s"expected a stall timeout, got $other")
+      },
+      test("succeeds when chunks arrive with inter-chunk gaps shorter than stallTimeout whose total exceeds it") {
+        val stallBudget = 200.millis
+        val chunkGap = 150.millis
+        val firstChunk = Chunk[Byte](1, 2)
+        val secondChunk = Chunk[Byte](3, 4)
+        val thirdChunk = Chunk[Byte](5, 6)
+
+        def delayedChunk(bytes: Chunk[Byte]): ZStream[Any, Throwable, Byte] =
+          ZStream.fromZIO(ZIO.sleep(chunkGap).as(bytes)).flatMap(ZStream.fromChunk)
+
+        val body: ZStream[Any, Throwable, Byte] =
+          ZStream.fromChunk(firstChunk) ++ delayedChunk(secondChunk) ++ delayedChunk(thirdChunk)
+
+        def advanceAcrossGap: ZIO[Any, Nothing, Unit] =
+          Clock.instant.flatMap { now =>
+            val gapDeadline = now.plus(chunkGap)
+            val stallDeadline = now.plus(stallBudget)
+            (ZIO.yieldNow *> TestClock.sleeps)
+              .repeatUntil(sleeps => sleeps.contains(gapDeadline) && sleeps.contains(stallDeadline)) *>
+              TestClock.adjust(chunkGap)
           }
-      } @@ TestAspect.withLiveClock,
+
+        for
+          fiber <- ZioGiteaDownloads
+            .withStallTimeout(config, stubBackend(body), stallBudget)
+            .archive("alice", "api", "main.zip")
+            .runCollect
+            .either
+            .fork
+          _ <- advanceAcrossGap
+          _ <- advanceAcrossGap
+          result <- fiber.join
+        yield assertTrue(result == Right(firstChunk ++ secondChunk ++ thirdChunk))
+      },
       test("maps a non-2xx download response to a typed GiteaError") {
         val errorBody = """{"message":"repository does not exist"}"""
         val backend = stubBackend(utf8Body(errorBody), StatusCode.NotFound)
@@ -196,18 +234,22 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         val body = utf8Body("partial") ++ ZStream.fromZIO(ZIO.never)
         val backend = stubBackend(body, StatusCode.InternalServerError)
 
-        ZioGiteaDownloads
-          .withStallTimeout(config, backend, 200.millis)
-          .archive("alice", "api", "main.zip")
-          .runCollect
-          .either
-          .map { result =>
-            val stallMessage = result.left.toOption.collect {
-              case GiteaError.TransportError(cause: TimeoutException) => cause.getMessage
-            }
-            assertTrue(stallMessage == Some("Gitea download produced no data for PT0.2S"))
+        for
+          fiber <- ZioGiteaDownloads
+            .withStallTimeout(config, backend, 200.millis)
+            .archive("alice", "api", "main.zip")
+            .runCollect
+            .either
+            .fork
+          _ <- awaitPendingSleep
+          _ <- TestClock.adjust(200.millis)
+          result <- fiber.join
+        yield
+          val stallMessage = result.left.toOption.collect {
+            case GiteaError.TransportError(cause: TimeoutException) => cause.getMessage
           }
-      } @@ TestAspect.withLiveClock,
+          assertTrue(stallMessage == Some("Gitea download produced no data for PT0.2S"))
+      },
       test("caps an endless non-2xx error body instead of reading it whole") {
         val body: ZStream[Any, Throwable, Byte] = ZStream.repeat('x'.toByte)
         val backend = stubBackend(body, StatusCode.InternalServerError)
@@ -294,11 +336,15 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
         for
           released <- Ref.make(false)
           body = ZStream.acquireReleaseWith(ZIO.unit)(_ => released.set(true)).flatMap(_ => ZStream.fromZIO(ZIO.never))
-          result <- ZioGiteaDownloads
+          fiber <- ZioGiteaDownloads
             .withStallTimeout(config, stubBackend(body), 150.millis)
             .rawFile("alice", "api", "README.md")
             .runDrain
             .either
+            .fork
+          _ <- awaitPendingSleep
+          _ <- TestClock.adjust(150.millis)
+          result <- fiber.join
           wasReleased <- released.get
         yield assertTrue(
           result.left.exists {
@@ -307,7 +353,7 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           },
           wasReleased
         )
-      } @@ TestAspect.withLiveClock,
+      },
       test("sends the media file and archive requests their descriptors name") {
         for
           media <- sentRequest(_.mediaFile("alice", "api", "image.png"))

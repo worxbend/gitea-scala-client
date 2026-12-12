@@ -6,7 +6,8 @@ import io.worxbend.gitea4s.http.{WorkflowAttemptJobsParams, WorkflowRunsParams}
 import io.worxbend.gitea4s.model.{ActionWorkflowJobsResponse, ActionWorkflowRun, ActionWorkflowRunsResponse}
 import zio.{Chunk, IO}
 
-/** Action workflow operations, reached through `client.actions`; list responses expose their total count and one requested page.
+/** Action workflow operations, reached through `client.actions`; list responses expose their total count and one
+  * requested page.
   *
   * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
   * non-success status, on a transport failure or timeout, and on a body that does not decode.
@@ -15,6 +16,9 @@ import zio.{Chunk, IO}
   * transport failure, a 429, or a 500/502/503/504. Other methods are sent once.
   * Interrupting the effect interrupts the call and any pending retry; it is not reported as a
   * `GiteaError`.
+  *
+  * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
+  * when they take `page` and `limit`.
   */
 trait ActionsApi extends ActionsOperations:
 
@@ -31,6 +35,17 @@ trait ActionsApi extends ActionsOperations:
     */
   def downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]]
 
+  /** Lists runs for a workflow. `GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs`.
+    *
+    * Issues one request and returns a single-page [[ActionWorkflowRunsResponse]] carrying `totalCount` and the
+    * requested page of `workflowRuns` (controlled by `params.page` and `params.limit`); it does not follow further
+    * pages.
+    *
+    * @param owner owner of the repository
+    * @param repo name of the repository
+    * @param workflowId workflow filename (for example `"build.yml"`) or numeric workflow ID
+    * @param params optional event, branch, status, actor, commit, pull-request, scoped-repo, and page filters
+    */
   def workflowRuns(
       owner: String,
       repo: String,
@@ -38,8 +53,26 @@ trait ActionsApi extends ActionsOperations:
       params: WorkflowRunsParams = WorkflowRunsParams.default
   ): IO[GiteaError, ActionWorkflowRunsResponse]
 
+  /** Fetches a single attempt of a workflow run. `GET /repos/{owner}/{repo}/actions/runs/{run}/attempts/{attempt}`.
+    *
+    * @param owner owner of the repository
+    * @param repo name of the repository
+    * @param run numeric workflow run ID
+    * @param attempt 1-based run attempt number
+    */
   def runAttempt(owner: String, repo: String, run: Long, attempt: Long): IO[GiteaError, ActionWorkflowRun]
 
+  /** Lists jobs for a workflow run attempt. `GET /repos/{owner}/{repo}/actions/runs/{run}/attempts/{attempt}/jobs`.
+    *
+    * Issues one request and returns a single-page [[ActionWorkflowJobsResponse]] carrying `totalCount` and the
+    * requested page of `jobs` (controlled by `params.page` and `params.limit`); it does not follow further pages.
+    *
+    * @param owner owner of the repository
+    * @param repo name of the repository
+    * @param run numeric workflow run ID
+    * @param attempt 1-based run attempt number
+    * @param params optional status and page filters
+    */
   def runAttemptJobs(
       owner: String,
       repo: String,

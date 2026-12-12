@@ -13,12 +13,24 @@ pipeline {
     timestamps()
   }
 
-  environment {
-    GITEA_URL = ''
-    GITEA_TOKEN = ''
-  }
-
   stages {
+    stage('Publishing Guard Tests') {
+      steps {
+        sh "python3 -m unittest discover -s .github/scripts -p 'test_*.py'"
+      }
+    }
+
+    stage('Generated Code Drift Check') {
+      steps {
+        sh '''
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --user --break-system-packages --disable-pip-version-check PyYAML==6.0.3
+          python3 -O tools/generate_contract.py
+          git diff --exit-code -- core client docs
+          test -z "$(git status --porcelain -- core client docs)"
+        '''
+      }
+    }
+
     stage('Compile') {
       steps {
         sh './mill __.compile'
@@ -28,16 +40,6 @@ pipeline {
     stage('Unit Tests') {
       steps {
         sh './mill __.test'
-      }
-    }
-
-    stage('Integration Tests') {
-      steps {
-        // GITEA_IT is the suite's explicit opt-in; without it every live test
-        // is ignored, which is what keeps `./mill __.test` hermetic elsewhere.
-        withEnv(['GITEA_IT=1']) {
-          sh './mill it.test'
-        }
       }
     }
 

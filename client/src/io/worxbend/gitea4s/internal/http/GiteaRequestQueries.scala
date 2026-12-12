@@ -29,7 +29,7 @@ private[gitea4s] object GiteaRequestQueries:
 
   def issueQuery(params: IssueListParams, pageQuery: List[(String, String)]): List[(String, String)] =
     List(
-      params.state.map(state => "state" -> state.queryValue),
+      params.listState.map(_.queryValue).orElse(params.state.map(_.queryValue)).map("state" -> _),
       nonEmptyCsv("labels", params.labels),
       optionalParam("q", params.q),
       params.issueType.map(issueType => "type" -> issueType.queryValue),

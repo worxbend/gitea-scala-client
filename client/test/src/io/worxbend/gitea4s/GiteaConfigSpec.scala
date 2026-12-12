@@ -743,6 +743,46 @@ object GiteaConfigSpec extends ZIOSpecDefault:
         val parsed = GiteaConfig.fromTypesafeConfig(ConfigFactory.parseString(hocon))
 
         assertTrue(parsed.isRight, parsed == GiteaConfig.fromTypesafeString(hocon))
+      },
+      test("does not leak literal secret pieces from unresolved ConfigConcatenation or ConfigDelayedMerge") {
+        val concatToken = ConfigFactory.parseString(
+          """gitea4s { url = "https://gitea.example", token = "ghp_secret"${UNSET} }"""
+        )
+        val delayedToken = ConfigFactory.parseString(
+          """gitea4s {
+            |  url = "https://gitea.example"
+            |  token = "ghp_delayed_token_secret"
+            |  token = ${UNSET_DELAYED_TOKEN}
+            |}""".stripMargin
+        )
+        val delayedPassword = ConfigFactory.parseString(
+          """gitea4s {
+            |  url = "https://gitea.example"
+            |  username = "octo"
+            |  password = "pw_delayed_secret"
+            |  password = ${UNSET_DELAYED_PASSWORD}
+            |}""".stripMargin
+        )
+        val delayedSection = ConfigFactory.parseString(
+          """gitea4s {
+            |  url = "https://gitea.example"
+            |  token = "ghp_delayed_section_secret"
+            |}
+            |gitea4s = ${UNSET_DELAYED_SECTION}""".stripMargin
+        )
+
+        val cases = List(
+          ("gitea4s.token", "ghp_secret", GiteaConfig.fromTypesafeConfig(concatToken)),
+          ("gitea4s.token", "ghp_delayed_token_secret", GiteaConfig.fromTypesafeConfig(delayedToken)),
+          ("gitea4s.password", "pw_delayed_secret", GiteaConfig.fromTypesafeConfig(delayedPassword)),
+          ("gitea4s", "ghp_delayed_section_secret", GiteaConfig.fromTypesafeConfig(delayedSection))
+        )
+
+        assertTrue(cases.forall { case (expectedPath, secret, result) =>
+          result == Left(GiteaConfigError.InvalidConfig(expectedPath, "must be resolved before reading")) &&
+          result.isLeft &&
+          !result.left.toOption.exists(err => err.message.contains(secret) || err.toString.contains(secret))
+        })
       }
     ) @@ TestAspect.sequential
 

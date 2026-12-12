@@ -102,6 +102,9 @@ object GiteaClientSpec extends ZIOSpecDefault:
       queries <- seenQueries.get
     yield (emitted, queries)
 
+  private def runWithOneRetry[A](effect: IO[GiteaError, A]): IO[GiteaError, A] =
+    effect.fork.flatMap(fiber => elapseRetrySleeps(1) *> fiber.join)
+
   def spec =
     suite("GiteaClient")(
       test("loads the current user through the UsersApi") {
@@ -224,10 +227,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.commit("alice", "api", "abc123").fork
-          _ <- elapseRetrySleeps(1)
-          commit <- fiber.join
+        for commit <- runWithOneRetry(client.repos.commit("alice", "api", "abc123"))
         yield assertTrue(
           commit.sha.contains("abc123"),
           commit.commit.flatMap(_.message).contains("Retried commit")
@@ -282,9 +282,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("diff --git a/README.md b/README.md\n")
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.commitDiffOrPatch("alice", "api", "abc123", CommitDiffType.diff).fork
-          _ <- elapseRetrySleeps(1)
-          diff <- fiber.join
+          diff <- runWithOneRetry(client.repos.commitDiffOrPatch("alice", "api", "abc123", CommitDiffType.diff))
           remaining <- responses.get
         yield assertTrue(
           diff.startsWith("diff --git"),
@@ -344,9 +342,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 )
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.commitNote("alice", "api", "abc123").fork
-          _ <- elapseRetrySleeps(1)
-          note <- fiber.join
+          note <- runWithOneRetry(client.repos.commitNote("alice", "api", "abc123"))
           remaining <- responses.get
         yield assertTrue(
           note.message.contains("Retried note"),
@@ -459,9 +455,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 )
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.gitTree("alice", "api", "abc123", GitTreeParams.default).fork
-          _ <- elapseRetrySleeps(1)
-          tree <- fiber.join
+          tree <- runWithOneRetry(client.repos.gitTree("alice", "api", "abc123", GitTreeParams.default))
           remaining <- responses.get
         yield assertTrue(
           tree.sha.contains("abc123"),
@@ -543,9 +537,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 )
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.gitBlob("alice", "api", "blob123").fork
-          _ <- elapseRetrySleeps(1)
-          blob <- fiber.join
+          blob <- runWithOneRetry(client.repos.gitBlob("alice", "api", "blob123"))
           remaining <- responses.get
         yield assertTrue(
           blob.content.contains("UmV0cmllZAo="),
@@ -641,9 +633,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 )
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.annotatedTag("alice", "api", "tag123").fork
-          _ <- elapseRetrySleeps(1)
-          tag <- fiber.join
+          tag <- runWithOneRetry(client.repos.annotatedTag("alice", "api", "tag123"))
           remaining <- responses.get
         yield assertTrue(
           tag.message.contains("Retried tag"),
@@ -745,9 +735,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 )
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.gitRefs("alice", "api", "heads/main").fork
-          _ <- elapseRetrySleeps(1)
-          refs <- fiber.join
+          refs <- runWithOneRetry(client.repos.gitRefs("alice", "api", "heads/main"))
           remaining <- responses.get
         yield assertTrue(
           refs.map(_.ref) == Chunk(Some("refs/heads/main")),
@@ -880,9 +868,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
                 )
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.repos.contents("alice", "api", "docs/readme.md", ContentsParams.default).fork
-          _ <- elapseRetrySleeps(1)
-          content <- fiber.join
+          content <- runWithOneRetry(client.repos.contents("alice", "api", "docs/readme.md", ContentsParams.default))
           remaining <- responses.get
         yield assertTrue(
           content.path.contains("docs/readme.md"),
@@ -990,14 +976,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val mediaClient = GiteaClient.fromBackend(config.withMaxRetries(1), mediaBackend)
 
         for
-          rawFiber <- rawClient.repos.rawFile("alice", "api", "docs/readme.md").fork
-          _ <- elapseRetrySleeps(1)
-          raw <- rawFiber.join
-          baseline <- pendingSleeps
-          mediaFiber <- mediaClient.repos.mediaFile("alice", "api", "docs/readme.md").fork
-          _ <- awaitRetrySleeps(1, baseline)
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
-          media <- mediaFiber.join
+          raw <- runWithOneRetry(rawClient.repos.rawFile("alice", "api", "docs/readme.md"))
+          media <- runWithOneRetry(mediaClient.repos.mediaFile("alice", "api", "docs/readme.md"))
         yield assertTrue(
           raw == Chunk.fromArray(rawBytes),
           media == Chunk.fromArray(mediaBytes)
@@ -1078,10 +1058,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.archive("alice", "api", "main.zip").fork
-          _ <- elapseRetrySleeps(1)
-          result <- fiber.join
+        for result <- runWithOneRetry(client.repos.archive("alice", "api", "main.zip"))
         yield assertTrue(result == Chunk.fromArray(bytes))
       },
       test("loads a repository commit through a stub without live environment credentials") {
@@ -1749,9 +1726,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ZIO.succeed(ResponseStub.adjust("""{"id":42,"login":"retry"}"""))
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.users.me.fork
-          _ <- elapseRetrySleeps(1)
-          user <- fiber.join
+          user <- runWithOneRetry(client.users.me)
           remaining <- responses.get
         yield assertTrue(
           user.login.contains("retry"),
@@ -1765,9 +1740,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"id":43,"login":"server-retry"}""")
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.users.me.fork
-          _ <- elapseRetrySleeps(1)
-          user <- fiber.join
+          user <- runWithOneRetry(client.users.me)
           remaining <- responses.get
         yield assertTrue(
           user.login.contains("server-retry"),
@@ -1936,10 +1909,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.languages("alice", "api").fork
-          _ <- elapseRetrySleeps(1)
-          languages <- fiber.join
+        for languages <- runWithOneRetry(client.repos.languages("alice", "api"))
         yield assertTrue(
           languages == LanguageStatistics(Map("Scala" -> 321L, "TypeScript" -> 12L))
         )
@@ -2014,10 +1984,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.gpgSigningKey("alice", "api").fork
-          _ <- elapseRetrySleeps(1)
-          signingKey <- fiber.join
+        for signingKey <- runWithOneRetry(client.repos.gpgSigningKey("alice", "api"))
         yield assertTrue(
           signingKey == "retried-key"
         )
@@ -2088,10 +2055,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.assignees("alice", "api").fork
-          _ <- elapseRetrySleeps(1)
-          assignees <- fiber.join
+        for assignees <- runWithOneRetry(client.repos.assignees("alice", "api"))
         yield assertTrue(
           assignees.map(_.login) == Chunk(Some("retry"))
         )
@@ -2300,10 +2264,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.tag("alice", "api", "v1.0.0").fork
-          _ <- elapseRetrySleeps(1)
-          tag <- fiber.join
+        for tag <- runWithOneRetry(client.repos.tag("alice", "api", "v1.0.0"))
         yield assertTrue(
           tag.id.contains("tag123"),
           tag.message.contains("Retried tag")
@@ -2398,14 +2359,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val detailClient = GiteaClient.fromBackend(config.withMaxRetries(1), detailBackend)
 
         for
-          listFiber <- listClient.repos.tagProtections("alice", "api").fork
-          _ <- elapseRetrySleeps(1)
-          protections <- listFiber.join
-          baseline <- pendingSleeps
-          detailFiber <- detailClient.repos.tagProtection("alice", "api", 7).fork
-          _ <- awaitRetrySleeps(1, baseline)
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
-          protection <- detailFiber.join
+          protections <- runWithOneRetry(listClient.repos.tagProtections("alice", "api"))
+          protection <- runWithOneRetry(detailClient.repos.tagProtection("alice", "api", 7))
         yield assertTrue(
           protections.map(_.id) == Chunk(Some(7L)),
           protections.headOption.flatMap(_.namePattern).contains("v*"),
@@ -2514,14 +2469,8 @@ object GiteaClientSpec extends ZIOSpecDefault:
         val detailClient = GiteaClient.fromBackend(config.withMaxRetries(1), detailBackend)
 
         for
-          listFiber <- listClient.repos.branchProtections("alice", "api").fork
-          _ <- elapseRetrySleeps(1)
-          protections <- listFiber.join
-          baseline <- pendingSleeps
-          detailFiber <- detailClient.repos.branchProtection("alice", "api", "release/2026").fork
-          _ <- awaitRetrySleeps(1, baseline)
-          _ <- TestClock.adjust(Duration.ofSeconds(1))
-          protection <- detailFiber.join
+          protections <- runWithOneRetry(listClient.repos.branchProtections("alice", "api"))
+          protection <- runWithOneRetry(detailClient.repos.branchProtection("alice", "api", "release/2026"))
         yield assertTrue(
           protections.map(_.ruleName) == Chunk(Some("main")),
           protections.headOption.flatMap(_.requiredApprovals).contains(2L),
@@ -2750,10 +2699,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.releases.list("alice", "api").runCollect.fork
-          _ <- elapseRetrySleeps(1)
-          releases <- fiber.join
+        for releases <- runWithOneRetry(client.releases.list("alice", "api").runCollect)
         yield assertTrue(
           releases.map(_.id) == Chunk(Some(2L)),
           releases.headOption.flatMap(_.name).contains("Retried release")
@@ -2796,10 +2742,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.releases.latest("alice", "api").fork
-          _ <- elapseRetrySleeps(1)
-          release <- fiber.join
+        for release <- runWithOneRetry(client.releases.latest("alice", "api"))
         yield assertTrue(
           release.id.contains(3L),
           release.name.contains("Retried latest release")
@@ -2866,10 +2809,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.releases.byTag("alice", "api", "v1.0.0").fork
-          _ <- elapseRetrySleeps(1)
-          release <- fiber.join
+        for release <- runWithOneRetry(client.releases.byTag("alice", "api", "v1.0.0"))
         yield assertTrue(
           release.id.contains(2L),
           release.name.contains("Retried release")
@@ -2941,10 +2881,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.releases.asset("alice", "api", releaseId = 2, assetId = 901).fork
-          _ <- elapseRetrySleeps(1)
-          asset <- fiber.join
+        for asset <- runWithOneRetry(client.releases.asset("alice", "api", releaseId = 2, assetId = 901))
         yield assertTrue(
           asset.id.contains(901L),
           asset.name.contains("gitea4s.jar")
@@ -3066,10 +3003,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.collaboratorPermission("alice", "api", "octo").fork
-          _ <- elapseRetrySleeps(1)
-          permission <- fiber.join
+        for permission <- runWithOneRetry(client.repos.collaboratorPermission("alice", "api", "octo"))
         yield assertTrue(
           permission.permission.contains("read"),
           permission.roleName.contains("Reader"),
@@ -3170,10 +3104,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
           )
         val client = GiteaClient.fromBackend(config.withMaxRetries(1), backend)
 
-        for
-          fiber <- client.repos.team("alice", "api", "maintainers").fork
-          _ <- elapseRetrySleeps(1)
-          team <- fiber.join
+        for team <- runWithOneRetry(client.repos.team("alice", "api", "maintainers"))
         yield assertTrue(
           team.id.contains(13L),
           team.name.contains("maintainers"),
@@ -3510,9 +3441,7 @@ object GiteaClientSpec extends ZIOSpecDefault:
             ResponseStub.adjust("""{"id":8,"number":8,"title":"Retried commit PR","state":"open"}""")
           )
           client = GiteaClient.fromBackend(config.withMaxRetries(1), scriptedBackend(responses))
-          fiber <- client.pulls.forCommit("alice", "api", "abc123").fork
-          _ <- elapseRetrySleeps(1)
-          pullRequest <- fiber.join
+          pullRequest <- runWithOneRetry(client.pulls.forCommit("alice", "api", "abc123"))
           remaining <- responses.get
         yield assertTrue(
           pullRequest.number.contains(8L),

@@ -1439,6 +1439,125 @@ object CoreModelsSpec extends ZIOSpecDefault:
           decoded == Right(payload)
         )
       },
+      test("round-trips CreateIssue and EditIssue projects field with v1.27.3 schema parity") {
+        val createPayload = CreateIssue(
+          title = "Implement write path",
+          assignee = Some("octo"),
+          assignees = Some(List("octo", "reviewer")),
+          body = Some("First POST slice"),
+          closed = Some(false),
+          dueDate = Some(Instant.parse("2026-07-01T00:00:00Z")),
+          labels = Some(List(1L, 2L)),
+          milestone = Some(3L),
+          ref = Some("main"),
+          projects = Some(List(1L, 2L))
+        )
+        val editPayload = EditIssue(
+          assignee = Some("octo"),
+          assignees = Some(List("octo", "reviewer")),
+          body = Some("Updated body"),
+          contentVersion = Some(12L),
+          dueDate = Some(Instant.parse("2026-07-02T00:00:00Z")),
+          milestone = Some(4L),
+          ref = Some("main"),
+          state = Some(IssueState.Closed),
+          title = Some("Retitle issue"),
+          unsetDueDate = Some(false),
+          projects = Some(List(3L))
+        )
+        val createJson = createPayload.toJson
+        val editJson = editPayload.toJson
+
+        assertTrue(
+          CreateIssue(title = "Only title").projects.isEmpty,
+          EditIssue().projects.isEmpty,
+          createJson.contains(""""projects":[1,2]"""),
+          editJson.contains(""""projects":[3]"""),
+          createJson.fromJson[CreateIssue] == Right(createPayload),
+          editJson.fromJson[EditIssue] == Right(editPayload),
+          createJson.fromJson[contract.CreateIssueOption].map(_.projects) == Right(Some(List(1L, 2L))),
+          editJson.fromJson[contract.EditIssueOption].map(_.projects) == Right(Some(List(3L))),
+          JsonFieldNames.topLevelSet(createJson) == Right(latestDefinitionFields.getOrElse("CreateIssueOption", Set.empty)),
+          JsonFieldNames.topLevelSet(editJson) == Right(latestDefinitionFields.getOrElse("EditIssueOption", Set.empty))
+        )
+      },
+      test("CreateIssue and EditIssue retain 1.0.0 compatibility bridge signatures") {
+        val createParameters = Array[Class[?]](
+          classOf[String],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]]
+        )
+        val createConstructor = classOf[CreateIssue].getConstructor(createParameters*)
+        val createApply = CreateIssue.getClass.getMethod("apply", createParameters*)
+        val createStaticApply = classOf[CreateIssue].getMethod("apply", createParameters*)
+        val createCopy = classOf[CreateIssue].getMethod("copy", createParameters*)
+        val createArguments = Array[AnyRef](
+          "Implement write path",
+          Some("octo"),
+          Some(List("octo")),
+          Some("Body"),
+          Some(false),
+          Some(Instant.parse("2026-07-01T00:00:00Z")),
+          Some(List(1L)),
+          Some(3L),
+          Some("main")
+        )
+        val createConstructed = createConstructor.newInstance(createArguments*)
+        val createApplied = createApply.invoke(CreateIssue, createArguments*).asInstanceOf[CreateIssue]
+        val createStaticallyApplied = createStaticApply.invoke(null, createArguments*).asInstanceOf[CreateIssue]
+        val createCopied =
+          createCopy.invoke(createApplied.copy(projects = Some(List(1L, 2L))), createArguments*).asInstanceOf[CreateIssue]
+
+        val editParameters = Array[Class[?]](
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]],
+          classOf[Option[?]]
+        )
+        val editConstructor = classOf[EditIssue].getConstructor(editParameters*)
+        val editApply = EditIssue.getClass.getMethod("apply", editParameters*)
+        val editStaticApply = classOf[EditIssue].getMethod("apply", editParameters*)
+        val editCopy = classOf[EditIssue].getMethod("copy", editParameters*)
+        val editArguments = Array[AnyRef](
+          Some("octo"),
+          Some(List("octo")),
+          Some("Updated body"),
+          Some(12L),
+          Some(Instant.parse("2026-07-02T00:00:00Z")),
+          Some(4L),
+          Some("main"),
+          Some(IssueState.Closed),
+          Some("Retitle issue"),
+          Some(false)
+        )
+        val editConstructed = editConstructor.newInstance(editArguments*)
+        val editApplied = editApply.invoke(EditIssue, editArguments*).asInstanceOf[EditIssue]
+        val editStaticallyApplied = editStaticApply.invoke(null, editArguments*).asInstanceOf[EditIssue]
+        val editCopied = editCopy.invoke(editApplied.copy(projects = Some(List(3L))), editArguments*).asInstanceOf[EditIssue]
+
+        assertTrue(
+          createConstructed == createApplied,
+          createStaticallyApplied == createApplied,
+          createApplied.projects.isEmpty,
+          createCopied.projects.contains(List(1L, 2L)),
+          editConstructed == editApplied,
+          editStaticallyApplied == editApplied,
+          editApplied.projects.isEmpty,
+          editCopied.projects.contains(List(3L))
+        )
+      },
       test("round-trips create issue comment request payload") {
         val payload = CreateIssueComment(body = "Looks good")
         val decoded = payload.toJson.fromJson[CreateIssueComment]
@@ -1491,9 +1610,31 @@ object CoreModelsSpec extends ZIOSpecDefault:
 
         assertTrue(
           watch.map(_.createdAt) == Right(Some(Instant.parse("2026-06-18T10:00:00Z"))),
+          watch.map(_.reason) == Right(Some("subscribed")),
           watch.map(_.repositoryUrl) == Right(Some("https://gitea.example/api/v1/repos/owner/repo")),
           watch.map(_.subscribed) == Right(Some(true)),
-          watch.map(_.ignored) == Right(Some(false))
+          watch.map(_.ignored) == Right(Some(false)),
+          watch.map(_.url) == Right(Some("https://gitea.example/api/v1/repos/owner/repo/subscription")),
+          watch.flatMap(_.toJson.fromJson[WatchInfo]) == watch
+        )
+      },
+      test("decodes watch info empty, null, omitted, and non-string reasons") {
+        val emptyObjectReason = """{"subscribed":true,"reason":{}}""".fromJson[WatchInfo]
+        val nullReason = """{"subscribed":true,"reason":null}""".fromJson[WatchInfo]
+        val omittedReason = """{"subscribed":true}""".fromJson[WatchInfo]
+        val nonEmptyObjectReason = """{"subscribed":true,"reason":{"code":"manual"}}""".fromJson[WatchInfo]
+        val numericReason = """{"subscribed":true,"reason":42}""".fromJson[WatchInfo]
+        val booleanReason = """{"subscribed":true,"reason":true}""".fromJson[WatchInfo]
+        val arrayReason = """{"subscribed":true,"reason":["manual"]}""".fromJson[WatchInfo]
+
+        assertTrue(
+          emptyObjectReason == Right(WatchInfo(subscribed = Some(true), reason = None)),
+          nullReason == Right(WatchInfo(subscribed = Some(true), reason = None)),
+          omittedReason == Right(WatchInfo(subscribed = Some(true), reason = None)),
+          nonEmptyObjectReason == Right(WatchInfo(subscribed = Some(true), reason = Some("""{"code":"manual"}"""))),
+          numericReason == Right(WatchInfo(subscribed = Some(true), reason = Some("42"))),
+          booleanReason == Right(WatchInfo(subscribed = Some(true), reason = Some("true"))),
+          arrayReason == Right(WatchInfo(subscribed = Some(true), reason = Some("""["manual"]""")))
         )
       },
       test("decodes tracked time and round-trips add time request payload") {

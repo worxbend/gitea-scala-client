@@ -220,7 +220,8 @@ object OkHttpGiteaBackend:
     * the published Scala API.
     */
   private[okhttp] def withRequestReadTimeout(client: OkHttpClient, config: GiteaConfig): OkHttpClient =
-    val readTimeoutMatches = client.readTimeoutMillis().toLong == config.timeout.toMillis
+    val readTimeoutMillis = validatedReadTimeoutMillis(config)
+    val readTimeoutMatches = client.readTimeoutMillis().toLong == readTimeoutMillis
     // Only when the caller left it at OkHttp's default of 0, which means "no
     // limit". A caller who chose their own call timeout keeps it.
     val needsCallTimeout = client.callTimeoutMillis() == 0
@@ -238,9 +239,18 @@ object OkHttpGiteaBackend:
     */
   private def withGiteaSettings(builder: OkHttpClient.Builder, config: GiteaConfig): OkHttpClient.Builder =
     builder
-      .readTimeout(config.timeout.toMillis, TimeUnit.MILLISECONDS)
+      .readTimeout(validatedReadTimeoutMillis(config), TimeUnit.MILLISECONDS)
       .followRedirects(false)
       .followSslRedirects(false)
+
+  /** Ensures `config.timeout` is a positive whole-millisecond value OkHttp will not treat as infinite (`0`). */
+  private def validatedReadTimeoutMillis(config: GiteaConfig): Long =
+    val millis = config.timeout.toMillis
+    if millis < 1L || millis > Int.MaxValue.toLong then
+      throw new IllegalStateException(
+        s"Invalid config.timeout (${config.timeout}): must be between 1ms and ${Int.MaxValue}ms"
+      )
+    else millis
 
   /** A ceiling on one whole OkHttp call, which OkHttp does not set by default.
     *

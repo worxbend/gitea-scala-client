@@ -52,6 +52,14 @@ object EndpointMethodsSpec extends ZIOSpecDefault:
           GiteaEndpoint("options", "/x", "x", Nil, "").parsedMethod == Right(Method.OPTIONS),
           !GiteaRequest.isReadOnly(GiteaEndpoint("options", "/x", "x", Nil, ""))
         )
+      },
+      test("normalizeMethod trims OWS, uppercases with Locale.ROOT, and handles null") {
+        assertTrue(
+          EndpointMethods.normalizeMethod("GET") == "GET",
+          EndpointMethods.normalizeMethod("\t get ") == "GET",
+          EndpointMethods.normalizeMethod("   ") == "",
+          EndpointMethods.normalizeMethod(null) == ""
+        )
       }
     )
 

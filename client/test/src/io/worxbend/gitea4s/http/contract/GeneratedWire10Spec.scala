@@ -112,6 +112,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           decoded == Right(fixture[Chunk[contract.AccessToken]](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
+          decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists { case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false },
+          !decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists(_.toString.contains("s3cr3t")),
           request.uri.paramsSeq == Seq(("page", "11"), ("limit", "11")),
           request.body == NoBody
         )
@@ -130,6 +132,9 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
+          decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(201)).left.exists { case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false },
+          !decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(201)).left.exists(_.toString.contains("s3cr3t")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"name\":\"example\",\"scopes\":[\"example\"]}".fromJson[zio.json.ast.Json]
@@ -149,6 +154,7 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -181,6 +187,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists { case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false },
+          !decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists(_.toString.contains("s3cr3t")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -197,6 +205,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists { case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false },
+          !decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists(_.toString.contains("s3cr3t")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -213,6 +223,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists { case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false },
+          !decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists(_.toString.contains("s3cr3t")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -229,6 +241,8 @@ object GeneratedWire10Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(fixture[contract.RunnerRegistrationToken](body)),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists { case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false },
+          !decodeAt(built, "{\"leak\":\"s3cr3t\",", StatusCode(200)).left.exists(_.toString.contains("s3cr3t")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )

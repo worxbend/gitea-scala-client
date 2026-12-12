@@ -16,6 +16,7 @@ object HttpEnumsSpec extends ZIOSpecDefault:
     suite("HTTP parameter enums")(
       roundTripEnum("CommitStatusListState", CommitStatusListState.values, _.queryValue, CommitStatusListState.fromString),
       roundTripEnum("CommitStatusSort", CommitStatusSort.values, _.queryValue, CommitStatusSort.fromString),
+      roundTripEnum("IssueListState", IssueListState.values, _.queryValue, IssueListState.fromString),
       roundTripEnum("IssueListType", IssueListType.values, _.queryValue, IssueListType.fromString),
       roundTripEnum("NotificationStatusType", NotificationStatusType.values, _.queryValue, NotificationStatusType.fromString),
       roundTripEnum("PullRequestDiffType", PullRequestDiffType.values, _.pathValue, PullRequestDiffType.fromString),

@@ -169,7 +169,9 @@ def ref_name(schema: dict) -> str:
 def scala_type(schema: dict, qualifier: str = "") -> str:
     """The Scala type of a schema; `qualifier` prefixes every contract definition name, at any depth."""
     if "$ref" in schema:
-        return qualifier + ref_name(schema)
+        target = ref_name(schema)
+        require(target in DEFINITIONS, f"no definition for $ref {schema['$ref']}")
+        return qualifier + target
     kind = schema.get("type")
     if kind == "string":
         return "Instant" if schema.get("format") == "date-time" else "String"
@@ -194,12 +196,17 @@ def scala_type(schema: dict, qualifier: str = "") -> str:
     raise ValueError(f"no Scala type for schema {schema}: inline objects and unknown kinds need a definition")
 
 
-DOC_COMMENT = re.compile(r"/\*\*.*?\*/", re.DOTALL)
+NON_CODE = re.compile(r'/\*\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"', re.DOTALL)
+
+
+def strip_non_code(source: str) -> str:
+    """Strips Scaladoc comments and string literals so identifier checks only see Scala code."""
+    return NON_CODE.sub("", source)
 
 
 def uses_type(source: str, name: str) -> bool:
-    """Whether code outside doc comments names `name` unqualified (keeps -Wunused:all clean)."""
-    return re.search(rf"(?<![\w.]){name}\b", DOC_COMMENT.sub("", source)) is not None
+    """Whether code outside doc comments and string literals names `name` unqualified (keeps -Wunused:all clean)."""
+    return re.search(rf"(?<![\w.]){name}\b", strip_non_code(source)) is not None
 
 
 def type_imports(source: str, qualified_prefix: str) -> str:
@@ -257,7 +264,7 @@ def handwritten_model_names() -> set[str]:
     return {
         name
         for source in HANDWRITTEN_MODELS.glob("*.scala")
-        for name in declaration.findall(source.read_text(encoding="utf-8"))
+        for name in declaration.findall(read_utf8(source))
     }
 
 
@@ -466,11 +473,16 @@ def identifier_clashes(pairs: Iterable[tuple[str, str]], reserved: set[str]) -> 
 
 
 def check_model_fields(name: str, schema: dict) -> None:
-    """Fails when two wire fields map to one Scala identifier, or one clashes with a case class member."""
-    clashes = identifier_clashes(
-        ((identifier(field), field) for field in schema.get("properties", {})), CASE_CLASS_MEMBERS
-    )
-    require(not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}")
+    """Fails when two wire fields map to one Scala identifier, one clashes with a case class member, or a schema has no Scala type."""
+    if is_record(schema):
+        clashes = identifier_clashes(
+            ((identifier(field), field) for field in schema["properties"]), CASE_CLASS_MEMBERS
+        )
+        require(not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}")
+        for definition in schema["properties"].values():
+            scala_type(definition)
+    else:
+        scala_type(schema)
 
 
 def generate_models() -> None:
@@ -485,7 +497,7 @@ def generate_models() -> None:
             f"{type_imports(source, 'zio.')}\n"
             f"{source}"
         )
-        (MODELS / f"{name}.scala").write_text(text, encoding="utf-8")
+        write_utf8(MODELS / f"{name}.scala", text)
 
 
 def query_parameter(operation_id: str, key: str) -> dict:
@@ -668,7 +680,7 @@ def generate_model_tests() -> None:
         CONTRACT_MODEL_PACKAGE, ROUND_TRIP_SPEC_IMPORTS, "GeneratedModelsSpec",
         "every current-contract model round-trips all declared fields", ROUND_TRIP_FIELDS,
     )
-    (tests / "GeneratedModelsSpec.scala").write_text(models_spec.source(cases), encoding="utf-8")
+    write_utf8(tests / "GeneratedModelsSpec.scala", models_spec.source(cases))
 
     legacy_cases = []
     for name in ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo"):
@@ -685,7 +697,7 @@ def generate_model_tests() -> None:
         "io.worxbend.gitea4s.model", ROUND_TRIP_SPEC_IMPORTS, "ExistingContractModelsSpec",
         "handwritten response models retain every current field", ROUND_TRIP_FIELDS,
     )
-    (tests.parent / "ExistingContractModelsSpec.scala").write_text(legacy_spec.source(legacy_cases), encoding="utf-8")
+    write_utf8(tests.parent / "ExistingContractModelsSpec.scala", legacy_spec.source(legacy_cases))
     generate_redaction_tests(tests)
     generate_null_tolerance_tests(tests)
     generate_required_field_tests(tests)
@@ -755,7 +767,7 @@ def generate_redaction_tests(tests: Path) -> None:
         CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedRedactionSpec",
         "contract models carrying secrets never render them",
     )
-    (tests / "GeneratedRedactionSpec.scala").write_text(redaction_spec.source(cases), encoding="utf-8")
+    write_utf8(tests / "GeneratedRedactionSpec.scala", redaction_spec.source(cases))
 
 
 def generate_null_tolerance_tests(tests: Path) -> None:
@@ -775,7 +787,7 @@ def generate_null_tolerance_tests(tests: Path) -> None:
         CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedNullToleranceSpec",
         "contract models read null optionals as None and ignore unknown fields",
     )
-    (tests / "GeneratedNullToleranceSpec.scala").write_text(null_tolerance_spec.source(cases), encoding="utf-8")
+    write_utf8(tests / "GeneratedNullToleranceSpec.scala", null_tolerance_spec.source(cases))
 
 
 def generate_required_field_tests(tests: Path) -> None:
@@ -804,7 +816,7 @@ def generate_required_field_tests(tests: Path) -> None:
         CONTRACT_MODEL_PACKAGE, MODEL_SPEC_IMPORTS, "GeneratedRequiredFieldsSpec",
         "contract models reject a missing or null required field",
     )
-    (tests / "GeneratedRequiredFieldsSpec.scala").write_text(required_spec.source(cases), encoding="utf-8")
+    write_utf8(tests / "GeneratedRequiredFieldsSpec.scala", required_spec.source(cases))
 
 
 def spec_operations() -> list[tuple[str, str, dict]]:
@@ -830,7 +842,7 @@ def handwritten_operation_ids() -> frozenset[str]:
 
     The positional path may be a literal or a reference such as `repoGet.path`.
     """
-    source = (CLIENT / "http/GiteaEndpoints.scala").read_text(encoding="utf-8")
+    source = read_utf8(CLIENT / "http/GiteaEndpoints.scala")
     named = re.findall(r'\boperationId = "([^"]+)"', source)
     methods = "|".join(sorted(SUPPORTED_METHODS))
     path = r'(?:"/[^"]*"|[\w.]+)'
@@ -1129,7 +1141,7 @@ def success(operation: dict) -> SuccessResult:
     check_success_schemas(operation, typed)
     code, schema = nonempty[0]
     if schema.get("type") == "string":
-        decoder = f"response => GiteaResponseMapper.decodeStringAt(response, {status_literal(code)})"
+        decoder = Call("response => GiteaResponseMapper.decodeStringAt", ("response", status_literal(code)))
         return SuccessResult("String", decoder)
     if carries_secrets(schema):
         return redacted_result(operation, typed, code, schema)
@@ -1156,9 +1168,11 @@ def redacted_result(operation: dict, typed: list[tuple[int, dict | None]], code:
     require(len(typed) == 1, f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
         f"but 2xx responses are {[status for status, _ in typed]}; add a redacted decoder for that shape")
     tpe = body_type(schema)
-    return SuccessResult(
-        tpe, f"response => GiteaResponseMapper.decodeJsonAtRedacted[{tpe}](response, {status_literal(code)})"
+    decoder = Call(
+        f"response => GiteaResponseMapper.decodeJsonAtRedacted[{tpe}]",
+        ("response", status_literal(code)),
     )
+    return SuccessResult(tpe, decoder)
 
 
 def json_result(typed: list[tuple[int, dict | None]], schema: dict) -> SuccessResult:
@@ -1170,11 +1184,8 @@ def json_result(typed: list[tuple[int, dict | None]], schema: dict) -> SuccessRe
         absent = status_set(status for status, s in typed if s is None)
         decoder = Call(f"response => GiteaResponseMapper.decodeOptionalJsonAt[{tpe}]", ("response", present, absent))
         return SuccessResult(f"Option[{tpe}]", decoder, present_type=tpe)
-    if len(present_codes) > 1:
-        return SuccessResult(tpe, Call(f"response => GiteaResponseMapper.decodeJsonAt[{tpe}]", ("response", present)))
-    return SuccessResult(
-        tpe, f"response => GiteaResponseMapper.decodeJsonAt[{tpe}](response, {status_literal(present_codes[0])})"
-    )
+    status_arg = present if len(present_codes) > 1 else status_literal(present_codes[0])
+    return SuccessResult(tpe, Call(f"response => GiteaResponseMapper.decodeJsonAt[{tpe}]", ("response", status_arg)))
 
 
 def declared_headers(response: dict) -> dict:
@@ -1182,14 +1193,24 @@ def declared_headers(response: dict) -> dict:
     return resolved_response(response).get("headers", {})
 
 
-def carries_secrets(schema: dict) -> bool:
-    """Whether a success body is, or lists, a model whose `toString` is redacted, so a decode failure must not
-    keep the raw body."""
-    target = body_definition(schema)
-    if "$ref" not in target:
-        return False
-    name = ref_name(target)
-    return is_sensitive_model(name, DEFINITIONS[name])
+def carries_secrets(schema: dict, visited: frozenset[str] = frozenset()) -> bool:
+    """Whether a schema is, or transitively wraps, a model whose `toString` is redacted."""
+    if "$ref" in schema:
+        name = ref_name(schema)
+        if name in visited:
+            return False
+        definition = DEFINITIONS[name]
+        return is_sensitive_model(name, definition) or carries_secrets(definition, visited | {name})
+    items = schema.get("items")
+    if isinstance(items, dict) and carries_secrets(items, visited):
+        return True
+    additional = schema.get("additionalProperties")
+    if isinstance(additional, dict) and carries_secrets(additional, visited):
+        return True
+    return any(
+        isinstance(prop, dict) and carries_secrets(prop, visited)
+        for prop in schema.get("properties", {}).values()
+    )
 
 
 def unit_decoder(codes: list[int]) -> str:
@@ -1237,10 +1258,19 @@ def path_segments(path: str) -> list[str]:
 
 
 def check_path_template(op: dict, path: str) -> None:
-    """Fails on a path segment that mixes a `{parameter}` template with literal text."""
+    """Fails on a mixed `{parameter}` segment or a templated parameter without a matching `in: path` declaration."""
+    declared = {p["name"] for p in parameters(op)[0]}
     for segment in path_segments(path):
         if "{" in segment or "}" in segment:
-            require(TEMPLATED_SEGMENT.fullmatch(segment), f"{op['operationId']}: unsupported path segment {segment}")
+            require(
+                TEMPLATED_SEGMENT.fullmatch(segment) is not None,
+                f"{op['operationId']}: unsupported path segment {segment}",
+            )
+            param_name = segment[1:-1]
+            require(
+                param_name in declared,
+                f"{op['operationId']}: path segment {segment} has no matching `in: path` parameter",
+            )
 
 
 def path_expr(path: str, op: dict) -> Call:
@@ -1388,10 +1418,16 @@ def generated_operations() -> tuple[tuple[str, str, dict], ...]:
 
 
 def check_runner_token_companions() -> None:
-    """Fails when a RUNNER_TOKEN_COMPANIONS entry names an operation the generator does not own."""
+    """Fails when RUNNER_TOKEN_COMPANIONS references unowned ops, duplicates ids, or collides with existing ops."""
     owned = {operation["operationId"] for _, _, operation in remaining_operations()}
     missing = sorted(set(RUNNER_TOKEN_COMPANIONS) - owned)
     require(not missing, f"RUNNER_TOKEN_COMPANIONS names operations the generator does not own: {missing}")
+    companion_ids = list(RUNNER_TOKEN_COMPANIONS.values())
+    duplicate_companions = sorted(op_id for op_id in set(companion_ids) if companion_ids.count(op_id) > 1)
+    require(not duplicate_companions, f"RUNNER_TOKEN_COMPANIONS declares duplicate companion ids: {duplicate_companions}")
+    existing_ids = set(OPERATIONS_BY_ID) | handwritten_operation_ids() | set(EXCEPTIONAL_OPERATIONS)
+    collisions = sorted(set(companion_ids) & existing_ids)
+    require(not collisions, f"RUNNER_TOKEN_COMPANIONS companion ids collide with existing operations: {collisions}")
 
 
 @cache
@@ -1506,7 +1542,7 @@ def optional_result_note(op: dict) -> str:
 def extending_api(group: str) -> str | None:
     """The hand-written `{group}Api` trait extending `{group}Operations`; None when the client serves it directly."""
     api_file = CLIENT / "api" / f"{group}Api.scala"
-    extends = api_file.is_file() and re.search(rf"\btrait {group}Api extends {group}Operations\b", api_file.read_text(encoding="utf-8"))
+    extends = api_file.is_file() and re.search(rf"\btrait {group}Api extends {group}Operations\b", read_utf8(api_file))
     return f"{group}Api" if extends else None
 
 
@@ -1585,28 +1621,53 @@ def check_exceptional_signatures() -> None:
         _, path = operation_route(operation_id)
         api_file = CLIENT / "api" / f"{group_for(path)}Api.scala"
         method_name = signature.split("(", 1)[0]
-        require(f"def {method_name}(" in api_file.read_text(encoding="utf-8"), f"{operation_id}: {api_file.name} declares no `def {method_name}(` (see EXCEPTIONAL_OPERATIONS)")
+        require(f"def {method_name}(" in read_utf8(api_file), f"{operation_id}: {api_file.name} declares no `def {method_name}(` (see EXCEPTIONAL_OPERATIONS)")
 
 
 def generate_operations() -> None:
     operations = remaining_operations()
     http = CLIENT / "http"
-    metadata = "package io.worxbend.gitea4s.http\n\n" + doc_comment(GENERATED_ENDPOINTS_DOC, 0)
+    metadata = f"{GENERATED_HEADER}package io.worxbend.gitea4s.http\n\n" + doc_comment(GENERATED_ENDPOINTS_DOC, 0)
     metadata += "object GeneratedEndpoints:\n"
     metadata += "\n".join(endpoint(p, m, o) for p, m, o in operations)
     metadata += "\n" + doc_comment(GENERATED_ENDPOINTS_ALL_DOC, 2)
     metadata += "  val all: List[GiteaEndpoint] = List(\n" + ",\n".join(
         f"    {identifier(o['operationId'])}" for _, _, o in operations
     ) + "\n  )\n"
-    (http / "GeneratedEndpoints.scala").write_text(metadata, encoding="utf-8")
+    write_utf8(http / "GeneratedEndpoints.scala", metadata)
     api_dir = CLIENT / "api/generated"
     live_dir = CLIENT / "internal/generated"
     api_dir.mkdir(parents=True, exist_ok=True)
     live_dir.mkdir(parents=True, exist_ok=True)
     for group, entries in operation_groups().items():
-        (http / f"Generated{group}Requests.scala").write_text(requests_source(group, entries), encoding="utf-8")
-        (api_dir / f"{group}Operations.scala").write_text(operations_trait_source(group, entries), encoding="utf-8")
-        (live_dir / f"Live{group}Operations.scala").write_text(live_trait_source(group, entries), encoding="utf-8")
+        write_utf8(http / f"Generated{group}Requests.scala", requests_source(group, entries))
+        write_utf8(api_dir / f"{group}Operations.scala", operations_trait_source(group, entries))
+        write_utf8(live_dir / f"Live{group}Operations.scala", live_trait_source(group, entries))
+
+
+def check_query_enums() -> None:
+    """Fails when a QUERY_ENUMS entry names an absent operation/parameter or values without valid case names."""
+    for (operation_id, key), enum_name in QUERY_ENUMS.items():
+        parameter = query_parameter(operation_id, key)
+        require(parameter.get("in") == "query", f"{operation_id}: parameter {key} is not a query parameter (see QUERY_ENUMS)")
+        values = allowed_values(parameter)
+        require(bool(values), f"{operation_id}: query parameter {key} has no allowed values (see QUERY_ENUMS)")
+        checked_case_names(enum_name, values)
+
+
+def check_operation_identifiers() -> None:
+    """Fails when two generated operations share one Scala identifier globally or within a client group."""
+    global_clashes = identifier_clashes(
+        ((identifier(op["operationId"]), op["operationId"]) for _, _, op in generated_operations()),
+        set(),
+    )
+    require(not global_clashes, f"generated operation identifiers clash globally: {global_clashes}")
+    for group, entries in operation_groups().items():
+        group_clashes = identifier_clashes(
+            ((identifier(op["operationId"]), op["operationId"]) for _, _, op in entries),
+            set(),
+        )
+        require(not group_clashes, f"{group}: operation identifiers clash: {group_clashes}")
 
 
 def check_query_enums_complete() -> None:
@@ -1636,17 +1697,19 @@ def used_names(source: str, candidates: tuple[str, ...]) -> list[str]:
 def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     methods = "\n".join(request_method(p, o) for p, _, o in entries)
     gitea = used_names(methods, ("Accept", "GiteaConfig"))
+    contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(methods, "contract") else ""
     sttp_model = used_names(methods, ("MediaType", "StatusCode"))
     chunk = "import zio.Chunk\n" if uses_type(methods, "Chunk") else ""
+    zio_json = "import zio.json.*\n" if ".toJson" in strip_non_code(methods) else ""
     return (
         f"{GENERATED_HEADER}"
         "package io.worxbend.gitea4s.http\n\n"
         f"{java_imports(methods)}"
         f"{selector_import('io.worxbend.gitea4s', gitea)}"
-        f"import {CONTRACT_MODEL_PACKAGE}\n"
+        f"{contract}"
         f"{selector_import('sttp.model', sttp_model)}"
         f"{chunk}"
-        "import zio.json.*\n"
+        f"{zio_json}"
         f"{type_imports(methods, 'zio.')}\n"
         f"{requests_scaladoc(group)}"
         f"object Generated{group}Requests:\n"
@@ -1670,6 +1733,7 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         for path, method, op in entries
     ]
     methods = "\n".join(decls)
+    contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(methods, "contract") else ""
     has_list_chunk = any(
         success(op).scala_type.startswith("Chunk[") and success(op).scala_type != "Chunk[Byte]"
         for _, _, op in entries
@@ -1679,7 +1743,7 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         "package io.worxbend.gitea4s.api.generated\n\n"
         f"{java_imports(methods)}"
         "import io.worxbend.gitea4s.error.GiteaError\n"
-        f"import {CONTRACT_MODEL_PACKAGE}\n"
+        f"{contract}"
         f"{zio_import(methods)}"
         f"{type_imports(methods, 'zio.')}\n"
         f"{operations_scaladoc(group, has_list_chunk)}"
@@ -1697,6 +1761,7 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
         send = Call("executor.send", (Call(f"Generated{group}Requests.{name}", ("config", *forwarded)),))
         methods.append(f"  {render(signature, 2)}\n    {render(send, 4)}\n")
     body = "\n".join(methods)
+    contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(body, "contract") else ""
     return (
         f"{GENERATED_HEADER}"
         "package io.worxbend.gitea4s.internal.generated\n\n"
@@ -1706,7 +1771,7 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
         "import io.worxbend.gitea4s.error.GiteaError\n"
         f"import io.worxbend.gitea4s.http.Generated{group}Requests\n"
         "import io.worxbend.gitea4s.internal.GiteaRequestExecutor\n"
-        f"import {CONTRACT_MODEL_PACKAGE}\n"
+        f"{contract}"
         f"{zio_import(body)}"
         f"{type_imports(body, 'zio.')}\n"
         f"private[gitea4s] trait Live{group}Operations extends {group}Operations:\n"
@@ -1818,6 +1883,16 @@ def binary_wire_case(op: dict, build: str, uri: str) -> str:
     ])
 
 
+def secret_decode_assertions(code: int) -> list[str]:
+    """Asserts malformed secret-bearing JSON redacts its body and never leaks REDACTION_SENTINEL."""
+    malformed = scala_literal(f'{{"leak":"{REDACTION_SENTINEL}",')
+    redacted_decode = f"decodeAt(built, {malformed}, StatusCode({code}))"
+    return [
+        f'{redacted_decode}.left.exists {{ case GiteaError.DecodeError(_, "<redacted>") => true; case _ => false }}',
+        f"!{redacted_decode}.left.exists(_.toString.contains({scala_literal(REDACTION_SENTINEL)}))",
+    ]
+
+
 def status_assertions(op: dict, code: int, success_schemas: dict[int, dict | None]) -> list[str]:
     """The decode at the fixture status, every failure status against toError, then every other 2xx."""
     failures = [
@@ -1838,6 +1913,12 @@ def status_assertions(op: dict, code: int, success_schemas: dict[int, dict | Non
             f"decodeAt(built, {body_for_status}, StatusCode({status})) == "
             f"{expected_decoded(op, schema, body_for_status)}"
         )
+    if 200 not in success_schemas:
+        assertions.append(
+            'decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>"))'
+        )
+    if success_schemas[code] is not None and carries_secrets(success_schemas[code]) and override(op, "result") is None:
+        assertions.extend(secret_decode_assertions(code))
     return assertions
 
 
@@ -1968,7 +2049,7 @@ def generate_wire_tests() -> None:
             + fixture_helper
         )
         wire_spec = SpecFile("io.worxbend.gitea4s.http.contract", imports, name, "generated contract wire requests", members)
-        (WIRE_SPEC_DIR / f"{name}.scala").write_text(wire_spec.source(cases), encoding="utf-8")
+        write_utf8(WIRE_SPEC_DIR / f"{name}.scala", wire_spec.source(cases))
 
 
 def response_label(response: dict) -> str:
@@ -2001,7 +2082,7 @@ def generate_audit_expectations() -> None:
         "  val responseLabels: Map[String, List[(String, String)]] = Map(\n"
         + ",\n".join(entries) + "\n  )\n"
     )
-    (WIRE_SPEC_DIR / AUDIT_EXPECTATIONS_FILE).write_text(source, encoding="utf-8")
+    write_utf8(WIRE_SPEC_DIR / AUDIT_EXPECTATIONS_FILE, source)
 
 
 def render_type(schema: dict) -> str:
@@ -2036,7 +2117,7 @@ def generate_operation_docs() -> None:
         text.extend([f"## {group}", ""])
         for path, method, op in entries:
             text += operation_doc_lines(group, path, method, op)
-    (ROOT / "docs/contract-operations.md").write_text("\n".join(text), encoding="utf-8")
+    write_utf8(ROOT / "docs/contract-operations.md", "\n".join(text))
 
 
 def documented_signature(op: dict) -> str:
@@ -2077,7 +2158,7 @@ def generate_model_docs() -> None:
     ]
     for name, definition in DEFINITIONS.items():
         model_lines += model_doc_lines(name, definition)
-    (ROOT / "docs/contract-models.md").write_text("\n".join(model_lines), encoding="utf-8")
+    write_utf8(ROOT / "docs/contract-models.md", "\n".join(model_lines))
 
 
 def model_doc_lines(name: str, definition: dict) -> list[str]:
@@ -2102,7 +2183,7 @@ def check_shadowed_imports() -> None:
 def check_operation(path: str, method: str, operation: dict) -> None:
     """Every per-operation check the emitters would otherwise trip over midway through writing files."""
     check_generated_parameters(operation)
-    check_argument_names(operation)
+    args_for(operation)
     for query in parameters(operation)[1]:
         check_query_collection_format(operation, query)
     check_method(operation, method)
@@ -2116,10 +2197,12 @@ def validate() -> None:
     check_shadowed_imports()
     for name, schema in DEFINITIONS.items():
         check_model_fields(name, schema)
-    check_operation_groups()
+    check_query_enums()
     check_query_enums_complete()
-    check_operation_count()
     check_runner_token_companions()
+    check_operation_groups()
+    check_operation_identifiers()
+    check_operation_count()
     for path, method, operation in generated_operations():
         check_operation(path, method, operation)
     check_exceptional_signatures()

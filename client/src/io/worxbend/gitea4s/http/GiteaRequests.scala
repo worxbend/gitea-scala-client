@@ -2,6 +2,7 @@ package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig, GiteaConfigParsing}
 import io.worxbend.gitea4s.error.GiteaError
+import io.worxbend.gitea4s.internal.http.EndpointMethods
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
 import io.worxbend.gitea4s.internal.http.GiteaRequestQueries.*
 import io.worxbend.gitea4s.model.{
@@ -136,12 +137,18 @@ object GiteaRequests:
       name: Option[String],
       upload: AttachmentUpload
   ): GiteaRequest[Attachment] =
+    val method = endpoint.httpMethod
     val query = name.toList.map("name" -> _)
     val request = jsonRequest(config)
-      .method(endpoint.httpMethod, apiUri(config.baseUrl, path, query))
+      .method(method, apiUri(config.baseUrl, path, query))
       .multipartBody(multipart("attachment", upload.content.toArray).fileName(dispositionSafeFileName(upload.fileName)))
-    jsonCall(config, endpoint, request, response =>
+    jsonCall(config, endpoint, method, request, response =>
       GiteaResponseMapper.decodeJsonAt[Attachment](response, StatusCode.Created))
+
+  private val HexDigits: String = "0123456789ABCDEF"
+
+  private def needsDispositionEscape(ch: Char): Boolean =
+    Character.isISOControl(ch) || ch == '"' || ch == '\\'
 
   /** Percent-encodes control characters, double quotes and backslashes, as OkHttp and browsers do.
     *
@@ -151,10 +158,27 @@ object GiteaRequests:
     * quote for an RFC quoted-string parser.
     */
   private def dispositionSafeFileName(fileName: String): String =
-    fileName.flatMap { character =>
-      if Character.isISOControl(character) || character == '"' || character == '\\' then f"%%${character.toInt}%02X"
-      else character.toString
-    }
+    val len = fileName.length
+    var index = 0
+    while index < len && !needsDispositionEscape(fileName.charAt(index)) do index += 1
+    if index == len then fileName
+    else
+      val out = new java.lang.StringBuilder(len + 8)
+      var sliceStart = 0
+      while index < len do
+        val ch = fileName.charAt(index)
+        if needsDispositionEscape(ch) then
+          if index > sliceStart then
+            val _ = out.append(fileName, sliceStart, index)
+          val code = ch.toInt
+          val _ = out.append('%')
+          val _ = out.append(HexDigits.charAt((code >>> 4) & 0xf))
+          val _ = out.append(HexDigits.charAt(code & 0xf))
+          sliceStart = index + 1
+        index += 1
+      if sliceStart < len then
+        val _ = out.append(fileName, sliceStart, len)
+      out.toString
 
   def issueCreateIssueCommentAttachment(
       config: GiteaConfig, owner: String, repo: String, id: Long, upload: AttachmentUpload, name: Option[String] = None
@@ -2077,7 +2101,9 @@ object GiteaRequests:
     * the read timeout or retries; the caller owns those.
     */
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
-    redirectPolicy(config, withJson(request, json).headers(config.headersAccepting(Accept.Json)))
+    val sanitizedUri = GiteaConfigParsing.stripUserInfo(request.uri)
+    val sanitizedRequest = if sanitizedUri eq request.uri then request else request.copy(uri = sanitizedUri)
+    redirectPolicy(config, withJson(sanitizedRequest, json).headers(config.headersAccepting(Accept.Json)))
 
   // sttp's `asStringAlways` and `asByteArrayAlways` are `def`s whose bodies
   // capture the charset, so every call rebuilds an identical description graph
@@ -2125,9 +2151,16 @@ object GiteaRequests:
   private def redirectPolicy[T](config: GiteaConfig, request: Request[T]): Request[T] =
     containingOtp(config, request)
 
+  private def hasOtpHeader(headerNames: IterableOnce[String]): Boolean =
+    headerNames.iterator.exists(_.equalsIgnoreCase(CredentialHeaders.Otp))
+
+  private def shouldDisableRedirects(config: GiteaConfig, headerNames: => IterableOnce[String]): Boolean =
+    config.otp.isDefined || hasOtpHeader(headerNames)
+
   /** The one body behind both [[redirectPolicy]] overloads. */
   private def containingOtp[PR <: PartialRequestBuilder[PR, ?]](config: GiteaConfig, request: PR): PR =
-    if config.otp.isDefined then request.followRedirects(false) else request
+    if shouldDisableRedirects(config, request.headers.iterator.map(_.name)) then request.followRedirects(false)
+    else request
 
   /** Finishes a JSON request with what every endpoint shares: the string
     * response, the read timeout, the common headers, and the retry policy
@@ -2136,6 +2169,7 @@ object GiteaRequests:
   private def jsonCall[A](
       config: GiteaConfig,
       endpoint: GiteaEndpoint,
+      method: Method,
       request: Request[Either[String, String]],
       decode: Response[String] => Either[GiteaError, A],
       accept: Accept = Accept.Json
@@ -2147,7 +2181,7 @@ object GiteaRequests:
         .readTimeout(config.timeout)
         .headers(config.headersAccepting(accept)),
       decode = decode,
-      retryable = GiteaRequest.isReadOnly(endpoint)
+      retryable = EndpointMethods.isReadOnly(method)
     )
 
   /** The request body every write helper attaches, spelled once. */
@@ -2187,7 +2221,7 @@ object GiteaRequests:
       accept: Accept
   ): GiteaRequest[A] =
     val request = jsonRequest(config).method(method, apiUri(config.baseUrl, path, query))
-    jsonCall(config, endpoint, body.fold(request)(withJson(request, _, contentType)), decode, accept)
+    jsonCall(config, endpoint, method, body.fold(request)(withJson(request, _, contentType)), decode, accept)
 
   private def get[A](
       config: GiteaConfig,
@@ -2237,11 +2271,12 @@ object GiteaRequests:
     BinaryTarget(GiteaEndpoints.repoGetArchive, List("repos", owner, repo, "archive", archive), archiveQuery(params))
 
   private def getBytes(config: GiteaConfig, target: BinaryTarget): GiteaRequest[Chunk[Byte]] =
+    val built = binaryGet(config, download(config, target))
     GiteaRequest.withBody[Chunk[Byte], Array[Byte]](
       endpoint = target.endpoint,
-      request = binaryGet(config, download(config, target)).response(byteArrayResponse),
+      request = built.response(byteArrayResponse),
       decode = GiteaResponseMapper.decodeBytes,
-      retryable = GiteaRequest.isReadOnly(target.endpoint)
+      retryable = EndpointMethods.isReadOnly(built.method)
     )
 
   private def download(config: GiteaConfig, target: BinaryTarget): GiteaDownloadRequest =
@@ -2260,10 +2295,10 @@ object GiteaRequests:
       config: GiteaConfig,
       descriptor: GiteaDownloadRequest
   ): Request[Either[String, String]] =
-    val hasOtp = config.otp.isDefined || descriptor.headers.keys.exists(_.equalsIgnoreCase(CredentialHeaders.Otp))
+    val disableRedirects = shouldDisableRedirects(config, descriptor.headers.keys)
     // Deliberately uncapped: large archives are ordinary; callers should prefer backend-zio's GiteaDownloads.
     basicRequest
-      .followRedirects(!hasOtp)
+      .followRedirects(!disableRedirects)
       .method(descriptor.endpoint.httpMethod, GiteaConfigParsing.stripUserInfo(descriptor.uri))
       .headers(descriptor.headers)
       .readTimeout(descriptor.timeout)

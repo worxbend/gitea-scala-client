@@ -3,7 +3,7 @@ package io.worxbend.gitea4s.observability
 import io.worxbend.gitea4s.ClientSpecFixtures.*
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.http.{GiteaEndpoints, GiteaRequests}
+import io.worxbend.gitea4s.http.{GiteaEndpoint, GiteaEndpoints, GiteaRequests}
 import io.worxbend.gitea4s.internal.GiteaRequestExecutor
 import io.worxbend.gitea4s.model.User
 import sttp.client4.*
@@ -213,6 +213,67 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           _ <- GiteaObserver.metrics.onComplete(event)
           after <- readMetrics(tags)
         yield assertTrue(after.requests - before.requests == 1.0, after.attempts - before.attempts == 2.0)
+      },
+      test("logging and metrics normalize lowercase and padded endpoint methods to uppercase") {
+        val unnormalizedEndpoint = GiteaEndpoint("\t get ", "/custom/observer", "customObserverGet", Nil, "")
+        val canonicalEndpoint = unnormalizedEndpoint.copy(method = "GET")
+        val unnormalizedEvent = RequestEvent(
+          endpoint = unnormalizedEndpoint,
+          duration = Duration.fromMillis(15),
+          outcome = RequestOutcome.Success,
+          status = Some(200),
+          attempts = 1
+        )
+        val canonicalEvent = unnormalizedEvent.copy(endpoint = canonicalEndpoint)
+        val canonicalTags = metricTags(canonicalEvent, "success")
+        val rawTags = metricTags(unnormalizedEvent, "success")
+
+        for
+          beforeCanonical <- readMetrics(canonicalTags)
+          beforeRaw <- readMetrics(rawTags)
+          _ <- GiteaObserver.logging.onComplete(unnormalizedEvent)
+          _ <- GiteaObserver.metrics.onComplete(unnormalizedEvent)
+          _ <- GiteaObserver.metrics.onComplete(canonicalEvent)
+          debugLines <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Debug).map(_.message()))
+          afterCanonical <- readMetrics(canonicalTags)
+          afterRaw <- readMetrics(rawTags)
+        yield assertTrue(
+          debugLines.size == 1,
+          debugLines.forall(line =>
+            line.contains("gitea4s GET /custom/observer (customObserverGet)") && !line.contains("\t get ")
+          ),
+          afterCanonical.requests - beforeCanonical.requests == 2.0,
+          afterCanonical.attempts - beforeCanonical.attempts == 2.0,
+          afterCanonical.durationCount - beforeCanonical.durationCount == 2L,
+          afterRaw.requests - beforeRaw.requests == 0.0
+        )
+      },
+      test("logging and metrics handle null endpoint methods safely without throwing") {
+        val nullMethodEndpoint = GiteaEndpoint(null, "/custom/null-method", "customNullMethodOp", Nil, "")
+        val nullMethodEvent = RequestEvent(
+          endpoint = nullMethodEndpoint,
+          duration = Duration.fromMillis(5),
+          outcome = RequestOutcome.Success,
+          status = Some(200),
+          attempts = 1
+        )
+        val normalizedTags = Set(
+          MetricLabel("method", ""),
+          MetricLabel("operation", "customNullMethodOp"),
+          MetricLabel("outcome", "success")
+        )
+
+        for
+          before <- readMetrics(normalizedTags)
+          _ <- GiteaObserver.logging.onComplete(nullMethodEvent)
+          _ <- GiteaObserver.metrics.onComplete(nullMethodEvent)
+          debugLines <- ZTestLogger.logOutput.map(_.filter(_.logLevel == LogLevel.Debug).map(_.message()))
+          after <- readMetrics(normalizedTags)
+        yield assertTrue(
+          debugLines.size == 1,
+          debugLines.forall(_.contains("gitea4s  /custom/null-method (customNullMethodOp)")),
+          after.requests - before.requests == 1.0
+        )
       },
       test("a composite observer runs the left observer first") {
         for

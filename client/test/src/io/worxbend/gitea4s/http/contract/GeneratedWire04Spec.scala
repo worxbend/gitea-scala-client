@@ -47,6 +47,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
           decodeAt(built, "", StatusCode(204)) == Right(()),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"data\":\"example\",\"description\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -65,6 +66,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -137,6 +139,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
           decodeAt(built, "", StatusCode(204)) == Right(()),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"description\":\"example\",\"name\":\"example\",\"value\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -157,6 +160,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
           decodedFailure(built, StatusCode(409)) == mappedFailure(built, StatusCode(409)),
           decodedFailure(built, StatusCode(500)) == mappedFailure(built, StatusCode(500)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"description\":\"example\",\"value\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -236,6 +240,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(400)) == mappedFailure(built, StatusCode(400)),
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -277,6 +282,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(409)) == mappedFailure(built, StatusCode(409)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -309,6 +315,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"image\":\"example\"}".fromJson[zio.json.ast.Json]
@@ -326,6 +333,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           built.retryable == false,
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -344,6 +352,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"permission\":\"read\"}".fromJson[zio.json.ast.Json]
@@ -362,6 +371,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decoded == Right(()),
           decodedFailure(built, StatusCode.NotFound) == mappedFailure(built, StatusCode.NotFound),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.body == NoBody
         )
@@ -416,6 +426,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
           decodedFailure(built, StatusCode(423)) == mappedFailure(built, StatusCode(423)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"author\":{\"email\":\"example\",\"name\":\"example\"},\"branch\":\"example\",\"committer\":{\"email\":\"example\",\"name\":\"example\"},\"dates\":{\"author\":\"2026-09-29T00:00:00Z\",\"committer\":\"2026-09-29T00:00:00Z\"},\"files\":[{\"content\":\"example\",\"from_path\":\"example\",\"operation\":\"create\",\"path\":\"example\",\"sha\":\"example\"}],\"force_push\":false,\"message\":\"example\",\"new_branch\":\"example\",\"signoff\":false}".fromJson[zio.json.ast.Json]
@@ -473,6 +484,7 @@ object GeneratedWire04Spec extends ZIOSpecDefault:
           decodedFailure(built, StatusCode(403)) == mappedFailure(built, StatusCode(403)),
           decodedFailure(built, StatusCode(422)) == mappedFailure(built, StatusCode(422)),
           decodedFailure(built, StatusCode(423)) == mappedFailure(built, StatusCode(423)),
+          decodeAt(built, "<html>login</html>", StatusCode.Ok) == Left(GiteaError.ServerError(200, "<html>login</html>")),
           request.uri.paramsSeq == Seq(),
           request.header("Content-Type").exists(_.startsWith("application/json")),
           stringBody(request).fromJson[zio.json.ast.Json] == "{\"author\":{\"email\":\"example\",\"name\":\"example\"},\"branch\":\"example\",\"committer\":{\"email\":\"example\",\"name\":\"example\"},\"content\":\"example\",\"dates\":{\"author\":\"2026-09-29T00:00:00Z\",\"committer\":\"2026-09-29T00:00:00Z\"},\"force_push\":false,\"message\":\"example\",\"new_branch\":\"example\",\"signoff\":false}".fromJson[zio.json.ast.Json]

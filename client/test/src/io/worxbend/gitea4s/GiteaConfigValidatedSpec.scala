@@ -114,6 +114,24 @@ object GiteaConfigValidatedSpec extends ZIOSpecDefault:
           GiteaConfig.Typesafe.settingKeys.toSet == declaredKeys - GiteaConfig.Typesafe.root,
           GiteaConfig.Typesafe.settingKeys.distinct == GiteaConfig.Typesafe.settingKeys
         )
+      },
+      test("rejects empty and whitespace-only tokens, basic usernames, user agents, and OTPs") {
+        val blanks = List("", "   ", " \t ")
+        val tokenResults = blanks.map(blank => valid.withAuth(Auth.Token(blank)).validated)
+        val oauth2Results = blanks.map(blank => valid.withAuth(Auth.OAuth2(blank)).validated)
+        val basicUserResults = blanks.map(blank => valid.withAuth(Auth.Basic(blank, "pw")).validated)
+        val userAgentResults = blanks.map(blank => valid.withUserAgent(Some(blank)).validated)
+        val otpResults = blanks.map(blank => valid.withOtp(Some(blank)).validated)
+        val emptyPasswordConfig = valid.withAuth(Auth.Basic("octo", ""))
+
+        assertTrue(
+          tokenResults == blanks.map(_ => Left(invalid("auth.token", "must not be blank"))),
+          oauth2Results == blanks.map(_ => Left(invalid("auth.token", "must not be blank"))),
+          basicUserResults == blanks.map(_ => Left(invalid("auth.username", "must not be blank"))),
+          userAgentResults == blanks.map(_ => Left(invalid("userAgent", "must not be blank"))),
+          otpResults == blanks.map(_ => Left(invalid("otp", "must not be blank"))),
+          emptyPasswordConfig.validated == Right(emptyPasswordConfig)
+        )
       }
     )
 

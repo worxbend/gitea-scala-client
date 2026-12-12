@@ -2,8 +2,9 @@ package io.worxbend.gitea4s.observability
 
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.GiteaEndpoint
-import zio.metrics.{Metric, MetricKeyType, MetricLabel}
-import zio.{Chunk, Duration, UIO, ZIO}
+import io.worxbend.gitea4s.internal.http.EndpointMethods
+import io.worxbend.gitea4s.internal.observability.GiteaMetricsCache
+import zio.{Duration, UIO, ZIO}
 
 /** The outcome of a completed Gitea request.
   *
@@ -144,7 +145,7 @@ object GiteaObserver:
     else duration.toMillis
 
   private def requestLabel(endpoint: GiteaEndpoint): String =
-    s"gitea4s ${endpoint.method} ${endpoint.path} (${endpoint.operationId})"
+    s"gitea4s ${EndpointMethods.normalizeMethod(endpoint.method)} ${endpoint.path} (${endpoint.operationId})"
 
   /** Names a failure precisely enough to act on, and nothing more.
     *
@@ -169,24 +170,6 @@ object GiteaObserver:
     val simple = cls.getSimpleName
     if simple.isEmpty then cls.getName else simple
 
-  /** Latency buckets, in milliseconds.
-    *
-    * Buckets span 5 ms to 60 s to cover the default 30 s timeout and retry
-    * backoff, so `histogram_quantile` stays meaningful for slow and retried
-    * calls; nothing below 5 ms, which no real network round trip reaches.
-    */
-  private val durationBoundaries: MetricKeyType.Histogram.Boundaries =
-    MetricKeyType.Histogram.Boundaries.fromChunk(
-      Chunk(5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0, 30000.0, 60000.0)
-    )
-
-  private val requestsTotal: Metric.Counter[Long] = Metric.counter("gitea4s_requests_total")
-
-  private val requestAttemptsTotal: Metric.Counter[Long] = Metric.counter("gitea4s_request_attempts_total")
-
-  private val requestDurationMs: Metric.Histogram[Double] =
-    Metric.histogram("gitea4s_request_duration_ms", durationBoundaries)
-
   /** Records a `gitea4s_requests_total` counter and a
     * `gitea4s_request_duration_ms` histogram, each tagged with the HTTP method,
     * the Gitea operation id, and the outcome (`success`/`failure`); plus a
@@ -198,14 +181,14 @@ object GiteaObserver:
     */
   val metrics: GiteaObserver = new GiteaObserver:
     def onComplete(event: RequestEvent): UIO[Unit] =
-      val tags = Set(
-        MetricLabel("method", event.endpoint.method),
-        MetricLabel("operation", event.endpoint.operationId),
-        MetricLabel("outcome", if event.succeeded then "success" else "failure")
+      val endpoint = event.endpoint
+      GiteaMetricsCache.record(
+        method = EndpointMethods.normalizeMethod(endpoint.method),
+        operationId = endpoint.operationId,
+        succeeded = event.succeeded,
+        attempts = math.max(0, event.attempts).toLong,
+        durationMillis = clampedMillis(event.duration).toDouble
       )
-      requestsTotal.tagged(tags).update(1L) *>
-        requestAttemptsTotal.tagged(tags).update(math.max(0, event.attempts).toLong) *>
-        requestDurationMs.tagged(tags).update(clampedMillis(event.duration).toDouble)
 
   /** Build an observer from a plain effectful callback.
     *

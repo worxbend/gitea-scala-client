@@ -161,12 +161,22 @@ trait ReposApi extends ReposOperations:
   /** Lists Git references matching the prefix `ref` (for example `"heads/main"` or `"tags"`). */
   def gitRefs(owner: String, repo: String, ref: String): IO[GiteaError, Chunk[Reference]]
 
+  /** Lists the entries at the repository root using default parameters (`ContentsParams.default`). */
+  def contents(owner: String, repo: String): IO[GiteaError, Chunk[ContentsResponse]] =
+    contents(owner, repo, ContentsParams.default)
+
   /** Lists the entries at the repository root. */
   def contents(
       owner: String,
       repo: String,
       params: ContentsParams
   ): IO[GiteaError, Chunk[ContentsResponse]]
+
+  /** Reads metadata and content for a single file or directory at `filepath` using default parameters
+    * (`ContentsParams.default`).
+    */
+  def contents(owner: String, repo: String, filepath: String): IO[GiteaError, ContentsResponse] =
+    contents(owner, repo, filepath, ContentsParams.default)
 
   /** Reads metadata and content for a single file or directory at `filepath`. */
   def contents(
@@ -242,6 +252,10 @@ trait ReposApi extends ReposOperations:
 
   def team(owner: String, repo: String, team: String): IO[GiteaError, Team]
 
+  /** Lists repositories owned by the user `owner` via `GET /users/{username}/repos`.
+    *
+    * For organization repositories, use [[OrgsApi.repos]] (`GET /orgs/{org}/repos`).
+    */
   def list(owner: String, params: RepoListParams = RepoListParams.default): ZStream[Any, GiteaError, Repository]
 
   def newIssuePinsAllowed(owner: String, repo: String): IO[GiteaError, NewIssuePinsAllowed]
