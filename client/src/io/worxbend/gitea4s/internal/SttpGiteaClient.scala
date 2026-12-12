@@ -23,7 +23,7 @@ import zio.Task
   * and exposes one impl per resource namespace, each implemented in its own
   * `Sttp*Api` class so the surface can grow without a single god-object.
   */
-final class SttpGiteaClient(config: GiteaConfig, backend: Backend[Task]) extends GiteaClient:
+private[gitea4s] final class SttpGiteaClient(config: GiteaConfig, backend: Backend[Task]) extends GiteaClient:
   private val executor = GiteaRequestExecutor.fromConfig(config, backend)
 
   override val repos: ReposApi = SttpReposApi(config, executor)

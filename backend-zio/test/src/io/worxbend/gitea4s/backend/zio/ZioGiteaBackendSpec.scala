@@ -5,7 +5,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{Auth, User}
 import io.worxbend.gitea4s.{CredentialHeaders, GiteaClient, GiteaConfig}
 import sttp.model.{HeaderNames, Method, Uri}
-import zio.{Chunk, Exit, IO, UIO, ZIO, ZLayer, durationInt}
+import zio.{Chunk, Exit, IO, Promise, Ref, Scope, Tag, UIO, ZIO, ZLayer, durationInt}
 import zio.test.*
 
 import java.net.InetSocketAddress
@@ -15,6 +15,7 @@ import java.net.http.{HttpClient, HttpRequest}
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.duration.{FiniteDuration, MICROSECONDS, MILLISECONDS}
 
 object ZioGiteaBackendSpec extends ZIOSpecDefault:
@@ -224,6 +225,72 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             assertTrue(result == Left(GiteaError.ServerError(302, "missing location")))
           }
         }
+      },
+      scopeCloseAbortsInFlightTest(
+        "closing the scope of an owned client layer aborts an in-flight request without harming ZIO's executor",
+        url => ZioGiteaBackend.configured(GiteaConfig.default(url, Auth.Anonymous).withMaxRetries(0)),
+        _.users.me.unit
+      ),
+      scopeCloseAbortsInFlightTest(
+        "closing the scope of an owned downloads layer aborts an in-flight request without harming ZIO's executor",
+        url => ZioGiteaBackend.downloadsConfigured(GiteaConfig.default(url, Auth.Anonymous)),
+        _.rawFile("alice", "api", "README.md").runDrain
+      ),
+      test("interrupting an in-flight download stream after initial bytes unblocks promptly without waiting for EOF") {
+        val initialBytes = "chunk-1-payload".getBytes(StandardCharsets.UTF_8)
+        withHeldStreamServer(initialBytes) { (server, release) =>
+          val config = GiteaConfig.default(server.url, Auth.Anonymous)
+          ZIO.scoped {
+            for
+              downloads <- ZioGiteaBackend.downloadsConfigured(config).build.map(_.get[GiteaDownloads])
+              receivedInitial <- Promise.make[Nothing, Unit]
+              observedBytes <- Ref.make(Chunk.empty[Byte])
+              fiber <- downloads
+                .rawFile("alice", "api", "README.md")
+                .runForeachChunk { chunk =>
+                  observedBytes.updateAndGet(_ ++ chunk).flatMap { total =>
+                    if total.length >= initialBytes.length then receivedInitial.succeed(()).unit
+                    else ZIO.unit
+                  }
+                }
+                .fork
+              _ <- receivedInitial.await
+              stillHeldBeforeInterrupt = release.getCount == 1L
+              startedNanos <- ZIO.succeed(System.nanoTime())
+              exit <- fiber.interrupt
+              elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L
+              stillHeldAfterInterrupt = release.getCount == 1L
+              bytesBeforeInterrupt <- observedBytes.get
+            yield assertTrue(
+              bytesBeforeInterrupt == Chunk.fromArray(initialBytes),
+              stillHeldBeforeInterrupt,
+              stillHeldAfterInterrupt,
+              elapsedMillis < 10_000L,
+              exit.isInterrupted
+            )
+          }
+        }
+      },
+      test("consuming only the first byte via runHead exits promptly without draining the held server response") {
+        val initialBytes = "first-byte-payload".getBytes(StandardCharsets.UTF_8)
+        withHeldStreamServer(initialBytes) { (server, release) =>
+          val config = GiteaConfig.default(server.url, Auth.Anonymous)
+          ZIO.scoped {
+            for
+              downloads <- ZioGiteaBackend.downloadsConfigured(config).build.map(_.get[GiteaDownloads])
+              startedNanos <- ZIO.succeed(System.nanoTime())
+              head <- downloads.rawFile("alice", "api", "README.md").runHead
+              elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L
+              stillHeldAfterRunHead = release.getCount == 1L
+              request <- server.lastRequest
+            yield assertTrue(
+              head == Some(initialBytes(0)),
+              stillHeldAfterRunHead,
+              elapsedMillis < 10_000L,
+              request.map(_.path).contains(rawReadmePath)
+            )
+          }
+        }
       }
     ) @@ TestAspect.timeout(60.seconds)
 
@@ -303,6 +370,60 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
       }
     }
 
+  private def withHeldStreamServer[E, A](
+      initialBytes: Array[Byte]
+  )(use: (LocalServer, CountDownLatch) => IO[E, A]): IO[E | Throwable, A] =
+    val release = new CountDownLatch(1)
+    withServerAnswering(ServerAnswer.HeldStream(initialBytes, release)) { server =>
+      use(server, release).ensuring(ZIO.succeed(release.countDown()))
+    }
+
+  private def scopeCloseAbortsInFlightTest[A: Tag](
+      name: String,
+      buildLayer: Uri => ZLayer[Any, Throwable, A],
+      runRequest: A => IO[GiteaError, Unit]
+  ): Spec[Any, Throwable] =
+    test(name) {
+      val arrived = new CountDownLatch(1)
+      val release = new CountDownLatch(1)
+      withServerAnswering(ServerAnswer.HeldUntil(arrived, release)) { heldServer =>
+        ZIO
+          .acquireReleaseWith(Scope.make)(_.close(Exit.unit)) { scope =>
+            for
+              env <- scope.extend(buildLayer(heldServer.url).build)
+              fiber <- runRequest(env.get[A]).fork
+              reachedServer <- ZIO.attemptBlocking(arrived.await(10L, TimeUnit.SECONDS))
+              startedNanos <- ZIO.succeed(System.nanoTime())
+              _ <- scope.close(Exit.unit)
+              exit <- fiber.await
+              elapsedMillis = (System.nanoTime() - startedNanos) / 1_000_000L
+              stillHeldAtAbort = release.getCount == 1L
+              parallelAfterClose <- ZIO.foreachPar(List(1, 2, 3, 4))(n => ZIO.succeed(n * 2))
+              followUpExit <- withLocalServer { freshServer =>
+                ZIO.serviceWithZIO[A](runRequest).provideLayer(buildLayer(freshServer.url)).exit
+              }
+            yield assertTrue(
+              reachedServer,
+              stillHeldAtAbort,
+              elapsedMillis < 10_000L,
+              isTransportFailure(exit),
+              parallelAfterClose == List(2, 4, 6, 8),
+              followUpExit.isSuccess
+            )
+          }
+          .ensuring(ZIO.succeed(release.countDown()))
+      }
+    }
+
+  private def isTransportFailure(exit: Exit[GiteaError, ?]): Boolean =
+    exit match
+      case Exit.Failure(cause) =>
+        cause.failureOption.exists {
+          case GiteaError.TransportError(_) => true
+          case _                            => false
+        }
+      case Exit.Success(_) => false
+
   private final case class RecordedRequest(
       method: Method,
       path: String,
@@ -329,6 +450,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
     case RedirectTo(location: Uri)
     case RedirectLoop
     case StatusWithBody(status: Int, body: String)
+    case HeldUntil(arrived: CountDownLatch, release: CountDownLatch)
+    case HeldStream(initialBytes: Array[Byte], release: CountDownLatch)
 
   /** Starts a loopback server on a port picked by the OS that sends `answer` for any path. */
   private def withServerAnswering[E, A](answer: ServerAnswer)(use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
@@ -378,3 +501,15 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         val out = exchange.getResponseBody
         try out.write(bytes)
         finally out.close()
+      case ServerAnswer.HeldUntil(arrived, release) =>
+        arrived.countDown()
+        val _ = release.await(30L, TimeUnit.SECONDS)
+        exchange.close()
+      case ServerAnswer.HeldStream(initialBytes, release) =>
+        try
+          exchange.sendResponseHeaders(200, 0L)
+          val out = exchange.getResponseBody
+          out.write(initialBytes)
+          out.flush()
+          val _ = release.await(30L, TimeUnit.SECONDS)
+        finally exchange.close()

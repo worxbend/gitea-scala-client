@@ -6,7 +6,7 @@ import zio.IO
 import zio.ZIO
 import zio.stream.ZStream
 
-object Pagination:
+private[gitea4s] object Pagination:
   /** Streams every item of a collection, starting at the first page. */
   def paginated[A](
       fetchPage: Int => IO[GiteaError, Page[A]]

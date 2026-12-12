@@ -372,7 +372,7 @@ def doc_comment(text: str, indent: int, tags: tuple[str, ...] = ()) -> str:
     Paragraphs in `text` are separated by blank lines; `tags` are complete lines such as `@param x ...`.
     """
     pad = " " * indent
-    paragraphs = [doc_text(paragraph) for paragraph in text.split("\n\n")]
+    paragraphs = [cleaned for paragraph in text.split("\n\n") if (cleaned := doc_text(paragraph))] or [""]
     one_line = f"{pad}/** {paragraphs[0]} */"
     if len(paragraphs) == 1 and not tags and len(one_line) <= MAX_LINE:
         return one_line + "\n"
@@ -411,11 +411,10 @@ def allowed_values(definition: SpecDict) -> list[str]:
 
 def property_doc(definition: SpecDict) -> str:
     """A property's spec description followed by its allowed values; empty when the spec gives neither."""
-    description = definition.get("description", "")
+    sentence = doc_text(definition.get("description", ""))
     allowed = ", ".join(f"`{value}`" for value in allowed_values(definition))
     if not allowed:
-        return description
-    sentence = doc_text(description)
+        return sentence
     if sentence and not sentence.endswith((".", "!", "?")):
         sentence += "."
     return " ".join(part for part in (sentence, f"Allowed values: {allowed}.") if part)
@@ -598,13 +597,21 @@ def identifier_clashes(pairs: Iterable[tuple[str, str]], reserved: set[str]) -> 
     return {name: wires for name, wires in wire_names.items() if len(wires) > 1 or name in reserved}
 
 
+LEGACY_CONTRACT_MODELS = (
+    "User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo",
+)
+
+
 def check_model_fields(ctx: ContractContext, name: str, schema: SpecDict) -> None:
-    """Fails when names are invalid Scala identifiers, wire fields clash, or a schema has no Scala type."""
+    """Fails when names are invalid Scala identifiers, wire fields clash, required fields are missing,
+    or a schema has no Scala type."""
     require(
         is_valid_scala_identifier(name) and name not in SCALA_KEYWORDS,
         f"{name}: definition name is not a valid Scala identifier",
     )
     if is_record(schema):
+        undefined_required = sorted(required_fields(schema) - set(schema["properties"]))
+        require(not undefined_required, f"{name}: required fields not declared in properties: {undefined_required}")
         invalid = [field for field in schema["properties"] if not is_valid_scala_identifier(camel_name(field))]
         require(not invalid, f"{name}: fields without a valid Scala identifier: {invalid}")
         clashes = identifier_clashes(
@@ -817,7 +824,7 @@ def generate_model_tests(ctx: ContractContext) -> None:
     write_utf8(tests / "GeneratedModelsSpec.scala", models_spec.source(cases))
 
     legacy_cases = []
-    for name in ("User", "Repository", "Issue", "PullRequest", "Comment", "Release", "Team", "PRBranchInfo"):
+    for name in LEGACY_CONTRACT_MODELS:
         schema = ctx.definitions[name]
         fixture = scala_string(model_fixture(ctx, name))
         expected = packed("Set", [json.dumps(field) for field in schema["properties"]], 8)
@@ -1016,13 +1023,87 @@ def build_operation_indexes(
     )
 
 
+CHAR_LITERAL = re.compile(r"'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'")
+
+
+def _consume_triple_quoted(source: str, start: int) -> int:
+    end = source.find('"""', start + 3)
+    if end == -1:
+        return len(source)
+    index = end + 3
+    # Scala triple-quoted strings can end with up to two extra quotes inside the closing delimiter.
+    extra = 0
+    while index < len(source) and source[index] == '"' and extra < 2:
+        index += 1
+        extra += 1
+    return index
+
+
+def _consume_quoted(source: str, start: int) -> int:
+    index = start + 1
+    while index < len(source):
+        ch = source[index]
+        if ch == "\\":
+            index += 2
+        elif ch == '"':
+            return index + 1
+        elif ch == "\n":
+            return index
+        else:
+            index += 1
+    return len(source)
+
+
+def _consume_block_comment(source: str, start: int) -> int:
+    depth = 1
+    index = start + 2
+    while index < len(source) and depth > 0:
+        if source.startswith("/*", index):
+            depth += 1
+            index += 2
+        elif source.startswith("*/", index):
+            depth -= 1
+            index += 2
+        else:
+            index += 1
+    return index
+
+
+def strip_scala_comments(source: str) -> str:
+    """Strips Scala `//` line comments and nested `/* ... */` block comments while preserving string literals."""
+    parts: list[str] = []
+    index = 0
+    length = len(source)
+    while index < length:
+        if source.startswith('"""', index):
+            end = _consume_triple_quoted(source, index)
+            parts.append(source[index:end])
+        elif source[index] == '"':
+            end = _consume_quoted(source, index)
+            parts.append(source[index:end])
+        elif source[index] == "'" and (char_match := CHAR_LITERAL.match(source, index)):
+            end = char_match.end()
+            parts.append(source[index:end])
+        elif source.startswith("//", index):
+            newline = source.find("\n", index + 2)
+            end = length if newline == -1 else newline
+        elif source.startswith("/*", index):
+            end = _consume_block_comment(source, index)
+            parts.append("\n" if "\n" in source[index:end] else " ")
+        else:
+            end = index + 1
+            parts.append(source[index])
+        index = end
+    return "".join(parts)
+
+
 def read_handwritten_operation_ids(endpoints_file: Path) -> frozenset[str]:
     """Operation ids declared in GiteaEndpoints.scala, in named-argument (including `copy`) or positional form.
 
     The positional path may be a literal or a reference such as `repoGet.path`.
     """
-    source = read_utf8(endpoints_file)
-    named = re.findall(r'\boperationId = "([^"]+)"', source)
+    source = strip_scala_comments(read_utf8(endpoints_file))
+    named = re.findall(r'\boperationId\s*=\s*"([^"]+)"', source)
     methods = "|".join(sorted(SUPPORTED_METHODS))
     path = r'(?:"/[^"]*"|[\w.]+)'
     positional = re.findall(rf'GiteaEndpoint\(\s*"(?:{methods})",\s*{path},\s*"([^"]+)"', source)
@@ -1979,6 +2060,25 @@ def live_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str,
     ) + body
 
 
+def sample_schema_argument(schema: SpecDict, location: str) -> tuple[str, list[str]]:
+    """The sample Scala literal and wire text list for a non-enum parameter schema."""
+    kind = schema.get("type")
+    if kind == "array":
+        literal, values = sample_schema_argument(schema.get("items", {}), location)
+        return f"List({literal})", values
+    if kind == "boolean":
+        return "true", ["true"]
+    if kind == "integer":
+        return ("11L" if schema.get("format") in ("int64", "uint64") else "11"), ["11"]
+    if kind == "number":
+        return "3.5", ["3.5"]
+    if schema.get("format") == "date-time":
+        return f'java.time.Instant.parse("{SAMPLE_INSTANT}")', [SAMPLE_INSTANT]
+    if location == "path":
+        return '"space name"', ["space name"]
+    return '"example"', ["example"]
+
+
 def sample_argument(operation_id: str, parameter: SpecDict) -> tuple[str, list[str]]:
     """A path or query parameter's wire-spec sample: the Scala literal passed (before any `Some`) and
     the values it puts on the wire, in order."""
@@ -1987,19 +2087,7 @@ def sample_argument(operation_id: str, parameter: SpecDict) -> tuple[str, list[s
         value = allowed_values(parameter)[0]
         case = f"contract.{enum_name}.{enum_case_name(value)}"
         return (f"List({case})" if parameter.get("type") == "array" else case), [value]
-    schema = parameter.get("schema", parameter)
-    kind = schema.get("type")
-    if kind == "array":
-        return 'List("one", "two")', ["one", "two"]
-    if kind == "boolean":
-        return "true", ["true"]
-    if kind == "integer":
-        return ("11L" if schema.get("format") in ("int64", "uint64") else "11"), ["11"]
-    if schema.get("format") == "date-time":
-        return f'java.time.Instant.parse("{SAMPLE_INSTANT}")', [SAMPLE_INSTANT]
-    if parameter["in"] == "path":
-        return '"space name"', ["space name"]
-    return '"example"', ["example"]
+    return sample_schema_argument(parameter.get("schema", parameter), parameter["in"])
 
 
 def test_argument(ctx: ContractContext, parameter: SpecDict, operation_id: str) -> str:
@@ -2250,7 +2338,7 @@ def generate_wire_tests(ctx: ContractContext) -> None:
         fixture_helper = (
             "  private def fixture[A: JsonDecoder](json: String): A =\n"
             '    json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)\n\n'
-            if "fixture[" in joined else ""
+            if re.search(r"\bfixture\[", strip_non_code(joined)) is not None else ""
         )
         chunk_import = ("zio.Chunk",) if uses_type(joined, "Chunk") else ()
         stub_import = ("sttp.client4.testing.{BackendStub, ResponseStub}",) if uses_type(joined, "BackendStub") else ()
@@ -2445,11 +2533,40 @@ def check_shadowed_imports(ctx: ContractContext) -> None:
     require(not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}")
 
 
+STR_OVERRIDE_KEYS = frozenset({"accept", "expected_accept", "fixture", "expected"})
+BOOL_OVERRIDE_KEYS = frozenset({"binary", "raw_body"})
+ALLOWED_OVERRIDE_KEYS = frozenset({"result"}) | STR_OVERRIDE_KEYS | BOOL_OVERRIDE_KEYS
+
+
 def check_operation_overrides(ctx: ContractContext) -> None:
-    """Fails when OPERATION_OVERRIDES names an operation the generator does not own."""
-    owned = {op["operationId"] for _, _, op in ctx.remaining_operations}
-    stale = sorted(set(OPERATION_OVERRIDES) - owned)
+    """Fails when OPERATION_OVERRIDES names an unowned operation, unknown keys, or mistyped values."""
+    owned = {op["operationId"]: op for _, _, op in ctx.remaining_operations}
+    stale = sorted(set(OPERATION_OVERRIDES) - set(owned))
     require(not stale, f"OPERATION_OVERRIDES names operations the generator does not own: {stale}")
+    for operation_id, overrides in OPERATION_OVERRIDES.items():
+        unknown = sorted(set(overrides) - ALLOWED_OVERRIDE_KEYS)
+        require(not unknown, f"{operation_id}: unknown OPERATION_OVERRIDES keys: {unknown}")
+        operation = owned[operation_id]
+        result_override(operation)
+        for key in STR_OVERRIDE_KEYS:
+            str_override(operation, key)
+        for key in BOOL_OVERRIDE_KEYS:
+            bool_override(operation, key)
+
+
+def check_legacy_models(ctx: ContractContext) -> None:
+    """Fails when any handwritten legacy model is missing from definitions or is not a record."""
+    missing = [name for name in LEGACY_CONTRACT_MODELS if name not in ctx.definitions]
+    require(not missing, f"missing legacy contract models from definitions: {missing}")
+    non_records = [name for name in LEGACY_CONTRACT_MODELS if not is_record(ctx.definitions[name])]
+    require(not non_records, f"legacy contract models must be record schemas: {non_records}")
+
+
+def check_secret_fixtures(ctx: ContractContext) -> None:
+    """Fails before writing when any sensitive model cannot build a redaction test fixture."""
+    for name, schema in ctx.definitions.items():
+        if is_sensitive_model(name, schema):
+            secret_fixture(ctx, name, schema)
 
 
 def check_operation(ctx: ContractContext, path: str, method: str, operation: SpecDict) -> None:
@@ -2471,8 +2588,10 @@ def validate(ctx: ContractContext) -> None:
     check_unique_operation_ids(ctx.operations)
     check_redaction_lists(ctx)
     check_shadowed_imports(ctx)
+    check_legacy_models(ctx)
     for name, schema in ctx.definitions.items():
         check_model_fields(ctx, name, schema)
+    check_secret_fixtures(ctx)
     check_query_enums(ctx)
     check_query_enums_complete(ctx)
     check_operation_overrides(ctx)

@@ -13,6 +13,9 @@ private[gitea4s] object ErrorBodyTruncation:
   /** Upper bound on UTF-8 bytes decoded from a failed binary response (up to 4 bytes per UTF-16 code unit). */
   val errorBodyLimitBytes: Int = errorBodyLimitChars * 4
 
+  /** Stream cap plus one lookahead byte so truncation past [[errorBodyLimitBytes]] is observable. */
+  val errorBodyStreamLimitBytes: Long = errorBodyLimitBytes.toLong + 1L
+
   /** Cuts at the limit, never between the two halves of a surrogate pair. */
   def truncate(body: String): String =
     if body.length <= errorBodyLimitChars then body

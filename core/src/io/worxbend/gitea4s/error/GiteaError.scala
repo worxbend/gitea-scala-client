@@ -98,4 +98,15 @@ object GiteaError:
   final case class TransportError(cause: Throwable) extends GiteaError:
     // A `Throwable` may have a null or blank message; its class name is more use
     // to a reader than "null" or an empty string.
-    def message: String = Option(cause.getMessage).filter(_.trim.nonEmpty).getOrElse(cause.getClass.getName)
+    def message: String =
+      Option(cause.getMessage).filter(_.trim.nonEmpty) match
+        case Some(msg) => truncateAtSurrogateBoundary(msg)
+        case None      => cause.getClass.getName
+
+    private def truncateAtSurrogateBoundary(text: String): String =
+      if text.length <= maxBodyChars then text
+      else
+        val cut =
+          if Character.isHighSurrogate(text.charAt(maxBodyChars - 1)) then maxBodyChars - 1
+          else maxBodyChars
+        text.substring(0, cut)

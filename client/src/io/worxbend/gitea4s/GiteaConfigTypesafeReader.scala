@@ -3,6 +3,7 @@ package io.worxbend.gitea4s
 import com.typesafe.config.{Config, ConfigException, ConfigValueType}
 import io.worxbend.gitea4s.GiteaConfig.Typesafe
 import io.worxbend.gitea4s.GiteaConfigParsing.*
+import io.worxbend.gitea4s.internal.TimeoutBounds
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
 
@@ -158,8 +159,8 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       case Some(_) => Left(GiteaConfigError.InvalidConfig(key.qualified, requirement.message))
     }
 
-  private val MinDuration: java.time.Duration = java.time.Duration.ofMillis(1L)
-  private val MaxDuration: java.time.Duration = java.time.Duration.ofMillis(Int.MaxValue.toLong)
+  private val MinDuration: java.time.Duration = java.time.Duration.ofMillis(TimeoutBounds.minMillis)
+  private val MaxDuration: java.time.Duration = java.time.Duration.ofMillis(TimeoutBounds.maxMillis)
 
   private def finiteDuration(
       config: Config,

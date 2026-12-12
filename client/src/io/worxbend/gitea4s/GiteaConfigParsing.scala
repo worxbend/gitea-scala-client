@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s
 
+import io.worxbend.gitea4s.internal.TimeoutBounds
 import io.worxbend.gitea4s.internal.http.UriSanitization
 import io.worxbend.gitea4s.model.Auth
 import sttp.model.Uri
@@ -71,7 +72,9 @@ private[gitea4s] object GiteaConfigParsing:
     */
   def positiveFinite(duration: Duration, invalid: GiteaConfigError): Either[GiteaConfigError, FiniteDuration] =
     duration match
-      case finite: FiniteDuration if finite.toMillis >= 1 && finite.toMillis <= Int.MaxValue => Right(finite)
+      case finite: FiniteDuration
+          if finite.toMillis >= TimeoutBounds.minMillis && finite.toMillis <= TimeoutBounds.maxMillis =>
+        Right(finite)
       case _ => Left(invalid)
 
   def parseBaseUrl(raw: String, invalid: GiteaConfigError): Either[GiteaConfigError, Uri] =

@@ -11,7 +11,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StubBody}
 import sttp.model.{Header, StatusCode}
 import zio.test.*
-import zio.{Chunk, Duration, Ref, Task, UIO, ZIO}
+import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
 
 import java.time.Instant
 
@@ -592,6 +592,55 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           request.retryable,
           timeoutMessage(result) == Some(budgetExhausted(Duration.fromMillis(200))),
           attempts == 1
+        )
+      },
+      test("halts retries and reports prior status when a retried attempt exceeds its budget") {
+        val budget = Duration.fromMillis(200)
+        val request = GiteaRequests.currentUser(config)
+
+        for
+          sent <- Ref.make(0)
+          ref <- Ref.make(Chunk.empty[RequestEvent])
+          backend = taskStub.whenAnyRequest.thenRespondF { _ =>
+            sent.getAndUpdate(_ + 1).flatMap { previous =>
+              if previous == 0 then ZIO.succeed(ResponseStub.adjust("", StatusCode.ServiceUnavailable))
+              else ZIO.never
+            }
+          }
+          fiber <- GiteaRequestExecutor(
+            backend,
+            maxRetries = 3,
+            observer = recordingObserver(ref),
+            attemptTimeout = budget
+          ).send(request).either.fork
+          start <- Clock.instant
+          // Wait for attempt 1's jittered retry backoff (80-120 ms), ignoring its 200 ms budget sleep.
+          retryDeadline <- (ZIO.yieldNow *> TestClock.sleeps)
+            .map(_.filter(d => d.isAfter(start) && !d.isAfter(start.plusMillis(150))))
+            .repeatUntil(_.nonEmpty)
+            .map(_.min)
+          _ <- TestClock.setTime(retryDeadline)
+          _ <- awaitCount(sent, 2)
+          _ <- (ZIO.yieldNow *> TestClock.sleeps)
+            .repeatUntil(_.exists(!_.isBefore(retryDeadline.plus(budget))))
+          _ <- TestClock.adjust(budget)
+          result <- fiber.join
+          attempts <- sent.get
+          events <- ref.get
+          event = events.headOption
+          outcomeTimeout = event.map(_.outcome).collect {
+            case RequestOutcome.Failure(GiteaError.TransportError(cause: java.util.concurrent.TimeoutException)) =>
+              cause.getMessage
+          }
+        yield assertTrue(
+          request.retryable,
+          attempts == 2,
+          timeoutMessage(result) == Some(budgetExhausted(budget)),
+          events.size == 1,
+          event.map(_.attempts) == Some(2),
+          event.exists(_.retried),
+          event.flatMap(_.status) == Some(503),
+          outcomeTimeout == Some(budgetExhausted(budget))
         )
       }
     ),

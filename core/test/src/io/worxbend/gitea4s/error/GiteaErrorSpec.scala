@@ -37,6 +37,20 @@ object GiteaErrorSpec extends ZIOSpecDefault:
           GiteaError.TransportError(IOException("")).message == "java.io.IOException",
           GiteaError.TransportError(IOException("  ")).message == "java.io.IOException"
         )
+      },
+      test("TransportError truncates oversized messages at maxBodyChars without splitting surrogate pairs") {
+        val exact = "x" * GiteaError.maxBodyChars
+        val exactSurrogate = ("x" * (GiteaError.maxBodyChars - 2)) + "\uD83D\uDE00"
+        val oversized = "x" * (GiteaError.maxBodyChars + 1)
+        val prefixBeforeSurrogate = "x" * (GiteaError.maxBodyChars - 1)
+        val straddlingSurrogate = prefixBeforeSurrogate + "\uD83D\uDE00tail"
+
+        assertTrue(
+          GiteaError.TransportError(IOException(exact)).message == exact,
+          GiteaError.TransportError(IOException(exactSurrogate)).message == exactSurrogate,
+          GiteaError.TransportError(IOException(oversized)).message == exact,
+          GiteaError.TransportError(IOException(straddlingSurrogate)).message == prefixBeforeSurrogate
+        )
       }
     )
 

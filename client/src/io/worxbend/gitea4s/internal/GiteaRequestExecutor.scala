@@ -25,7 +25,7 @@ import java.util.concurrent.TimeoutException
   *
   * Build one from a configuration with [[GiteaRequestExecutor.fromConfig]].
   */
-final class GiteaRequestExecutor(
+private[gitea4s] final class GiteaRequestExecutor(
     backend: Backend[Task],
     maxRetries: Int,
     observer: GiteaObserver = GiteaObserver.noop,
@@ -209,7 +209,7 @@ final class GiteaRequestExecutor(
     else if delay.compareTo(GiteaRequestExecutor.maxRateLimitWait) > 0 then GiteaRequestExecutor.maxRateLimitWait
     else delay
 
-object GiteaRequestExecutor:
+private[gitea4s] object GiteaRequestExecutor:
   /** The executor a client built from `config` uses: its retry budget and
     * observer, and the default attempt timeout.
     */

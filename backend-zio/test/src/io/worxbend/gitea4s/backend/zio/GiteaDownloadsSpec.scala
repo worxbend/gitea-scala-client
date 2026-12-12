@@ -3,6 +3,7 @@ package io.worxbend.gitea4s.backend.zio
 import io.worxbend.gitea4s.{CredentialHeaders, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.{ContentsParams, GiteaRequests}
+import io.worxbend.gitea4s.internal.http.ErrorBodyTruncation
 import io.worxbend.gitea4s.model.Auth
 import sttp.capabilities.Effect
 import sttp.capabilities.zio.ZioStreams
@@ -11,7 +12,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StreamBackendStub}
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.monad.MonadError
-import zio.{Chunk, Clock, Promise, Ref, Task, ZIO, durationInt}
+import zio.{Chunk, Clock, Duration, Promise, Ref, Task, ZIO, durationInt}
 import zio.stream.ZStream
 import zio.test.*
 
@@ -27,6 +28,15 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
 
   private val awaitPendingSleep: ZIO[Any, Nothing, Unit] =
     (ZIO.yieldNow *> TestClock.sleeps).repeatUntil(_.nonEmpty).unit
+
+  private def awaitSleepsAndAdjust(step: Duration, stallBudget: Duration): ZIO[Any, Nothing, Unit] =
+    Clock.instant.flatMap { now =>
+      val stepDeadline = now.plus(step)
+      val stallDeadline = now.plus(stallBudget)
+      (ZIO.yieldNow *> TestClock.sleeps)
+        .repeatUntil(sleeps => sleeps.contains(stepDeadline) && sleeps.contains(stallDeadline)) *>
+        TestClock.adjust(step)
+    }
 
   private def streamStub: StreamBackendStub[Task, ZioStreams]#WhenRequest =
     StreamBackendStub[Task, ZioStreams](new RIOMonadAsyncError[Any]).whenAnyRequest
@@ -230,6 +240,67 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           result <- fiber.join
         yield assertTrue(result == Right(firstChunk ++ secondChunk ++ thirdChunk))
       },
+      test("succeeds when the first chunk arrives asynchronously before the stall timeout") {
+        val stallBudget = 200.millis
+        val firstDelay = 100.millis
+        val firstChunk = Chunk[Byte](1, 2)
+        val secondChunk = Chunk[Byte](3, 4)
+        val body: ZStream[Any, Throwable, Byte] =
+          ZStream.fromZIO(ZIO.sleep(firstDelay).as(firstChunk)).flatMap(ZStream.fromChunk) ++
+            ZStream.fromChunk(secondChunk)
+
+        for
+          fiber <- ZioGiteaDownloads
+            .withStallTimeout(config, stubBackend(body), stallBudget)
+            .rawFile("alice", "api", "README.md")
+            .runCollect
+            .either
+            .fork
+          _ <- awaitSleepsAndAdjust(firstDelay, stallBudget)
+          result <- fiber.join
+        yield assertTrue(result == Right(firstChunk ++ secondChunk))
+      },
+      test("returns an empty chunk when an async first pull finishes empty before the stall timeout") {
+        val stallBudget = 200.millis
+        val firstDelay = 100.millis
+        val body: ZStream[Any, Throwable, Byte] = ZStream.fromZIO(ZIO.sleep(firstDelay)).drain
+
+        for
+          fiber <- ZioGiteaDownloads
+            .withStallTimeout(config, stubBackend(body), stallBudget)
+            .rawFile("alice", "api", "README.md")
+            .runCollect
+            .either
+            .fork
+          _ <- awaitSleepsAndAdjust(firstDelay, stallBudget)
+          result <- fiber.join
+        yield assertTrue(result == Right(Chunk.empty))
+      },
+      test("surfaces TransportError and releases body when an async first pull fails before the stall timeout") {
+        val stallBudget = 200.millis
+        val firstDelay = 100.millis
+        val ioException = new java.io.IOException("async first pull failed")
+
+        for
+          released <- Ref.make(false)
+          body = ZStream
+            .acquireReleaseWith(ZIO.unit)(_ => released.set(true))
+            .flatMap(_ =>
+              ZStream
+                .fromZIO(ZIO.sleep(firstDelay) *> ZIO.fail(ioException))
+                .flatMap(_ => ZStream.fromChunk(Chunk.empty[Byte]))
+            )
+          fiber <- ZioGiteaDownloads
+            .withStallTimeout(config, stubBackend(body), stallBudget)
+            .rawFile("alice", "api", "README.md")
+            .runCollect
+            .either
+            .fork
+          _ <- awaitSleepsAndAdjust(firstDelay, stallBudget)
+          result <- fiber.join
+          wasReleased <- released.get
+        yield assertTrue(result == Left(GiteaError.TransportError(ioException)), wasReleased)
+      },
       test("maps a non-2xx download response to a typed GiteaError") {
         val errorBody = """{"message":"repository does not exist"}"""
         val backend = stubBackend(utf8Body(errorBody), StatusCode.NotFound)
@@ -292,6 +363,45 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .runCollect
           .either
           .map(result => assertTrue(result == Left(GiteaError.ServerError(500, "x" * GiteaError.maxBodyChars))))
+      },
+      test("reads one lookahead byte on streaming error bodies so UTF-8 truncation does not split characters") {
+        val utf8Char = Chunk.fromArray("\u20AC".getBytes(StandardCharsets.UTF_8))
+        val straddlingPrefix = Chunk.fill(ErrorBodyTruncation.errorBodyLimitBytes - 2)('a'.toByte)
+        val exactEofBody =
+          Chunk.fill(ErrorBodyTruncation.errorBodyLimitBytes - utf8Char.length)('a'.toByte) ++ utf8Char
+        val trailing = Chunk.fromArray("trailing".getBytes(StandardCharsets.UTF_8))
+
+        for
+          pulledLookahead <- Ref.make(false)
+          pulledTrailing <- Ref.make(false)
+          straddlingStream: ZStream[Any, Throwable, Byte] =
+            ZStream.fromChunk(straddlingPrefix ++ utf8Char.take(2)) ++
+              ZStream.fromZIO(pulledLookahead.set(true)).drain ++
+              ZStream.fromChunk(utf8Char.drop(2)) ++
+              ZStream.fromZIO(pulledTrailing.set(true)).drain ++
+              ZStream.fromChunk(trailing)
+          straddlingResult <- ZioGiteaDownloads(config, stubBackend(straddlingStream, StatusCode.InternalServerError))
+            .rawFile("alice", "api", "README.md")
+            .runCollect
+            .either
+          exactEofResult <- ZioGiteaDownloads(
+            config,
+            stubBackend(ZStream.fromChunk(exactEofBody), StatusCode.InternalServerError)
+          )
+            .rawFile("alice", "api", "README.md")
+            .runCollect
+            .either
+          lookaheadRead <- pulledLookahead.get
+          trailingRead <- pulledTrailing.get
+        yield
+          val straddlingBody = straddlingResult.left.toOption.collect { case GiteaError.ServerError(500, b) => b }
+          val exactEofText = exactEofResult.left.toOption.collect { case GiteaError.ServerError(500, b) => b }
+          assertTrue(
+            lookaheadRead,
+            !trailingRead,
+            straddlingBody.exists(b => !b.contains('\uFFFD') && b == "a" * GiteaError.maxBodyChars),
+            exactEofText.exists(b => !b.contains('\uFFFD') && b == "a" * GiteaError.maxBodyChars)
+          )
       },
       test("sends nothing until the stream runs") {
         for

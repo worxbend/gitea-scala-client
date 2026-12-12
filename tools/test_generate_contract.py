@@ -285,6 +285,35 @@ class GenerateContractValidationTest(unittest.TestCase):
         self.assertEqual(gen.doc_text("  hello\n\tworld  "), "hello world")
         self.assertEqual(gen.doc_text("keep /* inside */ safe"), "keep /&#42; inside *&#47; safe")
 
+    def test_doc_comment_filters_empty_paragraphs(self) -> None:
+        self.assertEqual(gen.doc_comment("First.\n\n\n\nSecond.", 0), "/** First.\n  *\n  * Second.\n  */\n")
+        self.assertEqual(gen.doc_comment("\n\nFirst.\n\n   \n\n", 2), "  /** First. */\n")
+        self.assertEqual(gen.doc_comment("   \n\n\t", 0), "/**  */\n")
+
+    def test_property_doc_strips_whitespace_only_descriptions(self) -> None:
+        self.assertEqual(gen.property_doc({"description": "   \n\t  "}), "")
+        self.assertEqual(gen.property_doc({"description": "  first\nline  "}), "first line")
+        self.assertEqual(
+            gen.property_doc({"description": "   \n ", "enum": ["a", "b"]}),
+            "Allowed values: `a`, `b`.",
+        )
+
+        ctx = make_context(
+            definitions={
+                "Item": {
+                    "type": "object",
+                    "description": "Item model",
+                    "properties": {
+                        "blank_field": {"type": "string", "description": "   \n\t "},
+                        "real_field": {"type": "string", "description": "  real\n\tdoc  "},
+                    },
+                }
+            }
+        )
+        rendered = gen.model_doc(ctx, "Item", ctx.definitions["Item"])
+        self.assertNotIn("@param blankField", rendered)
+        self.assertIn("@param realField real doc", rendered)
+
     def test_camel_name_normalizes_separators(self) -> None:
         self.assertEqual(gen.camel_name("subject-type"), "subjectType")
         self.assertEqual(gen.camel_name("avatar_url"), "avatarUrl")
@@ -574,7 +603,7 @@ class GenerateContractValidationTest(unittest.TestCase):
                 responses={
                     "200": {
                         "description": "ok",
-                        "schema": {"type": "string", "enum": ["Chunk BackendStub"]},
+                        "schema": {"type": "string", "enum": ["Chunk BackendStub fixture[String]"]},
                     },
                 },
             )
@@ -585,6 +614,35 @@ class GenerateContractValidationTest(unittest.TestCase):
             source = wire_file.read_text(encoding="utf-8")
             self.assertNotIn("import zio.Chunk", source)
             self.assertNotIn("import sttp.client4.testing.{BackendStub, ResponseStub}", source)
+            self.assertNotIn("private def fixture", source)
+
+    def test_sample_argument_handles_number_and_typed_array_items(self) -> None:
+        self.assertEqual(
+            gen.sample_argument("numOp", {"name": "weight", "in": "query", "type": "number"}),
+            ("3.5", ["3.5"]),
+        )
+        self.assertEqual(
+            gen.sample_argument("numSchemaOp", {"name": "weight", "in": "query", "schema": {"type": "number"}}),
+            ("3.5", ["3.5"]),
+        )
+        cases = [
+            ("string", {"type": "string"}, 'List("example")', ["example"]),
+            ("int32", {"type": "integer"}, "List(11)", ["11"]),
+            ("int64", {"type": "integer", "format": "int64"}, "List(11L)", ["11"]),
+            ("number", {"type": "number"}, "List(3.5)", ["3.5"]),
+            ("boolean", {"type": "boolean"}, "List(true)", ["true"]),
+            (
+                "date-time",
+                {"type": "string", "format": "date-time"},
+                f'List(java.time.Instant.parse("{gen.SAMPLE_INSTANT}"))',
+                [gen.SAMPLE_INSTANT],
+            ),
+            ("empty-items", {}, 'List("example")', ["example"]),
+        ]
+        for label, items, expected_literal, expected_wire in cases:
+            with self.subTest(items=label):
+                param = {"name": "values", "in": "query", "type": "array", "items": items}
+                self.assertEqual(gen.sample_argument("arrOp", param), (expected_literal, expected_wire))
 
     def test_secret_fixture_non_record_shapes(self) -> None:
         ctx = make_context(
@@ -603,6 +661,130 @@ class GenerateContractValidationTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "cannot build secret fixture"):
             gen.secret_fixture(ctx, "SecretInt", ctx.definitions["SecretInt"])
+
+    def _assert_run_fails_before_writing(
+        self,
+        spec: dict,
+        message_pattern: str,
+        extra_patches: dict[str, object] | None = None,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_minimal_workspace(root, spec)
+            sentinel = root / "docs/keep.txt"
+            sentinel.parent.mkdir(parents=True, exist_ok=True)
+            sentinel.write_text("unchanged", encoding="utf-8")
+            ctx = gen.ContractContext.load(root)
+            patches: dict[str, object] = {
+                "SENSITIVE_FIELD_NAMES": set(),
+                "SENSITIVE_MODEL_FIELDS": {("RunnerRegistrationToken", "token")},
+                "NOT_SENSITIVE_FIELDS": {},
+                "SENSITIVE_ALIAS_MODELS": set(),
+                "QUERY_ENUMS": {},
+                "OPERATION_OVERRIDES": {},
+                "RUNNER_TOKEN_COMPANIONS": {},
+                "EXCEPTIONAL_OPERATIONS": {},
+                "CLIENT_NAMESPACES": {"Catalog"},
+                "EXPECTED_GENERATED_OPERATIONS": 1,
+                **(extra_patches or {}),
+            }
+            with patch.multiple(gen, **patches):
+                with self.assertRaisesRegex(ValueError, message_pattern):
+                    gen.run(ctx)
+
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "unchanged")
+            self.assertFalse((root / "core").exists())
+            self.assertFalse((root / "docs/contract-operations.md").exists())
+            self.assertFalse((root / "docs/contract-models.md").exists())
+
+    def test_validate_rejects_bad_operation_overrides_keys_and_types_before_writing(self) -> None:
+        bad_overrides = [
+            ("unknown", {"getCatalog": {"unknown_key": True}}, "unknown OPERATION_OVERRIDES keys"),
+            ("result", {"getCatalog": {"result": ("String",)}}, "override 'result' must be"),
+            ("accept", {"getCatalog": {"accept": 123}}, "override 'accept' must be str"),
+            ("expected_accept", {"getCatalog": {"expected_accept": 123}}, "override 'expected_accept' must be str"),
+            ("fixture", {"getCatalog": {"fixture": 123}}, "override 'fixture' must be str"),
+            ("expected", {"getCatalog": {"expected": 123}}, "override 'expected' must be str"),
+            ("binary", {"getCatalog": {"binary": "yes"}}, "override 'binary' must be bool"),
+            ("raw_body", {"getCatalog": {"raw_body": "yes"}}, "override 'raw_body' must be bool"),
+        ]
+        for label, overrides, pattern in bad_overrides:
+            with self.subTest(override=label):
+                self._assert_run_fails_before_writing(
+                    minimal_valid_spec(),
+                    pattern,
+                    {"OPERATION_OVERRIDES": overrides},
+                )
+
+    def test_validate_rejects_unsupported_sensitive_non_record_before_writing(self) -> None:
+        for bad_name, bad_schema in (
+            ("SecretInt", {"type": "integer"}),
+            ("SecretInstant", {"type": "string", "format": "date-time"}),
+        ):
+            with self.subTest(definition=bad_name):
+                spec = minimal_valid_spec()
+                spec["definitions"][bad_name] = bad_schema
+                self._assert_run_fails_before_writing(
+                    spec,
+                    "cannot build secret fixture",
+                    {"SENSITIVE_ALIAS_MODELS": {bad_name}},
+                )
+
+    def test_validate_rejects_missing_and_non_record_legacy_models_before_writing(self) -> None:
+        missing_spec = minimal_valid_spec()
+        del missing_spec["definitions"]["PRBranchInfo"]
+        self._assert_run_fails_before_writing(missing_spec, "missing legacy contract models.*PRBranchInfo")
+
+        non_record_spec = minimal_valid_spec()
+        non_record_spec["definitions"]["Team"] = {"type": "string"}
+        self._assert_run_fails_before_writing(non_record_spec, "legacy contract models must be record schemas.*Team")
+
+    def test_validate_rejects_undefined_required_fields_before_writing(self) -> None:
+        spec = minimal_valid_spec()
+        spec["definitions"]["BrokenRequired"] = {
+            "type": "object",
+            "required": ["missingField"],
+            "properties": {"id": {"type": "integer"}},
+        }
+        self._assert_run_fails_before_writing(spec, "BrokenRequired: required fields not declared in properties")
+
+    def test_read_handwritten_operation_ids_ignores_scala_comments_and_preserves_strings(self) -> None:
+        scala_source = '''
+package io.worxbend.gitea4s.http
+
+object GiteaEndpoints:
+  // val skippedLineNamed = GiteaEndpoint(operationId = "lineNamedOp")
+  // val skippedLinePos = GiteaEndpoint("GET", "/line", "linePosOp", Nil, "ok")
+  /*
+    val skippedBlockNamed = GiteaEndpoint(operationId = "blockNamedOp")
+    val skippedBlockPos = GiteaEndpoint("POST", "/block", "blockPosOp", Nil, "ok")
+    /* nested block comment still ignored: operationId = "nestedBlockOp" */
+    GiteaEndpoint("DELETE", "/nested", "nestedBlockPosOp", Nil, "ok")
+  */
+  val activePos: GiteaEndpoint = GiteaEndpoint("GET", "/repos/{owner}/a//b", "activePosOp", Nil, "ok") // operationId = "trailingCommentOp"
+  val activeNamed: GiteaEndpoint = GiteaEndpoint(
+    method = "POST",
+    path = "/items",
+    operationId = /* inline comment */ "activeNamedOp",
+    parameters = Nil,
+    response = "ok"
+  )
+  val activeCopy: GiteaEndpoint = activeNamed.copy(method = "DELETE", operationId = "activeCopyOp")
+  val quoteChar: Char = '"'
+  val singleQuotedWithEscapes: String = "escaped \\" // still in string /* not comment */"
+  val tripleQuotedWithMarkers: String = """
+    /* not an unclosed block comment
+    // not a line comment
+  """
+  val afterStrings: GiteaEndpoint = GiteaEndpoint("PUT", "/after", "afterStringsOp", Nil, "ok")
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            endpoints_file = Path(tmp) / "GiteaEndpoints.scala"
+            endpoints_file.write_text(scala_source, encoding="utf-8")
+            self.assertEqual(
+                gen.read_handwritten_operation_ids(endpoints_file),
+                frozenset({"activePosOp", "activeNamedOp", "activeCopyOp", "afterStringsOp"}),
+            )
 
 
 if __name__ == "__main__":

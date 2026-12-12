@@ -9,6 +9,7 @@ import io.worxbend.gitea4s.http.{
   GiteaRequests,
   GiteaResponseMapper
 }
+import io.worxbend.gitea4s.internal.http.ErrorBodyTruncation
 import sttp.capabilities.zio.ZioStreams
 import sttp.client4.*
 import sttp.model.HeaderNames
@@ -159,7 +160,7 @@ final class ZioGiteaDownloads private (
   ): ZStream[Any, GiteaError, Byte] =
     ZStream.fromZIO(
       errorBody
-        .take(GiteaResponseMapper.errorBodyLimitBytes)
+        .take(ErrorBodyTruncation.errorBodyStreamLimitBytes)
         .runCollect
         .flatMap { bytes =>
           Clock.instant.flatMap(now =>

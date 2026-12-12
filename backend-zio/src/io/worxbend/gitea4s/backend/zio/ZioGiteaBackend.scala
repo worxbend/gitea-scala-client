@@ -1,13 +1,16 @@
 package io.worxbend.gitea4s.backend.zio
 
+import io.worxbend.gitea4s.internal.TimeoutBounds
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import sttp.capabilities.zio.ZioStreams
-import sttp.client4.WebSocketStreamBackend
 import sttp.client4.httpclient.zio.HttpClientZioBackend
+import sttp.client4.{BackendOptions, WebSocketStreamBackend}
 import sttp.model.Uri
-import zio.{IO, Tag, Task, UIO, ZIO, ZLayer}
+import zio.{Executor, IO, Scope, Tag, Task, UIO, ZIO, ZLayer}
 
 import java.net.http.HttpClient
+import java.net.{Authenticator, PasswordAuthentication}
+import java.time.Duration
 
 /** ZIO layers for a [[GiteaClient]] and [[GiteaDownloads]] over the JDK
   * `java.net.http.HttpClient`.
@@ -99,14 +102,9 @@ object ZioGiteaBackend:
 
   /** Ensures `config.timeout` is a positive whole-millisecond value the JDK client will not reject as `PT0S`. */
   private def requireValidTimeout(config: GiteaConfig): IO[IllegalArgumentException, Unit] =
-    val millis = config.timeout.toMillis
-    if millis >= 1L && millis <= Int.MaxValue.toLong then ZIO.unit
-    else
-      ZIO.fail(
-        new IllegalArgumentException(
-          s"Invalid config.timeout (${config.timeout}): must be between 1ms and ${Int.MaxValue}ms"
-        )
-      )
+    TimeoutBounds.validTimeoutMillis(config) match
+      case Right(_)  => ZIO.unit
+      case Left(msg) => ZIO.fail(new IllegalArgumentException(msg))
 
   /** Dies unless the client leaves redirects to gitea4s, which strips credentials across origins. */
   private def requireNoClientRedirects(httpClient: HttpClient): UIO[Unit] =
@@ -128,6 +126,39 @@ object ZioGiteaBackend:
       for
         config <- ZIO.service[GiteaConfig]
         _ <- requireValidTimeout(config)
-        backend <- HttpClientZioBackend.scoped()
-      yield build(config, backend)
+        client <- acquireOwnedClient
+      yield build(config, HttpClientZioBackend.usingClient(client))
     }
+
+  /** Acquires a JDK `HttpClient` on ZIO's runtime executor and shuts down only the client on scope close. */
+  private def acquireOwnedClient: ZIO[Scope, Throwable, HttpClient] =
+    for
+      executor <- ZIO.executor
+      client <- ZIO.acquireRelease(ZIO.attempt(buildOwnedClient(executor)))(closeOwnedClient)
+    yield client
+
+  /** Mirrors sttp's `HttpClientBackend.defaultClient` (`private[client4]`) while retaining `HttpClient` ownership. */
+  private def buildOwnedClient(executor: Executor): HttpClient =
+    val base = HttpClient
+      .newBuilder()
+      .followRedirects(HttpClient.Redirect.NEVER)
+      .connectTimeout(Duration.ofMillis(BackendOptions.Default.connectionTimeout.toMillis))
+      .executor(executor.asJava)
+    val withProxy = BackendOptions.Default.proxy.fold(base) { proxy =>
+      val proxyConfigured = base.proxy(proxy.asJavaProxySelector)
+      proxy.auth.fold(proxyConfigured)(auth => proxyConfigured.authenticator(proxyAuthenticator(auth)))
+    }
+    withProxy.build()
+
+  private def proxyAuthenticator(auth: BackendOptions.ProxyAuth): Authenticator =
+    new Authenticator:
+      override def getPasswordAuthentication: PasswordAuthentication =
+        if getRequestorType == Authenticator.RequestorType.PROXY then
+          new PasswordAuthentication(auth.username, auth.password.toCharArray)
+        else null
+
+  private def closeOwnedClient(client: HttpClient): UIO[Unit] =
+    ZIO.attemptBlocking {
+      client.shutdownNow()
+      client.close()
+    }.orDie

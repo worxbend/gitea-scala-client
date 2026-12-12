@@ -1,5 +1,6 @@
 package io.worxbend.gitea4s.backend.okhttp
 
+import io.worxbend.gitea4s.internal.TimeoutBounds
 import io.worxbend.gitea4s.{GiteaClient, GiteaConfig}
 import okhttp3.{Authenticator, Credentials, OkHttpClient, Request as OkHttpRequest, Response as OkHttpResponse, Route}
 import sttp.capabilities.Effect
@@ -245,12 +246,9 @@ object OkHttpGiteaBackend:
 
   /** Ensures `config.timeout` is a positive whole-millisecond value OkHttp will not treat as infinite (`0`). */
   private def validatedReadTimeoutMillis(config: GiteaConfig): Long =
-    val millis = config.timeout.toMillis
-    if millis < 1L || millis > Int.MaxValue.toLong then
-      throw new IllegalStateException(
-        s"Invalid config.timeout (${config.timeout}): must be between 1ms and ${Int.MaxValue}ms"
-      )
-    else millis
+    TimeoutBounds.validTimeoutMillis(config) match
+      case Right(millis) => millis
+      case Left(msg)     => throw new IllegalStateException(msg)
 
   /** A ceiling on one whole OkHttp call, which OkHttp does not set by default.
     *

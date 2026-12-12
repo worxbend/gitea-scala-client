@@ -153,6 +153,35 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           config <- GiteaConfig.fromEnvironment
         yield assertTrue(config.baseUrl == uri"https://gitea.example/root", config.auth == Auth.Token("token-secret"))
       },
+      test("fails hermetically in fromEnvironment when GITEA_URL is absent or an env setting is invalid") {
+        val secret = "ghp_env_failure_secret"
+        for
+          _ <- TestSystem.clearEnv(GiteaConfig.Env.url)
+          missing <- GiteaConfig.fromEnvironment.either
+          _ <- TestSystem.putEnv(GiteaConfig.Env.url, "https://gitea.example/root")
+          _ <- TestSystem.putEnv(GiteaConfig.Env.token, secret)
+          _ <- TestSystem.putEnv(GiteaConfig.Env.pageSize, "0")
+          invalid <- GiteaConfig.fromEnvironment.either
+        yield assertTrue(
+          missing == Left(GiteaConfigError.MissingRequiredEnv(GiteaConfig.Env.url)),
+          invalid == Left(GiteaConfigError.InvalidEnv(GiteaConfig.Env.pageSize, "must be a positive integer")),
+          !failureText(invalid).contains(secret)
+        )
+      },
+      test("loads and fails hermetically through environmentLayer") {
+        for
+          _ <- TestSystem.putEnv(GiteaConfig.Env.url, "https://gitea.example/root")
+          _ <- TestSystem.putEnv(GiteaConfig.Env.token, "token-secret")
+          loaded <- ZIO.service[GiteaConfig].provideLayer(GiteaConfig.environmentLayer)
+          _ <- TestSystem.clearEnv(GiteaConfig.Env.url)
+          _ <- TestSystem.clearEnv(GiteaConfig.Env.token)
+          failed <- ZIO.service[GiteaConfig].provideLayer(GiteaConfig.environmentLayer).either
+        yield assertTrue(
+          loaded.baseUrl == uri"https://gitea.example/root",
+          loaded.auth == Auth.Token("token-secret"),
+          failed == Left(GiteaConfigError.MissingRequiredEnv(GiteaConfig.Env.url))
+        )
+      },
       test("loads token auth and non-secret settings from Typesafe config") {
         val result =
           GiteaConfig.fromTypesafeString(
@@ -765,6 +794,40 @@ object GiteaConfigSpec extends ZIOSpecDefault:
 
         assertTrue(parsed.isRight, parsed == GiteaConfig.fromTypesafeString(hocon))
       },
+      test("loads and fails through layerFromTypesafeConfig") {
+        val defaultPathConfig = ConfigFactory.parseString(
+          """gitea4s {
+            |  url = "https://gitea.example/root"
+            |  token = "token-secret"
+            |}""".stripMargin
+        )
+        val customPathConfig = ConfigFactory.parseString(
+          """app.gitea {
+            |  url = "https://gitea.example/root"
+            |  token = "token-secret"
+            |}""".stripMargin
+        )
+        val missingSection = ConfigFactory.parseString("""other.url = "https://gitea.example/root"""")
+
+        for
+          defaultLoaded <- ZIO.service[GiteaConfig].provideLayer(GiteaConfig.layerFromTypesafeConfig(defaultPathConfig))
+          customLoaded <- ZIO
+            .service[GiteaConfig]
+            .provideLayer(GiteaConfig.layerFromTypesafeConfig(customPathConfig, "app.gitea"))
+          failed <- ZIO.service[GiteaConfig].provideLayer(GiteaConfig.layerFromTypesafeConfig(missingSection)).either
+        yield assertTrue(
+          defaultLoaded.baseUrl == uri"https://gitea.example/root",
+          defaultLoaded.auth == Auth.Token("token-secret"),
+          customLoaded.baseUrl == uri"https://gitea.example/root",
+          customLoaded.auth == Auth.Token("token-secret"),
+          failed == Left(GiteaConfigError.MissingRequiredConfig(GiteaConfig.Typesafe.root))
+        )
+      },
+      test("typesafeLayer fails with MissingRequiredConfig when default config lacks gitea4s") {
+        ZIO.service[GiteaConfig].provideLayer(GiteaConfig.typesafeLayer).either.map { result =>
+          assertTrue(result == Left(GiteaConfigError.MissingRequiredConfig(GiteaConfig.Typesafe.root)))
+        }
+      },
       test("does not leak literal secret pieces from unresolved ConfigConcatenation or ConfigDelayedMerge") {
         val concatToken = ConfigFactory.parseString(
           """gitea4s { url = "https://gitea.example", token = "ghp_secret"${UNSET} }"""
@@ -821,6 +884,29 @@ object GiteaConfigSpec extends ZIOSpecDefault:
             !err.message.contains(secret) &&
             !err.toString.contains(secret)
           case _ => false
+        })
+      },
+      test("does not leak secret literals when optionalString hits WrongType on object or array values") {
+        val cases = List(
+          ("gitea4s.token", "ghp_OBJ_SECRET", """token = { value = "ghp_OBJ_SECRET" }"""),
+          ("gitea4s.token", "ghp_ARR_SECRET", """token = ["ghp_ARR_SECRET"]"""),
+          ("gitea4s.password", "pw_OBJ_SECRET", """username = "octo", password = { value = "pw_OBJ_SECRET" }"""),
+          ("gitea4s.password", "pw_ARR_SECRET", """username = "octo", password = ["pw_ARR_SECRET"]"""),
+          ("gitea4s.otp", "otp_OBJ_SECRET", """otp = { value = "otp_OBJ_SECRET" }"""),
+          ("gitea4s.otp", "otp_ARR_SECRET", """otp = ["otp_ARR_SECRET"]""")
+        )
+
+        assertTrue(cases.forall { case (expectedPath, secret, fieldHocon) =>
+          val result = GiteaConfig.fromTypesafeString(
+            s"""gitea4s { url = "https://gitea.example", $fieldHocon }"""
+          )
+          result match
+            case Left(err @ GiteaConfigError.InvalidConfig(path, reason)) =>
+              path == expectedPath &&
+              reason.contains("has the wrong type") &&
+              !err.message.contains(secret) &&
+              !err.toString.contains(secret)
+            case _ => false
         })
       },
       test("safeMessage falls back to the exception class name when the message is blank") {
