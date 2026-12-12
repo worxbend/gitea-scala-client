@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.CurrentAccessToken
 import zio.IO
 
-/** Operations on the token currently authenticating the client.
+/** Operations on the token currently authenticating the client, reached through `client.tokens`.
   *
   * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
   * non-success status, on a transport failure or timeout, and on a body that does not decode.

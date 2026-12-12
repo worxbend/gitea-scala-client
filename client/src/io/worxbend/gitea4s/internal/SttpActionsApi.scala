@@ -14,6 +14,7 @@ private[gitea4s] final class SttpActionsApi(
     with generated.LiveActionsOperations:
   override def downloadArtifact(owner: String, repo: String, artifactId: String): IO[GiteaError, Chunk[Byte]] =
     executor.send(GiteaRequests.downloadArtifact(config, owner, repo, artifactId))
+
   override def workflowRuns(
       owner: String,
       repo: String,

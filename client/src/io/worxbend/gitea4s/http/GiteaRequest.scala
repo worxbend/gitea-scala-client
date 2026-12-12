@@ -68,3 +68,7 @@ object GiteaRequest:
 
     def decode(response: Response[B]): Either[GiteaError, A] =
       decodeResponse(response)
+
+    override def copy(retryable: Boolean = this.retryable): GiteaRequest[A] =
+      if retryable == this.retryable then this
+      else new Impl(endpoint, request, decodeResponse, retryable)

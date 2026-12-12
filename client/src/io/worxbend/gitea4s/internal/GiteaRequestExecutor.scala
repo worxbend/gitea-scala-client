@@ -107,21 +107,19 @@ final class GiteaRequestExecutor(
     yield value
 
   /** The observer runs disconnected under `observerBudget` so a slow or
-    * blocked callback cannot delay the result. `catchAllDefect` covers an
-    * observer that dies; the budget covers one that never finishes, such as
-    * an offer to a full `Queue`. `disconnect` puts the callback on its own
-    * fiber so the timeout can interrupt it rather than wait for the next yield.
-    * Observer defects are swallowed: telemetry must not change the result, while
-    * external interruption of the caller still propagates. `suspendSucceed`
-    * turns an observer that throws while building its effect into a defect the
-    * same `catchAllDefect` swallows.
+    * blocked callback cannot delay the result. `catchAllCause` inside the
+    * disconnected child fiber swallows observer defects and self-interruption
+    * so a faulty observer cannot alter or cancel the caller's result, while
+    * external interruption of the caller still interrupts `.disconnect`
+    * immediately. `suspendSucceed` turns an observer that throws while
+    * building its effect into a defect caught by the same `catchAllCause`.
     */
   private def notifyObserver(event: RequestEvent): UIO[Unit] =
     ZIO
       .suspendSucceed(observer.onComplete(event))
+      .catchAllCause(_ => ZIO.unit)
       .disconnect
       .timeout(GiteaRequestExecutor.observerBudget)
-      .catchAllDefect(_ => ZIO.unit)
       .unit
 
   private def sendWithRetries[A](

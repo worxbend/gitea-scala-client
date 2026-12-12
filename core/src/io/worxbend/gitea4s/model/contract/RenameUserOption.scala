@@ -5,8 +5,7 @@ import zio.json.*
 
 /** RenameUserOption options when renaming a user
   *
-  * Required on the wire: `newUsername`. Construct with named arguments; optional fields default to `None` and are
-  * omitted from the JSON.
+  * Required on the wire: `newUsername`.
   *
   * @param newUsername New username for this user. This name cannot be in use yet by any other user.
   */

@@ -600,6 +600,13 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- observerStarted.await
           exit <- fiber.interrupt
         yield assertTrue(exit.isInterrupted)
+      },
+      test("a self-interrupting observer cannot cancel the completed request") {
+        val backend = taskStub.whenAnyRequest.thenRespond(ok(user))
+        val selfInterrupting = GiteaObserver.fromFunction(_ => ZIO.interrupt)
+        GiteaRequestExecutor(backend, maxRetries = 0, selfInterrupting)
+          .send(GiteaRequests.currentUser(config))
+          .map(result => assertTrue(result.login.contains("alice")))
       }
     )
   ) @@ TestAspect.timeout(Duration.fromSeconds(60))

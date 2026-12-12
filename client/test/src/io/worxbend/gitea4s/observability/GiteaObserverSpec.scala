@@ -247,7 +247,7 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           rightInvoked <- ranRight.get
         yield assertTrue(exit.isInterrupted, !rightInvoked)
       },
-      test("logging and metrics survive Duration.Infinity and negative duration/attempts without throwing") {
+      test("logging and metrics survive Duration.Infinity, overflow boundary, and negative duration/attempts without throwing") {
         val extremeEvent = RequestEvent(
           endpoint = retriedSuccess.endpoint,
           duration = zio.Duration.Infinity,
@@ -255,10 +255,13 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           status = Some(200),
           attempts = -3
         )
+        val overflowBoundaryEvent = extremeEvent.copy(duration = java.time.Duration.ofSeconds(Long.MaxValue / 1000L, 900_000_000L))
         val negativeEvent = extremeEvent.copy(duration = zio.Duration.fromMillis(-50L))
         for
           _ <- GiteaObserver.logging.onComplete(extremeEvent)
           _ <- GiteaObserver.metrics.onComplete(extremeEvent)
+          _ <- GiteaObserver.logging.onComplete(overflowBoundaryEvent)
+          _ <- GiteaObserver.metrics.onComplete(overflowBoundaryEvent)
           _ <- GiteaObserver.logging.onComplete(negativeEvent)
           _ <- GiteaObserver.metrics.onComplete(negativeEvent)
         yield assertCompletes

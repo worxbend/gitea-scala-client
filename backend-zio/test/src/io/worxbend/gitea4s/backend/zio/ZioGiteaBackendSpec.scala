@@ -166,6 +166,32 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
             )
           }
         }
+      },
+      test("fails with TransportError on a redirect loop for both client and downloads") {
+        withServerAnswering(ServerAnswer.RedirectLoop) { server =>
+          val config = GiteaConfig.default(server.url, Auth.Anonymous)
+          for
+            clientResult <- currentUser(ZioGiteaBackend.configured(config)).either
+            downloadResult <- rawReadme.provideLayer(ZioGiteaBackend.downloadsConfigured(config)).either
+          yield assertTrue(
+            clientResult.left.exists {
+              case GiteaError.TransportError(_: sttp.client4.SttpClientException.TooManyRedirectsException) => true
+              case _                                                                                         => false
+            },
+            downloadResult.left.exists {
+              case GiteaError.TransportError(_: sttp.client4.SttpClientException.TooManyRedirectsException) => true
+              case _                                                                                         => false
+            }
+          )
+        }
+      },
+      test("downloads preserve error body on a 302 response without a Location header") {
+        withServerAnswering(ServerAnswer.StatusWithBody(302, "missing location")) { server =>
+          val config = GiteaConfig.default(server.url, Auth.Anonymous)
+          rawReadme.provideLayer(ZioGiteaBackend.downloadsConfigured(config)).either.map { result =>
+            assertTrue(result == Left(GiteaError.ServerError(302, "missing location")))
+          }
+        }
       }
     ) @@ TestAspect.timeout(60.seconds)
 
@@ -232,6 +258,8 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
   private enum ServerAnswer:
     case CurrentUser
     case RedirectTo(location: Uri)
+    case RedirectLoop
+    case StatusWithBody(status: Int, body: String)
 
   /** Starts a loopback server on a port picked by the OS that sends `answer` for any path. */
   private def withServerAnswering[E, A](answer: ServerAnswer)(use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
@@ -271,3 +299,13 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
         exchange.getResponseHeaders.set(HeaderNames.Location, location.toString)
         exchange.sendResponseHeaders(302, -1L)
         exchange.close()
+      case ServerAnswer.RedirectLoop =>
+        exchange.getResponseHeaders.set(HeaderNames.Location, "/loop")
+        exchange.sendResponseHeaders(302, -1L)
+        exchange.close()
+      case ServerAnswer.StatusWithBody(status, body) =>
+        val bytes = body.getBytes(StandardCharsets.UTF_8)
+        exchange.sendResponseHeaders(status, bytes.length.toLong)
+        val out = exchange.getResponseBody
+        try out.write(bytes)
+        finally out.close()

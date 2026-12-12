@@ -316,6 +316,8 @@ def required_fields_note(schema: dict) -> str:
     names = [f"`{camel_name(field)}`" for field in required_in_order(schema)]
     if not names:
         return ""
+    if len(names) == len(schema.get("properties", {})):
+        return f"Required on the wire: {', '.join(names)}."
     return (
         f"Required on the wire: {', '.join(names)}. Construct with named arguments; optional fields default to "
         "`None` and are omitted from the JSON."
@@ -418,20 +420,18 @@ def check_redaction_lists() -> None:
     properties = {(name, field) for name, schema in DEFINITIONS.items() for field in schema.get("properties", {})}
     field_names = {field for _, field in properties}
     stale = sorted(SENSITIVE_FIELD_NAMES - field_names)
-    assert not stale, f"SENSITIVE_FIELD_NAMES entries no definition declares: {stale}"
+    require(not stale, f"SENSITIVE_FIELD_NAMES entries no definition declares: {stale}")
     stale_pairs = sorted((SENSITIVE_MODEL_FIELDS | set(NOT_SENSITIVE_FIELDS)) - properties)
-    assert not stale_pairs, f"SENSITIVE_MODEL_FIELDS or NOT_SENSITIVE_FIELDS pairs the spec lacks: {stale_pairs}"
+    require(not stale_pairs, f"SENSITIVE_MODEL_FIELDS or NOT_SENSITIVE_FIELDS pairs the spec lacks: {stale_pairs}")
     stale_models = sorted(SENSITIVE_ALIAS_MODELS - set(DEFINITIONS))
-    assert not stale_models, f"SENSITIVE_ALIAS_MODELS names that are not definitions: {stale_models}"
+    require(not stale_models, f"SENSITIVE_ALIAS_MODELS names that are not definitions: {stale_models}")
     unclassified = sorted(
         (name, field) for name, field in properties
         if SECRET_LOOKING_FIELD.search(field)
         and field not in sensitive_fields(name, DEFINITIONS[name])
         and (name, field) not in NOT_SENSITIVE_FIELDS
     )
-    assert not unclassified, (
-        f"secret-looking fields neither redacted nor in NOT_SENSITIVE_FIELDS: {unclassified}"
-    )
+    require(not unclassified, f"secret-looking fields neither redacted nor in NOT_SENSITIVE_FIELDS: {unclassified}")
 
 
 def redacted_to_string(name: str) -> str:
@@ -470,7 +470,7 @@ def check_model_fields(name: str, schema: dict) -> None:
     clashes = identifier_clashes(
         ((identifier(field), field) for field in schema.get("properties", {})), CASE_CLASS_MEMBERS
     )
-    assert not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}"
+    require(not clashes, f"{name}: field identifiers clash (identifier: wire names): {clashes}")
 
 
 def generate_models() -> None:
@@ -500,9 +500,9 @@ def checked_case_names(enum_name: str, values: list[str]) -> list[str]:
     """The enum case name of each wire value; fails naming the values whose names are invalid or collide."""
     names = [enum_case_name(value) for value in values]
     invalid = [value for value, name in zip(values, names) if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name)]
-    assert not invalid, f"{enum_name}: wire values without a valid case name: {invalid}"
+    require(not invalid, f"{enum_name}: wire values without a valid case name: {invalid}")
     colliding = [value for value, name in zip(values, names) if names.count(name) > 1]
-    assert not colliding, f"{enum_name}: wire values sharing a case name: {colliding}"
+    require(not colliding, f"{enum_name}: wire values sharing a case name: {colliding}")
     return names
 
 
@@ -546,6 +546,7 @@ def query_enum_source(enum_name: str, operation_id: str, key: str) -> list[str]:
         f"  private val byValue: Map[String, {enum_name}] =",
         "    values.iterator.map(entry => entry.value -> entry).toMap",
         "",
+        "  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */",
         f"  def fromString(value: String): Either[String, {enum_name}] =",
         f'    byValue.get(value).toRight(s"Unknown {enum_name}: $value")',
     ]
@@ -852,12 +853,8 @@ def remaining_operations() -> tuple[tuple[str, str, dict], ...]:
 def check_query_collection_format(operation: dict, query: dict) -> None:
     """Fails on an array query parameter query_array cannot send: not `multi`, or required."""
     if query.get("type") == "array":
-        assert query.get("collectionFormat") == "multi", (
-            f"{operation['operationId']}: unsupported collectionFormat for query {query['name']}"
-        )
-        assert not query.get("required"), (
-            f"{operation['operationId']}: required array query {query['name']} is unsupported (query_array expects an Option)"
-        )
+        require(query.get("collectionFormat") == "multi", f"{operation['operationId']}: unsupported collectionFormat for query {query['name']}")
+        require(not query.get("required"), f"{operation['operationId']}: required array query {query['name']} is unsupported (query_array expects an Option)")
 
 
 def check_generated_dirs() -> None:
@@ -877,7 +874,7 @@ def check_generated_dirs() -> None:
     }
     for (directory, pattern), allowed in expected.items():
         unexpected = {path.name for path in directory.glob(pattern)} - allowed
-        assert not unexpected, f"unexpected Scala files in {directory}: {sorted(unexpected)}"
+        require(not unexpected, f"unexpected Scala files in {directory}: {sorted(unexpected)}")
 
 
 def group_for(path: str) -> str:
@@ -903,7 +900,7 @@ def group_for(path: str) -> str:
 
 def client_accessor(group: str) -> str:
     """The `GiteaClient` member serving an operation group: the group name in lower case."""
-    assert group in CLIENT_NAMESPACES, f"operation group {group} is not wired into GiteaClient"
+    require(group in CLIENT_NAMESPACES, f"operation group {group} is not wired into GiteaClient")
     return group.lower()
 
 
@@ -915,12 +912,8 @@ def check_generated_parameters(operation: dict) -> None:
     operation_id = operation["operationId"]
     for parameter in operation.get("parameters", ()):
         location = parameter["in"]
-        assert location != "formData", (
-            f"{operation_id}: formData parameters must be hand-written (see EXCEPTIONAL_OPERATIONS)"
-        )
-        assert location in GENERATED_PARAMETER_LOCATIONS, (
-            f"{operation_id}: unsupported parameter location {location} for {parameter['name']}"
-        )
+        require(location != "formData", f"{operation_id}: formData parameters must be hand-written (see EXCEPTIONAL_OPERATIONS)")
+        require(location in GENERATED_PARAMETER_LOCATIONS, f"{operation_id}: unsupported parameter location {location} for {parameter['name']}")
 
 
 def parameters(operation: dict) -> tuple[list[dict], list[dict], dict | None]:
@@ -976,7 +969,7 @@ def check_argument_names(operation: dict) -> None:
     clashes = identifier_clashes(
         ((name, p["name"]) for name, p in ordered_parameters(operation)), RESERVED_ARGUMENT_NAMES
     )
-    assert not clashes, f"{operation['operationId']}: parameter identifiers clash (identifier: wire names): {clashes}"
+    require(not clashes, f"{operation['operationId']}: parameter identifiers clash (identifier: wire names): {clashes}")
 
 
 def ordered_parameters(operation: dict, naming: Callable[[str], str] = identifier) -> list[tuple[str, dict]]:
@@ -1009,8 +1002,17 @@ def success_schema(response: dict) -> dict | None:
 CONTRACT_QUALIFIER = "contract."
 
 
+NAMED_STATUS_CODES = {
+    200: "StatusCode.Ok",
+    201: "StatusCode.Created",
+    202: "StatusCode.Accepted",
+    204: "StatusCode.NoContent",
+    205: "StatusCode.ResetContent",
+}
+
+
 def status_literal(code: int) -> str:
-    return f"StatusCode({code})"
+    return NAMED_STATUS_CODES.get(code, f"StatusCode({code})")
 
 
 def status_set(codes: Iterable[int]) -> str:
@@ -1094,15 +1096,11 @@ def check_success_schemas(operation: dict, typed: list[tuple[int, dict | None]])
     """Fails unless every 2xx body shares one schema, and a string body is the only 2xx, as one decoder reads them."""
     codes = [code for code, _ in typed]
     schemas = {json.dumps(schema, sort_keys=True) for _, schema in typed if schema is not None}
-    assert len(schemas) <= 1, (
-        f"{operation['operationId']}: 2xx responses {codes} declare different schemas; "
-        "add a result override to OPERATION_OVERRIDES"
-    )
+    require(len(schemas) <= 1, f"{operation['operationId']}: 2xx responses {codes} declare different schemas; "
+        "add a result override to OPERATION_OVERRIDES")
     if any(schema is not None and schema.get("type") == "string" for _, schema in typed):
-        assert len(codes) == 1, (
-            f"{operation['operationId']}: a string body is decoded at one status, but 2xx responses are {codes}; "
-            "add a result override to OPERATION_OVERRIDES"
-        )
+        require(len(codes) == 1, f"{operation['operationId']}: a string body is decoded at one status, but 2xx responses are {codes}; "
+            "add a result override to OPERATION_OVERRIDES")
 
 
 @dataclass(frozen=True)
@@ -1141,10 +1139,8 @@ def success(operation: dict) -> SuccessResult:
 def unit_result(operation: dict, codes: list[tuple[int, dict]]) -> SuccessResult:
     """`Unit` for 2xx responses without a body; fails when one declares headers that `Unit` would drop."""
     with_headers = [status for status, response in codes if declared_headers(response)]
-    assert not with_headers, (
-        f"{operation['operationId']}: schema-less 2xx responses {with_headers} declare headers that `Unit` "
-        "would drop; add a result override to OPERATION_OVERRIDES"
-    )
+    require(not with_headers, f"{operation['operationId']}: schema-less 2xx responses {with_headers} declare headers that `Unit` "
+        "would drop; add a result override to OPERATION_OVERRIDES")
     return SuccessResult("Unit", unit_decoder([code for code, _ in codes]))
 
 
@@ -1157,10 +1153,8 @@ def body_type(schema: dict) -> str:
 
 def redacted_result(operation: dict, typed: list[tuple[int, dict | None]], code: int, schema: dict) -> SuccessResult:
     """A secret-bearing body, decoded so a failure never keeps the raw body; only one 2xx is supported."""
-    assert len(typed) == 1, (
-        f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
-        f"but 2xx responses are {[status for status, _ in typed]}; add a redacted decoder for that shape"
-    )
+    require(len(typed) == 1, f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
+        f"but 2xx responses are {[status for status, _ in typed]}; add a redacted decoder for that shape")
     tpe = body_type(schema)
     return SuccessResult(
         tpe, f"response => GiteaResponseMapper.decodeJsonAtRedacted[{tpe}](response, {status_literal(code)})"
@@ -1246,7 +1240,7 @@ def check_path_template(op: dict, path: str) -> None:
     """Fails on a path segment that mixes a `{parameter}` template with literal text."""
     for segment in path_segments(path):
         if "{" in segment or "}" in segment:
-            assert TEMPLATED_SEGMENT.fullmatch(segment), f"{op['operationId']}: unsupported path segment {segment}"
+            require(TEMPLATED_SEGMENT.fullmatch(segment), f"{op['operationId']}: unsupported path segment {segment}")
 
 
 def path_expr(path: str, op: dict) -> Call:
@@ -1353,7 +1347,7 @@ def media_args(op: dict) -> tuple[str, ...]:
 
 
 def check_method(op: dict, method: str) -> None:
-    assert method in SUPPORTED_METHODS, f"{op['operationId']}: unsupported HTTP method {method}"
+    require(method in SUPPORTED_METHODS, f"{op['operationId']}: unsupported HTTP method {method}")
 
 
 def endpoint(path: str, method: str, op: dict) -> str:
@@ -1397,7 +1391,7 @@ def check_runner_token_companions() -> None:
     """Fails when a RUNNER_TOKEN_COMPANIONS entry names an operation the generator does not own."""
     owned = {operation["operationId"] for _, _, operation in remaining_operations()}
     missing = sorted(set(RUNNER_TOKEN_COMPANIONS) - owned)
-    assert not missing, f"RUNNER_TOKEN_COMPANIONS names operations the generator does not own: {missing}"
+    require(not missing, f"RUNNER_TOKEN_COMPANIONS names operations the generator does not own: {missing}")
 
 
 @cache
@@ -1575,18 +1569,14 @@ GENERATED_ENDPOINTS_ALL_DOC = (
 def check_operation_groups() -> None:
     """Fails when the generated operation groups differ from the groups wired into GiteaClient."""
     groups = set(operation_groups())
-    assert groups == CLIENT_NAMESPACES, (
-        f"generated operation groups {sorted(groups)} differ from the wired {sorted(CLIENT_NAMESPACES)}; wire a new "
-        "group into api/*.scala, internal/Sttp*Api.scala, GeneratedResourceApis.scala and GiteaClient/SttpGiteaClient"
-    )
+    require(groups == CLIENT_NAMESPACES, f"generated operation groups {sorted(groups)} differ from the wired {sorted(CLIENT_NAMESPACES)}; wire a new "
+        "group into api/*.scala, internal/Sttp*Api.scala, GeneratedResourceApis.scala and GiteaClient/SttpGiteaClient")
 
 
 def check_operation_count() -> None:
     """Fails when the generator owns a different number of operations than EXPECTED_GENERATED_OPERATIONS."""
     count = len(remaining_operations())
-    assert count == EXPECTED_GENERATED_OPERATIONS, (
-        f"expected {EXPECTED_GENERATED_OPERATIONS} generated operations, found {count}"
-    )
+    require(count == EXPECTED_GENERATED_OPERATIONS, f"expected {EXPECTED_GENERATED_OPERATIONS} generated operations, found {count}")
 
 
 def check_exceptional_signatures() -> None:
@@ -1595,9 +1585,7 @@ def check_exceptional_signatures() -> None:
         _, path = operation_route(operation_id)
         api_file = CLIENT / "api" / f"{group_for(path)}Api.scala"
         method_name = signature.split("(", 1)[0]
-        assert f"def {method_name}(" in api_file.read_text(encoding="utf-8"), (
-            f"{operation_id}: {api_file.name} declares no `def {method_name}(` (see EXCEPTIONAL_OPERATIONS)"
-        )
+        require(f"def {method_name}(" in api_file.read_text(encoding="utf-8"), f"{operation_id}: {api_file.name} declares no `def {method_name}(` (see EXCEPTIONAL_OPERATIONS)")
 
 
 def generate_operations() -> None:
@@ -1629,7 +1617,7 @@ def check_query_enums_complete() -> None:
         for p in operation.get("parameters", ())
         if p["in"] == "query" and allowed_values(p) and query_enum(operation["operationId"], p["name"]) is None
     )
-    assert not missing, f"enum-valued query parameters missing from QUERY_ENUMS: {missing}"
+    require(not missing, f"enum-valued query parameters missing from QUERY_ENUMS: {missing}")
 
 
 def selector_import(prefix: str, names: list[str]) -> str:
@@ -1651,6 +1639,7 @@ def requests_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
     sttp_model = used_names(methods, ("MediaType", "StatusCode"))
     chunk = "import zio.Chunk\n" if uses_type(methods, "Chunk") else ""
     return (
+        f"{GENERATED_HEADER}"
         "package io.worxbend.gitea4s.http\n\n"
         f"{java_imports(methods)}"
         f"{selector_import('io.worxbend.gitea4s', gitea)}"
@@ -1681,14 +1670,19 @@ def operations_trait_source(group: str, entries: list[tuple[str, str, dict]]) ->
         for path, method, op in entries
     ]
     methods = "\n".join(decls)
+    has_list_chunk = any(
+        success(op).scala_type.startswith("Chunk[") and success(op).scala_type != "Chunk[Byte]"
+        for _, _, op in entries
+    )
     return (
+        f"{GENERATED_HEADER}"
         "package io.worxbend.gitea4s.api.generated\n\n"
         f"{java_imports(methods)}"
         "import io.worxbend.gitea4s.error.GiteaError\n"
         f"import {CONTRACT_MODEL_PACKAGE}\n"
         f"{zio_import(methods)}"
         f"{type_imports(methods, 'zio.')}\n"
-        f"{operations_scaladoc(group, bool(re.search(r'\bChunk\[(?!Byte\])', methods)))}"
+        f"{operations_scaladoc(group, has_list_chunk)}"
         f"trait {group}Operations:\n"
     ) + methods
 
@@ -1704,6 +1698,7 @@ def live_trait_source(group: str, entries: list[tuple[str, str, dict]]) -> str:
         methods.append(f"  {render(signature, 2)}\n    {render(send, 4)}\n")
     body = "\n".join(methods)
     return (
+        f"{GENERATED_HEADER}"
         "package io.worxbend.gitea4s.internal.generated\n\n"
         f"{java_imports(body)}"
         "import io.worxbend.gitea4s.GiteaConfig\n"
@@ -2000,6 +1995,7 @@ def generate_audit_expectations() -> None:
         )
         entries.append(f'    {json.dumps(op["operationId"])} -> List({labels})')
     source = (
+        f"{GENERATED_HEADER}"
         "package io.worxbend.gitea4s.http.contract\n\n"
         "object GeneratedAuditExpectations:\n"
         "  val responseLabels: Map[String, List[(String, String)]] = Map(\n"
@@ -2100,7 +2096,7 @@ def model_doc_lines(name: str, definition: dict) -> list[str]:
 def check_shadowed_imports() -> None:
     """Fails when a contract definition shares its name with a type scala_type imports."""
     shadowing = set(IMPORTED_TYPES) & set(DEFINITIONS)
-    assert not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}"
+    require(not shadowing, f"contract definitions shadow imported types: {sorted(shadowing)}")
 
 
 def check_operation(path: str, method: str, operation: dict) -> None:

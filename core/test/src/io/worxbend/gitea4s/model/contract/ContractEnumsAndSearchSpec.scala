@@ -11,7 +11,9 @@ object ContractEnumsAndSearchSpec extends ZIOSpecDefault:
         values.forall(v => wire(v).nonEmpty && wire(v) == query(v)),
         values.map(wire).distinct.length == values.length,
         values.forall(v => parse(wire(v)) == Right(v)),
-        parse("unknown-value").isLeft
+        parse("").isLeft,
+        parse("unknown-value").isLeft,
+        values.forall(v => parse(wire(v).toUpperCase(java.util.Locale.ROOT)).isLeft)
       )
     }
 
@@ -35,10 +37,21 @@ object ContractEnumsAndSearchSpec extends ZIOSpecDefault:
         )
       },
       test("alias wrappers round-trip bare empty collections and reject wrapped objects or null") {
+        val slice = IssueTemplateStringSlice(Nil)
+        val hookConfig = CreateHookOptionConfig(Map.empty)
+        val timestamp = TimeStamp(3000000000L)
         assertTrue(
-          "[]".fromJson[IssueTemplateStringSlice] == Right(IssueTemplateStringSlice(Nil)),
-          "{}".fromJson[CreateHookOptionConfig] == Right(CreateHookOptionConfig(Map.empty)),
-          "3000000000".fromJson[TimeStamp] == Right(TimeStamp(3000000000L)),
+          "[]".fromJson[IssueTemplateStringSlice] == Right(slice),
+          slice.toJson == "[]",
+          """{"value":[]}""".fromJson[IssueTemplateStringSlice].isLeft,
+          "null".fromJson[IssueTemplateStringSlice].isLeft,
+          "{}".fromJson[CreateHookOptionConfig] == Right(hookConfig),
+          hookConfig.toJson == "{}",
+          """{"value":{"a":"b"}}""".fromJson[CreateHookOptionConfig].isLeft,
+          "null".fromJson[CreateHookOptionConfig].isLeft,
+          "[]".fromJson[CreateHookOptionConfig].isLeft,
+          "3000000000".fromJson[TimeStamp] == Right(timestamp),
+          timestamp.toJson == "3000000000",
           """{"value":3}""".fromJson[TimeStamp].isLeft,
           "null".fromJson[TimeStamp].isLeft
         )

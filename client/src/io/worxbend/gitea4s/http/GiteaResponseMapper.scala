@@ -19,17 +19,6 @@ import java.time.Instant
   * `GiteaError.DecodeError` carrying the raw body under the same cap.
   */
 object GiteaResponseMapper:
-  /** How much server-supplied text is kept on the returned error.
-    *
-    * The body is genuinely useful — Gitea puts validation detail in it — but a
-    * `GiteaError` is a value users log, and without a ceiling a single failed
-    * request could put a multi-megabyte payload into a log line. Real 422
-    * payloads run to a few kilobytes.
-    *
-    * Bounds both fields a `GiteaError` carries: the body and the message
-    * lifted out of it. Capping only the body would leave the ceiling defeated
-    * by moving the payload inside the JSON.
-    */
   /** How much of a binary error body is decoded before `GiteaError.maxBodyChars` applies. */
   private[gitea4s] val errorBodyLimitBytes: Int = ErrorBodyTruncation.errorBodyLimitBytes
 
@@ -209,7 +198,7 @@ object GiteaResponseMapper:
       pageSize: Int,
       values: Chunk[A]
   ): Page[A] =
-    val totalCount = RetryAfterHeaders.longHeader(response, totalCountHeader).filter(_ >= 0L)
+    val totalCount = RetryAfterHeaders.nonNegativeLongHeader(response, totalCountHeader)
     Page(
       data = values,
       totalCount = totalCount,

@@ -8,13 +8,14 @@ import http.client
 import json
 import os
 from pathlib import Path
-import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[2]
-ARTIFACTS = {'core': 'gitea4s-core_3', 'client': 'gitea4s-client_3', 'backend-zio': 'gitea4s-backend-zio_3', 'backend-okhttp': 'gitea4s-backend-okhttp_3'}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _publishing import ARTIFACTS, ORGANIZATION, ROOT, SELECTOR, output, path_from_ref, release_tag
+
 CENTRAL = "https://repo.maven.apache.org/maven2"
 
 
@@ -28,15 +29,20 @@ def request_headers(repository: str) -> dict[str, str]:
 
 
 def artifact_files(data: dict, artifact: str, version: str) -> list[tuple[Path, str]]:
-    if data["meta"] != {"group": "com.worxbend", "id": artifact, "version": version}:
+    if data["meta"] != {"group": ORGANIZATION, "id": artifact, "version": version}:
         raise ValueError(f"wrong published coordinates for {artifact}")
-    expected = {f"{artifact}-{version}{suffix}" for suffix in
-                (".pom", ".jar", "-sources.jar", "-javadoc.jar")}
+    expected = {
+        f"{artifact}-{version}{suffix}"
+        for suffix in (".pom", ".jar", "-sources.jar", "-javadoc.jar")
+    }
     payload = data["payload"]
     if len(payload) != 4 or {name for _, name in payload} != expected:
         raise ValueError(f"{artifact}: expected POM, binary, source and javadoc jars")
-    return [(Path(ref.split(":", 3)[3]), f"com/worxbend/{artifact}/{version}/{name}")
-            for ref, name in payload]
+    group_path = ORGANIZATION.replace(".", "/")
+    return [
+        (path_from_ref(ref), f"{group_path}/{artifact}/{version}/{name}")
+        for ref, name in payload
+    ]
 
 
 def main() -> None:
@@ -45,15 +51,12 @@ def main() -> None:
     args = parser.parse_args()
     repository = args.repository.rstrip("/")
     headers = request_headers(repository)
-    tag = os.environ["GITHUB_REF_NAME"]
-    if os.environ.get("GITHUB_REF_TYPE") != "tag" or not tag.startswith("v"):
-        raise ValueError("remote verification requires a release tag")
+    tag = release_tag()
     version = tag[1:]
+    all_artifacts = json.loads(output(str(ROOT / "mill"), "show", f"{SELECTOR}.publishArtifacts"))
     files = []
     for module, artifact in ARTIFACTS.items():
-        output = subprocess.check_output([str(ROOT / "mill"), "show", f"{module}.publishArtifacts"],
-                                         cwd=ROOT, text=True, timeout=900)
-        files.extend(artifact_files(json.loads(output), artifact, version))
+        files.extend(artifact_files(all_artifacts[f"{module}.publishArtifacts"], artifact, version))
     # One shared propagation deadline, not fifteen minutes per missing file.
     deadline = time.monotonic() + (900 if repository == CENTRAL else 120)
     for local, relative in files:

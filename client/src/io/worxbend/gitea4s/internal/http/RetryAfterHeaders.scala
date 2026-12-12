@@ -27,8 +27,8 @@ private[gitea4s] object RetryAfterHeaders:
   def retryAtFromHeaders(response: HasHeaders, now: Instant): Option[Instant] =
     retryAfter(response, now).orElse(rateLimitReset(response))
 
-  def longHeader(response: HasHeaders, name: String): Option[Long] =
-    response.headers(name).iterator.flatMap(_.trim.toLongOption).nextOption()
+  def nonNegativeLongHeader(response: HasHeaders, name: String): Option[Long] =
+    response.headers(name).iterator.flatMap(_.trim.toLongOption.filter(_ >= 0L)).nextOption()
 
   private def retryAfter(response: HasHeaders, now: Instant): Option[Instant] =
     response.headers(HeaderNames.RetryAfter).iterator
@@ -60,4 +60,8 @@ private[gitea4s] object RetryAfterHeaders:
     rateLimitResetHeaders.iterator.flatMap(epochHeader(response, _)).nextOption()
 
   private def epochHeader(response: HasHeaders, name: String): Option[Instant] =
-    longHeader(response, name).filter(_ >= 0L).flatMap(epochSeconds => Try(Instant.ofEpochSecond(epochSeconds)).toOption)
+    response
+      .headers(name)
+      .iterator
+      .flatMap(_.trim.toLongOption.filter(_ >= 0L).flatMap(epochSeconds => Try(Instant.ofEpochSecond(epochSeconds)).toOption))
+      .nextOption()

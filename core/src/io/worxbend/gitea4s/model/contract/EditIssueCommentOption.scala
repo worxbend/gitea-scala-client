@@ -5,8 +5,7 @@ import zio.json.*
 
 /** EditIssueCommentOption options for editing a comment
   *
-  * Required on the wire: `body`. Construct with named arguments; optional fields default to `None` and are omitted from
-  * the JSON.
+  * Required on the wire: `body`.
   */
 final case class EditIssueCommentOption(
     body: String

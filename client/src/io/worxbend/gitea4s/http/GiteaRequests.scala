@@ -1,10 +1,9 @@
 package io.worxbend.gitea4s.http
 
-import java.time.Instant
-
 import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig, GiteaConfigParsing}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
+import io.worxbend.gitea4s.internal.http.GiteaRequestQueries.*
 import io.worxbend.gitea4s.model.{
   ActionWorkflowJobsResponse,
   ActionWorkflowRun,
@@ -617,7 +616,7 @@ object GiteaRequests:
       path = List("repos", owner, repo, "topics"),
       requestedPage = Some(page),
       requestedLimit = None,
-      query = _.query,
+      query = identity,
       decodePage = windowed(GiteaResponseMapper.decodeTopicNamesPage)
     )
 
@@ -680,7 +679,7 @@ object GiteaRequests:
       List("repos", owner, repo, "branches"),
       Some(page),
       None,
-      window => window.query :+ ("q" -> query)
+      pageQuery => pageQuery :+ ("q" -> query)
     )
 
   def repoTags(config: GiteaConfig, owner: String, repo: String, page: Int = 1): GiteaRequest[Page[Tag]] =
@@ -2362,127 +2361,6 @@ object GiteaRequests:
       .addPathSegments((List("api", "v1") ++ path).map(Uri.Segment(_, pathSegmentEncoding)))
       .addParams(query*)
 
-  private def issueQuery(params: IssueListParams, window: PageWindow): List[(String, String)] =
-    List(
-      params.state.map(state => "state" -> state.queryValue),
-      nonEmptyCsv("labels", params.labels),
-      optionalParam("q", params.q),
-      params.issueType.map(issueType => "type" -> issueType.queryValue),
-      nonEmptyCsv("milestones", params.milestones)
-    ).flatten ++ sinceBefore(params.since, params.before) ++ List(
-      optionalParam("created_by", params.createdBy),
-      optionalParam("assigned_by", params.assignedBy),
-      optionalParam("mentioned_by", params.mentionedBy)
-    ).flatten ++ window.query
-
-  private def workflowRunsQuery(params: WorkflowRunsParams): List[(String, String)] =
-    List(
-      optionalParam("event", params.event),
-      optionalParam("branch", params.branch),
-      optionalParam("status", params.status),
-      optionalParam("actor", params.actor),
-      optionalParam("head_sha", params.headSha),
-      optionalParam("exclude_pull_requests", params.excludePullRequests),
-      optionalParam("scoped_workflow_source_repo_id", params.scopedWorkflowSourceRepoId),
-      optionalParam("page", params.page),
-      optionalParam("limit", params.limit)
-    ).flatten
-
-  private def workflowAttemptJobsQuery(params: WorkflowAttemptJobsParams): List[(String, String)] =
-    List(
-      optionalParam("status", params.status),
-      optionalParam("page", params.page),
-      optionalParam("limit", params.limit)
-    ).flatten
-
-  private def userSearchQuery(params: UserSearchParams, window: PageWindow): List[(String, String)] =
-    List(
-      optionalParam("q", params.q),
-      optionalParam("uid", params.uid),
-    ).flatten ++ window.query
-
-  private def pullRequestQuery(params: PullRequestListParams, window: PageWindow): List[(String, String)] =
-    List(
-      optionalParam("base_branch", params.baseBranch),
-      params.state.map(state => "state" -> state.queryValue),
-      params.sort.map(sort => "sort" -> sort.queryValue),
-      optionalParam("milestone", params.milestone),
-      optionalParam("poster", params.poster),
-    ).flatten ++ window.query ++ params.labels.map(label => "labels" -> label.toString)
-
-  private def releaseQuery(params: ReleaseListParams, window: PageWindow): List[(String, String)] =
-    List(
-      optionalParam("draft", params.draft),
-      optionalParam("pre-release", params.preRelease),
-    ).flatten ++ window.query
-
-  private def pullRequestFilesQuery(params: PullRequestFilesParams, window: PageWindow): List[(String, String)] =
-    List(
-      optionalParam("skip-to", params.skipTo),
-      params.whitespace.map(value => "whitespace" -> value.queryValue),
-    ).flatten ++ window.query
-
-  private def pullRequestCommitsQuery(params: PullRequestCommitsParams, window: PageWindow): List[(String, String)] =
-    window.query ++ List(
-      optionalParam("verification", params.verification),
-      optionalParam("files", params.files)
-    ).flatten
-
-  private def commitStatusQuery(params: CommitStatusListParams, window: PageWindow): List[(String, String)] =
-    List(
-      params.sort.map(sort => "sort" -> sort.queryValue),
-      params.state.map(state => "state" -> state.queryValue),
-    ).flatten ++ window.query
-
-  private def singleCommitQuery(params: SingleCommitParams): List[(String, String)] =
-    List(
-      optionalParam("stat", params.stat),
-      optionalParam("verification", params.verification),
-      optionalParam("files", params.files)
-    ).flatten
-
-  private def commitNoteQuery(params: CommitNoteParams): List[(String, String)] =
-    List(
-      optionalParam("verification", params.verification),
-      optionalParam("files", params.files)
-    ).flatten
-
-  private def gitTreeQuery(params: GitTreeParams): List[(String, String)] =
-    List(
-      optionalParam("recursive", params.recursive),
-      optionalParam("page", params.page),
-      optionalParam("per_page", params.perPage)
-    ).flatten
-
-  private def contentsQuery(params: ContentsParams): List[(String, String)] =
-    optionalParam("ref", params.ref).toList
-
-  private def archiveQuery(params: ArchiveParams): List[(String, String)] =
-    params.path.map(value => "path" -> value).toList
-
-  private def notificationQuery(params: NotificationListParams, window: PageWindow): List[(String, String)] =
-    optionalParam("all", params.all).toList ++ sinceBefore(params.since, params.before) ++ window.query ++
-      params.statusTypes.map(statusType => "status-types" -> statusType.queryValue) ++
-      params.subjectTypes.map(subjectType => "subject-type" -> subjectType.queryValue)
-
-  private def issueCommentQuery(params: IssueCommentListParams): List[(String, String)] =
-    sinceBefore(params.since, params.before)
-
-  private def repositoryCommentQuery(params: RepositoryCommentListParams, window: PageWindow): List[(String, String)] =
-    sinceBefore(params.since, params.before) ++ window.query
-
-  private def trackedTimeQuery(params: IssueTrackedTimeListParams, window: PageWindow): List[(String, String)] =
-    optionalParam("user", params.user).toList ++ sinceBefore(params.since, params.before) ++ window.query
-
-  private def optionalParam[A](name: String, value: Option[A]): Option[(String, String)] =
-    value.map(present => name -> present.toString)
-
-  private def sinceBefore(since: Option[Instant], before: Option[Instant]): List[(String, String)] =
-    List(optionalParam("since", since), optionalParam("before", before)).flatten
-
-  private def nonEmptyCsv(name: String, values: Chunk[String]): Option[(String, String)] =
-    Option.when(values.nonEmpty)(name -> values.mkString(","))
-
   /** A plain paged GET: one whose only query parameters are `page` and `limit`. */
   private def paginated[A: JsonDecoder](
       config: GiteaConfig,
@@ -2499,7 +2377,7 @@ object GiteaRequests:
       path: List[String],
       requestedPage: Option[Int],
       requestedLimit: Option[Int],
-      query: PageWindow => List[(String, String)] = _.query
+      query: List[(String, String)] => List[(String, String)] = identity
   ): GiteaRequest[Page[A]] =
     pagedGet(
       config,
@@ -2522,12 +2400,12 @@ object GiteaRequests:
       path: List[String],
       requestedPage: Option[Int],
       requestedLimit: Option[Int],
-      query: PageWindow => List[(String, String)],
+      query: List[(String, String)] => List[(String, String)],
       decodePage: (Response[String], PageWindow) => Either[GiteaError, Page[A]]
   ): GiteaRequest[Page[A]] =
     val window = resolvedPaging(config, requestedPage, requestedLimit)
 
-    get(config, endpoint, path, query(window), decodePage(_, window))
+    get(config, endpoint, path, query(window.query), decodePage(_, window))
 
   /** Adapts a mapper page decoder to the resolved window, so its page and size come from one value. */
   private def windowed[A](

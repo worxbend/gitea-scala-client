@@ -241,6 +241,23 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
               )
             }
         }
+      },
+      test("cancels an in-flight call on an owned client when the scope closes") {
+        val arrived = new java.util.concurrent.CountDownLatch(1)
+        val release = new java.util.concurrent.CountDownLatch(1)
+        withServerAnswering(ServerAnswer.Hold(arrived, release)) { server =>
+          val localConfig = GiteaConfig.default(server.url, Auth.Anonymous)
+          (for
+            scope <- zio.Scope.make
+            client <- scope.extend(OkHttpGiteaBackend.scopedOwnedClient(localConfig))
+            call = client.newCall(OkHttpRequest.Builder().url(server.url.toString).build())
+            inFlight <- ZIO.attemptBlocking(call.execute()).either.fork
+            _ <- ZIO.attemptBlocking(arrived.await(5, TimeUnit.SECONDS))
+            _ <- scope.close(zio.Exit.unit)
+            result <- inFlight.join
+          yield assertTrue(result.left.exists(_.isInstanceOf[java.io.IOException]), call.isCanceled))
+            .ensuring(ZIO.succeed(release.countDown()))
+        }
       }
     ) @@ TestAspect.timeout(zio.Duration.fromSeconds(60))
 
@@ -330,6 +347,7 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
   private enum ServerAnswer:
     case CurrentUser
     case RedirectTo(location: Uri)
+    case Hold(arrived: java.util.concurrent.CountDownLatch, release: java.util.concurrent.CountDownLatch)
 
   /** Starts a loopback server on a port picked by the OS that sends `answer` for any path. */
   private def withServerAnswering[E, A](answer: ServerAnswer)(use: LocalServer => IO[E, A]): IO[E | Throwable, A] =
@@ -368,4 +386,9 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       case ServerAnswer.RedirectTo(location) =>
         exchange.getResponseHeaders.set(HeaderNames.Location, location.toString)
         exchange.sendResponseHeaders(302, -1L)
+        exchange.close()
+      case ServerAnswer.Hold(arrived, release) =>
+        arrived.countDown()
+        val _ = release.await(10, TimeUnit.SECONDS)
+        exchange.sendResponseHeaders(200, -1L)
         exchange.close()

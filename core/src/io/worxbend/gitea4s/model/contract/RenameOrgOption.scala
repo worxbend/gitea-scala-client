@@ -5,8 +5,7 @@ import zio.json.*
 
 /** RenameOrgOption options when renaming an organization
   *
-  * Required on the wire: `newName`. Construct with named arguments; optional fields default to `None` and are omitted
-  * from the JSON.
+  * Required on the wire: `newName`.
   *
   * @param newName New username for this org. This name cannot be in use yet by any other user.
   */

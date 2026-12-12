@@ -213,7 +213,7 @@ object compatibility extends Module:
     val baselineDir = workspaceRoot / "api-snapshot"
     os.makeDir.all(baselineDir)
 
-    val generatedFiles = os.list(generated().path)
+    val generatedFiles = os.list(generated().path).sorted
     val expectedNames = generatedFiles.map(_.last).toSet
     for existing <- os.list(baselineDir) if !expectedNames.contains(existing.last) do
       os.remove(existing)
@@ -249,7 +249,7 @@ object compatibility extends Module:
       Some(s"API snapshot changed for ${generatedFile.last}:\n$diff")
 
   def check() = Task.Command {
-    val generatedFiles = os.list(generated().path)
+    val generatedFiles = os.list(generated().path).sorted
     val failures = snapshotFailures(workspaceRoot / "api-snapshot", generatedFiles)
 
     if failures.nonEmpty then

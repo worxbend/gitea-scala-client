@@ -14,6 +14,7 @@ object AdminHookType:
   private val byValue: Map[String, AdminHookType] =
     values.iterator.map(entry => entry.value -> entry).toMap
 
+  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */
   def fromString(value: String): Either[String, AdminHookType] =
     byValue.get(value).toRight(s"Unknown AdminHookType: $value")
 
@@ -49,6 +50,7 @@ object PackageType:
   private val byValue: Map[String, PackageType] =
     values.iterator.map(entry => entry.value -> entry).toMap
 
+  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */
   def fromString(value: String): Either[String, PackageType] =
     byValue.get(value).toRight(s"Unknown PackageType: $value")
 
@@ -65,6 +67,7 @@ object IssueSearchState:
   private val byValue: Map[String, IssueSearchState] =
     values.iterator.map(entry => entry.value -> entry).toMap
 
+  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */
   def fromString(value: String): Either[String, IssueSearchState] =
     byValue.get(value).toRight(s"Unknown IssueSearchState: $value")
 
@@ -80,6 +83,7 @@ object IssueSearchType:
   private val byValue: Map[String, IssueSearchType] =
     values.iterator.map(entry => entry.value -> entry).toMap
 
+  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */
   def fromString(value: String): Either[String, IssueSearchType] =
     byValue.get(value).toRight(s"Unknown IssueSearchType: $value")
 
@@ -100,5 +104,6 @@ object NotificationSubjectType:
   private val byValue: Map[String, NotificationSubjectType] =
     values.iterator.map(entry => entry.value -> entry).toMap
 
+  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */
   def fromString(value: String): Either[String, NotificationSubjectType] =
     byValue.get(value).toRight(s"Unknown NotificationSubjectType: $value")

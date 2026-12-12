@@ -5,8 +5,7 @@ import zio.json.*
 
 /** RunnerRegistrationToken is the token a Gitea Actions runner registers with
   *
-  * Required on the wire: `token`. Construct with named arguments; optional fields default to `None` and are omitted
-  * from the JSON.
+  * Required on the wire: `token`.
   *
   * @param token The registration token
   */

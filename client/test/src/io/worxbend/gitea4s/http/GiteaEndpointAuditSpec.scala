@@ -873,7 +873,10 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
     )
   )
 
-  def spec =
+  private val expectedGeneratedAndExceptionalEndpointCount: Int = 312
+  private val expectedSpecOperationCount: Int = 482
+
+  def spec: Spec[Any, Nothing] =
     suite("Gitea endpoint metadata audit")(
       test("every generated and exceptional response, parameter, and method matches the current contract") {
         val endpoints = GeneratedEndpoints.all ++ List(
@@ -906,7 +909,7 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
                 compare("body presence", endpoint.parameters.exists(_.in == "body"), operation.hasRequestBody)
               ).flatten.map(s"${endpoint.operationId}: " + _)
         }
-        assertTrue(endpoints.size == 312, failures.isEmpty) ?? failures.mkString("\n")
+        assertTrue(endpoints.size == expectedGeneratedAndExceptionalEndpointCount, failures.isEmpty) ?? failures.mkString("\n")
       },
       test("public settings reads match gitea-v1.27.3.yaml") {
         val failures = settingsRequests.flatMap(audit(swagger, _))
@@ -1179,8 +1182,8 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         val missing = swaggerIds -- implemented
 
         assertTrue(
-          swaggerIds.size == 482,
-          implemented.size == 482,
+          swaggerIds.size == expectedSpecOperationCount,
+          implemented.size == expectedSpecOperationCount,
           implemented.distinct.size == implemented.size,
           missing.isEmpty
         ) ?? s"remaining operation IDs: ${missing.toList.sorted.mkString(", ")}"
@@ -1225,57 +1228,65 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
         .map(_.invoke(owner).asInstanceOf[GiteaEndpoint])
     }
 
-  private def auditEndpoint(swagger: SwaggerAudit, endpoint: GiteaEndpoint): List[String] =
+  private def requiredPathParameterNames(endpoint: GiteaEndpoint): List[String] =
+    endpoint.parameters.collect { case GiteaParameter(name, "path", true) => name }
+
+  private def optionalQueryParameterNames(endpoint: GiteaEndpoint): List[String] =
+    endpoint.parameters.collect { case GiteaParameter(name, "query", false) => name }
+
+  private def auditEndpointMetadata(
+      swagger: SwaggerAudit,
+      endpoint: GiteaEndpoint,
+      retryable: Boolean
+  )(extraComparisons: SwaggerOperation => List[Option[String]]): List[String] =
     val expectedNonSuccessResponses = expectedNonSuccessResponseLabels.get(endpoint.operationId)
     swagger.operation(endpoint.path, endpoint.method) match
       case Left(message) => List(s"${endpoint.operationId}: $message")
       case Right(operation) =>
-        val requiredPathParameterNames =
-          endpoint.parameters.collect {
-            case GiteaParameter(name, "path", true) => name
-          }
-        val optionalQueryParameterNames =
-          endpoint.parameters.collect {
-            case GiteaParameter(name, "query", false) => name
-          }
         val endpointHasBody = endpoint.parameters.exists(_.in == "body")
         val expectedRetryable = endpoint.method.equalsIgnoreCase("GET") || endpoint.method.equalsIgnoreCase("HEAD")
+        val comparisons =
+          List(
+            compare("operationId", endpoint.operationId, operation.operationId),
+            compare("method", endpoint.method.toUpperCase(Locale.ROOT), operation.method),
+            compare("path", endpoint.path, operation.path),
+            compare("required path parameters", requiredPathParameterNames(endpoint), operation.requiredPathParameters),
+            compare("optional query parameters", optionalQueryParameterNames(endpoint), operation.optionalQueryParameters)
+          ) ++ extraComparisons(operation) ++ List(
+            expectedNonSuccessResponses.fold(
+              Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
+            )(expected => compare("non-2xx response labels", operation.nonSuccessResponses, expected)),
+            compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
+            compare("retryable", retryable, expectedRetryable)
+          )
+        comparisons.flatten.map(message => s"${endpoint.operationId}: $message")
 
-        List(
-          compare("operationId", endpoint.operationId, operation.operationId),
-          compare("method", endpoint.method.toUpperCase(Locale.ROOT), operation.method),
-          compare("path", endpoint.path, operation.path),
-          compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
-          compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters),
-          compare("success response labels", List(endpoint.response), operation.successResponseLabels.distinct),
-          expectedNonSuccessResponses.fold(
-            Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
-          )(expected => compare("non-2xx response labels", operation.nonSuccessResponses, expected)),
-          compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
-          compare("retryable", GiteaRequest.isReadOnly(endpoint), expectedRetryable)
-        ).flatten.map(message => s"${endpoint.operationId}: $message")
+  private def auditEndpoint(swagger: SwaggerAudit, endpoint: GiteaEndpoint): List[String] =
+    auditEndpointMetadata(swagger, endpoint, GiteaRequest.isReadOnly(endpoint)) { operation =>
+      List(compare("success response labels", List(endpoint.response), operation.successResponseLabels.distinct))
+    }
 
   private def auditNoBodyLifecyclePost(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
-    val operationId = audited.request.endpoint.operationId
     val httpRequest = audited.request.request
-    val bodyFailure =
-      Option.when(httpRequest.body != NoBody)(s"$operationId: no-body lifecycle POST emitted a request body")
-    val contentTypeFailure =
-      Option.when(httpRequest.header("Content-Type").nonEmpty)(
-        s"$operationId: no-body lifecycle POST emitted Content-Type"
+    auditWithExtra(swagger, audited) { _ =>
+      List(
+        Option.when(httpRequest.body != NoBody)("no-body lifecycle POST emitted a request body"),
+        Option.when(httpRequest.header("Content-Type").nonEmpty)("no-body lifecycle POST emitted Content-Type")
       )
-
-    audit(swagger, audited) ++ List(bodyFailure, contentTypeFailure).flatten
+    }
 
   private def audit(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
+    auditWithExtra(swagger, audited)(_ => Nil)
+
+  private def auditWithExtra(swagger: SwaggerAudit, audited: AuditedRequest)(
+      extraComparisons: SwaggerOperation => List[Option[String]]
+  ): List[String] =
     auditMetadata(swagger, audited) { operation =>
-      List(
-        compare(
-          "success response labels",
-          List(audited.request.endpoint.response),
-          operation.successResponseLabels.distinct
-        )
-      )
+      compare(
+        "success response labels",
+        List(audited.request.endpoint.response),
+        operation.successResponseLabels.distinct
+      ) :: extraComparisons(operation)
     }
 
   private def auditMetadata(
@@ -1283,70 +1294,32 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
       audited: AuditedRequest
   )(extraComparisons: SwaggerOperation => List[Option[String]]): List[String] =
     val endpoint = audited.request.endpoint
-    val expectedNonSuccessResponses = expectedNonSuccessResponseLabels.get(endpoint.operationId)
-    swagger.operation(endpoint.path, endpoint.method) match
-      case Left(message) => List(s"${endpoint.operationId}: $message")
-      case Right(operation) =>
-        val requiredPathParameterNames =
-          endpoint.parameters.collect {
-            case GiteaParameter(name, "path", true) => name
-          }
-        val optionalQueryParameterNames =
-          endpoint.parameters.collect {
-            case GiteaParameter(name, "query", false) => name
-          }
-        val endpointHasBody = endpoint.parameters.exists(_.in == "body")
-        val requestHasBody = audited.request.request.body != NoBody
-        val expectedRetryable = endpoint.method.equalsIgnoreCase("GET") || endpoint.method.equalsIgnoreCase("HEAD")
-        val comparisons =
-          List(
-            compare("operationId", endpoint.operationId, operation.operationId),
-            compare("method", endpoint.method.toUpperCase(Locale.ROOT), operation.method),
-            compare("path", endpoint.path, operation.path),
-            compare("required path parameters", requiredPathParameterNames, operation.requiredPathParameters),
-            compare("optional query parameters", optionalQueryParameterNames, operation.optionalQueryParameters)
-          ) ++ extraComparisons(operation) ++ List(
-            expectedNonSuccessResponses.fold(
-              Some("non-2xx response label lookup failed: no expected labels registered for audited endpoint")
-            )(expected => compare("non-2xx response labels", operation.nonSuccessResponses, expected)),
-            compare("endpoint body presence", endpointHasBody, operation.hasRequestBody),
-            compare("request body presence", requestHasBody, operation.hasRequestBody),
-            compare("retryable", audited.request.retryable, expectedRetryable),
-            compare("request method", audited.request.request.method.method, endpoint.method.toUpperCase(Locale.ROOT)),
-            pathShapeFailure(endpoint, audited.request.request.uri)
-          )
-
-        comparisons.flatten.map(message => s"${endpoint.operationId}: $message")
+    val requestHasBody = audited.request.request.body != NoBody
+    auditEndpointMetadata(swagger, endpoint, audited.request.retryable) { operation =>
+      extraComparisons(operation) ++ List(
+        compare("request body presence", requestHasBody, operation.hasRequestBody),
+        compare("request method", audited.request.request.method.method, endpoint.method.toUpperCase(Locale.ROOT)),
+        pathShapeFailure(endpoint, audited.request.request.uri)
+      )
+    }
 
   private def auditRawFile(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
-    val endpoint = audited.request.endpoint
-    val metadataFailures = audit(swagger, audited)
-    val octetStreamFailures =
-      swagger.operation(endpoint.path, endpoint.method) match
-        case Left(message) => List(s"${endpoint.operationId}: $message")
-        case Right(operation) =>
-          val expectedProduces = List("application/octet-stream")
-          List(
-            compare("produces", operation.produces, expectedProduces),
-            compare("request Accept", audited.request.request.header("Accept"), Some(expectedProduces.head))
-          ).flatten.map(message => s"${endpoint.operationId}: $message")
-
-    metadataFailures ++ octetStreamFailures
+    auditWithExtra(swagger, audited) { operation =>
+      val expectedProduces = List("application/octet-stream")
+      List(
+        compare("produces", operation.produces, expectedProduces),
+        compare("request Accept", audited.request.request.header("Accept"), Some(expectedProduces.head))
+      )
+    }
 
   private def auditArchive(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
-    val endpoint = audited.request.endpoint
-    val metadataFailures = audit(swagger, audited)
-    val requestFailures =
-      swagger.operation(endpoint.path, endpoint.method) match
-        case Left(message) => List(s"${endpoint.operationId}: $message")
-        case Right(operation) =>
-          List(
-            compare("produces", operation.produces, List("application/json")),
-            compare("request Accept", audited.request.request.header("Accept"), Some("application/octet-stream")),
-            compare("request query parameters", audited.request.request.uri.paramsSeq, audited.expectedQueryParams)
-          ).flatten.map(message => s"${endpoint.operationId}: $message")
-
-    metadataFailures ++ requestFailures
+    auditWithExtra(swagger, audited) { operation =>
+      List(
+        compare("produces", operation.produces, List("application/json")),
+        compare("request Accept", audited.request.request.header("Accept"), Some("application/octet-stream")),
+        compare("request query parameters", audited.request.request.uri.paramsSeq, audited.expectedQueryParams)
+      )
+    }
 
   private def auditTextPlainString(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
     val endpoint = audited.request.endpoint
@@ -1361,50 +1334,34 @@ object GiteaEndpointAuditSpec extends ZIOSpecDefault:
 
   private def auditRelease(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
     val endpoint = audited.request.endpoint
-    val metadataFailures = audit(swagger, audited)
-    val releaseListQueryFailures =
-      Option.when(endpoint.operationId == "repoListReleases") {
-        swagger.operation(endpoint.path, endpoint.method) match
-          case Left(message) => List(s"${endpoint.operationId}: $message")
-          case Right(operation) =>
-            val endpointOptionalQueryParameterNames =
-              endpoint.parameters.collect {
-                case GiteaParameter(name, "query", false) => name
-              }
-
-            List(
-              compare(
-                "release-list documented optional query parameters",
-                operation.optionalQueryParameters,
-                releaseListOptionalQueryParameterNames
-              ),
-              compare(
-                "release-list endpoint optional query parameters",
-                endpointOptionalQueryParameterNames,
-                releaseListOptionalQueryParameterNames
-              )
-            ).flatten.map(message => s"${endpoint.operationId}: $message")
-      }.toList.flatten
-
-    metadataFailures ++ releaseListQueryFailures
+    auditWithExtra(swagger, audited) { operation =>
+      if endpoint.operationId == "repoListReleases" then
+        List(
+          compare(
+            "release-list documented optional query parameters",
+            operation.optionalQueryParameters,
+            releaseListOptionalQueryParameterNames
+          ),
+          compare(
+            "release-list endpoint optional query parameters",
+            optionalQueryParameterNames(endpoint),
+            releaseListOptionalQueryParameterNames
+          )
+        )
+      else Nil
+    }
 
   private def auditRepositoryTeam(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
-    val endpoint = audited.request.endpoint
-    val metadataFailures = audit(swagger, audited)
-    val requestFailures =
-      Option.when(endpoint.operationId == "repoListTeams") {
-        compare("request query parameters", audited.request.request.uri.paramsSeq, audited.expectedQueryParams).toList
-      }.toList.flatten
-
-    metadataFailures ++ requestFailures.map(message => s"${endpoint.operationId}: $message")
+    auditWithExtra(swagger, audited) { _ =>
+      if audited.request.endpoint.operationId == "repoListTeams" then
+        List(compare("request query parameters", audited.request.request.uri.paramsSeq, audited.expectedQueryParams))
+      else Nil
+    }
 
   private def auditBranchProtection(swagger: SwaggerAudit, audited: AuditedRequest): List[String] =
-    val endpoint = audited.request.endpoint
-    val metadataFailures = audit(swagger, audited)
-    val requestFailures =
-      compare("request query parameters", audited.request.request.uri.paramsSeq, audited.expectedQueryParams).toList
-
-    metadataFailures ++ requestFailures.map(message => s"${endpoint.operationId}: $message")
+    auditWithExtra(swagger, audited) { _ =>
+      List(compare("request query parameters", audited.request.request.uri.paramsSeq, audited.expectedQueryParams))
+    }
 
   private def compare[A](label: String, actual: A, expected: A): Option[String] =
     Option.when(actual != expected)(s"$label actual=$actual expected=$expected")

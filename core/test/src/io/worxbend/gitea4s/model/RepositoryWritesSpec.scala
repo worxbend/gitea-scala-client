@@ -25,6 +25,7 @@ object RepositoryWritesSpec extends ZIOSpecDefault:
 
         assertTrue(
           fork.toJson == """{"name":"copy","organization":"team"}""",
+          fork.toJson.fromJson[CreateForkOption] == Right(fork),
           branch.toJson == """{"new_branch_name":"release/new","old_ref_name":"refs/heads/main"}""",
           branch.toJson.fromJson[CreateBranchRepoOption] == Right(branch)
         )

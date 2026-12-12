@@ -4,7 +4,7 @@ import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.model.{GeneralAPISettings, GeneralAttachmentSettings, GeneralRepoSettings, GeneralUISettings}
 import zio.IO
 
-/** Public instance settings reported by the Gitea server.
+/** Public instance settings reported by the Gitea server, reached through `client.settings`.
   *
   * Every effect is lazy: nothing is sent until it is run. It fails with `GiteaError` on a
   * non-success status, on a transport failure or timeout, and on a body that does not decode.

@@ -4,25 +4,15 @@
 import json
 import os
 from pathlib import Path
-import re
-import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[2]
-ARTIFACTS = {'core': 'gitea4s-core_3', 'client': 'gitea4s-client_3', 'backend-zio': 'gitea4s-backend-zio_3', 'backend-okhttp': 'gitea4s-backend-okhttp_3'}
-SELECTOR = '{core,client,backend-zio,backend-okhttp}'
-
-
-def output(*args: str) -> str:
-    return subprocess.check_output(args, cwd=ROOT, text=True, timeout=900).strip()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _publishing import ARTIFACTS, ORGANIZATION, ROOT, SELECTOR, output, path_from_ref, release_tag
 
 
 def main() -> None:
-    tag = os.environ.get("GITHUB_REF_NAME", "")
-    if os.environ.get("GITHUB_REF_TYPE") != "tag" or not re.fullmatch(
-        r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", tag
-    ) or tag.endswith("-SNAPSHOT"):
-        raise ValueError("select a release tag vX.Y.Z; branches and snapshots cannot be published")
+    tag = release_tag()
     actual = output("git", "rev-parse", "HEAD")
     tagged = output("git", "rev-parse", f"refs/tags/{tag}^{{commit}}")
     validated = os.environ.get("VALIDATED_SHA", "")
@@ -35,18 +25,20 @@ def main() -> None:
     poms = json.loads(output(str(ROOT / "mill"), "show", f"{SELECTOR}.pom"))
     ns = {"m": "http://maven.apache.org/POM/4.0.0"}
     for module, artifact in ARTIFACTS.items():
-        path = poms[f"{module}.pom"].split(":", 3)[3]
+        path = path_from_ref(poms[f"{module}.pom"])
         pom = ET.parse(path).getroot()
-        coordinates = tuple(pom.findtext(f"m:{field}", namespaces=ns) for field in
-                            ("groupId", "artifactId", "version"))
-        if coordinates != ("com.worxbend", artifact, tag[1:]):
+        coordinates = tuple(
+            pom.findtext(f"m:{field}", namespaces=ns)
+            for field in ("groupId", "artifactId", "version")
+        )
+        if coordinates != (ORGANIZATION, artifact, tag[1:]):
             raise ValueError(f"unexpected release coordinates: {coordinates}")
         for dependency in pom.findall("m:dependencies/m:dependency", ns):
             dep_id = dependency.findtext("m:artifactId", namespaces=ns)
             if dep_id in ARTIFACTS.values():
                 group = dependency.findtext("m:groupId", namespaces=ns)
                 version = dependency.findtext("m:version", namespaces=ns)
-                if (group, version) != ("com.worxbend", tag[1:]):
+                if (group, version) != (ORGANIZATION, tag[1:]):
                     raise ValueError(f"incorrect internal dependency in {artifact}: {dep_id}")
         print(":".join(coordinates), flush=True)
 

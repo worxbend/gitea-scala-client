@@ -16,5 +16,6 @@ object CompareOutput:
   private val byValue: Map[String, CompareOutput] =
     values.iterator.map(entry => entry.value -> entry).toMap
 
+  /** Parses an exact wire value, returning a `Left` error for unrecognised strings. */
   def fromString(value: String): Either[String, CompareOutput] =
     byValue.get(value).toRight(s"Unknown compare output: $value")

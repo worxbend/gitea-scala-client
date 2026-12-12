@@ -5,8 +5,7 @@ import zio.json.*
 
 /** Read or sent by `updateAdminRunner`, `updateOrgRunner`, `updateRepoRunner`, `updateUserRunner`.
   *
-  * Required on the wire: `disabled`. Construct with named arguments; optional fields default to `None` and are omitted
-  * from the JSON.
+  * Required on the wire: `disabled`.
   */
 final case class EditActionRunnerOption(
     disabled: Boolean

@@ -136,11 +136,11 @@ object GiteaObserver:
           val status = event.status.fold("")(code => s" status=$code")
           ZIO.logWarning(s"${requestLabel(endpoint)} failed in ${elapsedMillis}ms$retries$status: ${describe(error)}")
 
-  private val MaxMillisSeconds: Long = Long.MaxValue / 1000L
+  private val MaxMillisDuration: Duration = Duration.fromMillis(Long.MaxValue)
 
   private def clampedMillis(duration: Duration): Long =
     if duration.isNegative then 0L
-    else if duration.getSeconds > MaxMillisSeconds then Long.MaxValue
+    else if duration.compareTo(MaxMillisDuration) >= 0 then Long.MaxValue
     else duration.toMillis
 
   private def requestLabel(endpoint: GiteaEndpoint): String =

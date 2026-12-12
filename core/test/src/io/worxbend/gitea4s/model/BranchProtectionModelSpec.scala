@@ -145,6 +145,8 @@ object BranchProtectionModelSpec extends ZIOSpecDefault:
         assertTrue(actual == expected)
       },
       test("priority request uses the documented ids field") {
-        assertTrue(UpdateBranchProtectionPriorities(List(2L, 1L)).toJson == """{"ids":[2,1]}""")
+        val body = UpdateBranchProtectionPriorities(List(2L, 1L))
+        val json = """{"ids":[2,1]}"""
+        assertTrue(body.toJson == json, json.fromJson[UpdateBranchProtectionPriorities] == Right(body))
       }
     )

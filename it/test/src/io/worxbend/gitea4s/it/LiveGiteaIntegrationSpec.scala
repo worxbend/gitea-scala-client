@@ -163,7 +163,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
   private val releaseWithAssetPrecondition: String = "a release with at least one asset"
 
   /** The process environment, read once; it does not change while the suite runs. */
-  private val environment: Map[String, String] = sys.env.toMap
+  private val environment: Map[String, String] = sys.env
 
   private def liveConfig: Either[GiteaConfigError, Option[GiteaConfig]] =
     val configured =
@@ -204,7 +204,7 @@ object LiveGiteaIntegrationSpec extends ZIOSpecDefault:
     ZIO.fromOption(value.toLongOption).orElseFail(LiveSettingError.NotWholeNumber(name))
 
   private def nonBlank(env: Map[String, String], name: String): Option[String] =
-    env.get(name).filter(isNonBlank).map(_.trim)
+    env.get(name).map(_.trim).filter(_.nonEmpty)
 
   private def isNonBlank(value: String): Boolean =
     value.trim.nonEmpty

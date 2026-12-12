@@ -5,8 +5,7 @@ import zio.json.*
 
 /** CreateIssueCommentOption options for creating a comment on an issue
   *
-  * Required on the wire: `body`. Construct with named arguments; optional fields default to `None` and are omitted from
-  * the JSON.
+  * Required on the wire: `body`.
   */
 final case class CreateIssueCommentOption(
     body: String
