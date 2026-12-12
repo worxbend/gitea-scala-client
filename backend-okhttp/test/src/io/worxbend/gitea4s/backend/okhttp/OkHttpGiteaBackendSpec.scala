@@ -226,6 +226,10 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
         500.micros
       ),
       borrowedTimeoutDefectSpec(
+        "dies building a borrowed-client layer when config.timeout is above Int.MaxValue ms",
+        FiniteDuration(Int.MaxValue.toLong + 1L, MILLISECONDS)
+      ),
+      borrowedTimeoutDefectSpec(
         "dies building a borrowed-client layer with zero read timeout when config.timeout is zero",
         0.millis,
         () =>
@@ -240,6 +244,28 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       ownedTimeoutFailureSpec("fails building an owned-client layer when config.timeout is out of bounds", -1.millis),
       ownedTimeoutFailureSpec("fails building an owned-client layer when config.timeout is zero", 0.millis),
       ownedTimeoutFailureSpec("fails building an owned-client layer when config.timeout is sub-millisecond", 500.micros),
+      ownedTimeoutFailureSpec(
+        "fails building an owned-client layer when config.timeout is above Int.MaxValue ms",
+        FiniteDuration(Int.MaxValue.toLong + 1L, MILLISECONDS)
+      ),
+      test("accepts boundary config.timeout values when building owned and borrowed layers") {
+        val minTimeoutConfig = config.withTimeout(1.millis)
+        val maxTimeoutConfig = config.withTimeout(FiniteDuration(Int.MaxValue.toLong, MILLISECONDS))
+
+        ZIO.acquireReleaseWith(ZIO.attempt(OkHttpClient()))(shutDown) { borrowed =>
+          for
+            minOwned <- ZIO.scoped(OkHttpGiteaBackend.configured(minTimeoutConfig).build).exit
+            maxOwned <- ZIO.scoped(OkHttpGiteaBackend.configured(maxTimeoutConfig).build).exit
+            minBorrowed <- ZIO.scoped(OkHttpGiteaBackend.usingClient(minTimeoutConfig, borrowed).build).exit
+            maxBorrowed <- ZIO.scoped(OkHttpGiteaBackend.usingClient(maxTimeoutConfig, borrowed).build).exit
+          yield assertTrue(
+            minOwned.isSuccess,
+            maxOwned.isSuccess,
+            minBorrowed.isSuccess,
+            maxBorrowed.isSuccess
+          )
+        }
+      },
       test("answers a first proxy challenge with Basic credentials and preserves existing headers") {
         val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).header("X-Custom", "keep").build()
 
@@ -320,20 +346,27 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
       buildClient: () => OkHttpClient = () => OkHttpClient()
   ): Spec[Any, Nothing] =
     test(name) {
-      val invalidConfig = config.copy(timeout = timeout)
+      val invalidConfig = GiteaConfig.default(baseUrl, Auth.Token("secret")).withTimeout(timeout)
       val borrowed = buildClient()
 
       ZIO.scoped(OkHttpGiteaBackend.usingClient(invalidConfig, borrowed).build).exit.ensuring(shutDown(borrowed)).map {
         exit =>
-          assertTrue(exit.causeOption.flatMap(_.dieOption).exists(_.isInstanceOf[IllegalStateException]))
+          val defect = exit.causeOption.flatMap(_.dieOption)
+          assertTrue(
+            defect.exists(_.isInstanceOf[IllegalStateException]),
+            defect.flatMap(error => Option(error.getMessage)).forall(!_.contains("secret"))
+          )
       }
     }
 
   private def ownedTimeoutFailureSpec(name: String, timeout: FiniteDuration): Spec[Any, Nothing] =
     test(name) {
-      val invalidConfig = config.copy(timeout = timeout)
+      val invalidConfig = GiteaConfig.default(baseUrl, Auth.Token("secret")).withTimeout(timeout)
       ZIO.scoped(OkHttpGiteaBackend.configured(invalidConfig).build).either.map { result =>
-        assertTrue(result.left.exists(_.isInstanceOf[IllegalStateException]))
+        assertTrue(
+          result.left.exists(_.isInstanceOf[IllegalStateException]),
+          result.left.toOption.flatMap(error => Option(error.getMessage)).forall(!_.contains("secret"))
+        )
       }
     }
 

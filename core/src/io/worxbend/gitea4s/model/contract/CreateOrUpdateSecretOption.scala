@@ -5,6 +5,8 @@ import zio.json.*
 
 /** CreateOrUpdateSecretOption options when creating or updating secret
   *
+  * `CreateOrUpdateSecretOption` carries credentials, so its `toString` hides all values.
+  *
   * Required on the wire: `data`. Construct with named arguments; optional fields default to `None` and are omitted from
   * the JSON.
   *

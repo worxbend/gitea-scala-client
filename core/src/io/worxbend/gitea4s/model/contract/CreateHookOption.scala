@@ -5,6 +5,8 @@ import zio.json.*
 
 /** CreateHookOption options when create a hook
   *
+  * `CreateHookOption` carries credentials, so its `toString` hides all values.
+  *
   * Required on the wire: `config`, `type`. Construct with named arguments; optional fields default to `None` and are
   * omitted from the JSON.
   *

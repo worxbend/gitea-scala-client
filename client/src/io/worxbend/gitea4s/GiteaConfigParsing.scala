@@ -200,16 +200,10 @@ private[gitea4s] object GiteaConfigParsing:
       case Auth.Anonymous => Right(auth)
 
   def safeMessage(error: Throwable): String =
-    Option(error.getMessage).getOrElse(error.getClass.getName)
+    Option(error.getMessage).filter(_.trim.nonEmpty).getOrElse(error.getClass.getName)
 
-  // Neither the JDK client nor OkHttp transmits URI userinfo, and Gitea's REST
-  // API does not honour it, but sttp renders the authority into every exception
-  // message, so a connect failure would surface the password inside a
-  // TransportError. Stripping rather than rejecting keeps such a URL working.
   def stripUserInfo(uri: Uri): Uri =
-    uri.authority.flatMap(_.userInfo) match
-      case None => uri
-      case Some(_) => uri.copy(authority = uri.authority.map(_.userInfo(None)))
+    UriSanitization.stripUserInfo(uri)
 
   /** `uri` for a `toString`: no userinfo, and every query value and fragment replaced by `***`.
     *
@@ -224,7 +218,7 @@ private[gitea4s] object GiteaConfigParsing:
       case value: Uri.QuerySegment.Value => value.copy(v = Redacted)
       case plain: Uri.QuerySegment.Plain => plain.copy(v = Redacted)
     }
-    stripUserInfo(uri).copy(
+    UriSanitization.stripUserInfo(uri).copy(
       querySegments = redactedQuery,
       fragmentSegment = uri.fragmentSegment.map(_ => Uri.FragmentSegment(Redacted))
     )

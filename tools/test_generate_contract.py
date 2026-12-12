@@ -425,7 +425,7 @@ class GenerateContractValidationTest(unittest.TestCase):
         op = {
             "operationId": "notifyGetRepoList",
             "parameters": [
-                {"name": "owner", "in": "path", "required": True, "type": "string"},
+                {"name": "owner", "in": "path", "required": True, "type": "string", "description": "owner\n\tof   repo"},
                 {"name": "body", "in": "body", "schema": {"$ref": "#/definitions/User"}},
                 {"name": "subject-type", "in": "query", "type": "array", "items": {"type": "string", "enum": ["issue"]}},
             ],
@@ -439,9 +439,67 @@ class GenerateContractValidationTest(unittest.TestCase):
             }
             scalar_lines = gen.operation_doc_lines(ctx, "/admin/hooks", "GET", scalar_enum_op)
         lines = gen.operation_doc_lines(ctx, "/repos/{owner}/notifications", "GET", op)
+        self.assertIn("- `owner` (path, required, string): owner of repo", lines)
         self.assertIn("- `body` (body, required, `contract.User`)", lines)
         self.assertIn("- `subject-type` (query, optional, list of `contract.NotificationSubjectType`)", lines)
         self.assertIn("- `type` (query, optional, `contract.AdminHookType`)", scalar_lines)
+
+    def test_operation_doc_lines_body_spec_name_companion_and_deprecation_notes(self) -> None:
+        ctx = make_context(
+            definitions={"CreateOrgOption": {"type": "object", "properties": {"username": {"type": "string"}}}}
+        )
+        renamed_body_op = {
+            "operationId": "adminCreateOrg",
+            "deprecated": True,
+            "parameters": [
+                {"name": "organization", "in": "body", "schema": {"$ref": "#/definitions/CreateOrgOption"}},
+            ],
+            "responses": {"201": {"description": "created"}},
+        }
+        renamed_lines = gen.operation_doc_lines(ctx, "/admin/users/{username}/orgs", "POST", renamed_body_op)
+        self.assertIn("Deprecated in Gitea's API.", renamed_lines)
+        self.assertIn(
+            "- `body` (body, required, `contract.CreateOrgOption`, spec name `organization`)",
+            renamed_lines,
+        )
+
+        token_op = {
+            "operationId": "adminCreateRunnerRegistrationToken",
+            "parameters": [],
+            "responses": {"200": {"description": "ok"}},
+        }
+        with patch.dict(gen.RUNNER_TOKEN_COMPANIONS, {"adminCreateRunnerRegistrationToken": "adminRunnerRegistrationToken"}):
+            token_lines = gen.operation_doc_lines(ctx, "/admin/actions/runners/registration-token", "POST", token_op)
+        self.assertIn(
+            "Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunnerregistrationtoken) to read the token.",
+            token_lines,
+        )
+
+    def test_model_doc_documents_redaction_for_sensitive_models_with_and_without_description(self) -> None:
+        ctx = make_context()
+        described_secret = {
+            "type": "object",
+            "description": "Hook configuration",
+            "properties": {"password": {"type": "string"}},
+        }
+        undescribed_secret = {
+            "type": "object",
+            "properties": {"password": {"type": "string"}},
+        }
+        plain_model = {
+            "type": "object",
+            "description": "Plain model",
+            "properties": {"name": {"type": "string"}},
+        }
+        with patch.object(gen, "SENSITIVE_FIELD_NAMES", {"password"}):
+            described_doc = gen.model_doc(ctx, "DescribedSecret", described_secret)
+            undescribed_doc = gen.model_doc(ctx, "UndescribedSecret", undescribed_secret)
+            plain_doc = gen.model_doc(ctx, "PlainModel", plain_model)
+
+        self.assertIn("Hook configuration", described_doc)
+        self.assertEqual(described_doc.count("`DescribedSecret` carries credentials, so its `toString` hides all values."), 1)
+        self.assertEqual(undescribed_doc.count("`UndescribedSecret` carries credentials, so its `toString` hides all values."), 1)
+        self.assertNotIn("carries credentials", plain_doc)
 
     def test_render_type_handles_unspecified_object_like_scala_type(self) -> None:
         self.assertEqual(gen.render_type({"type": "object"}), "unspecified JSON value")
@@ -464,6 +522,87 @@ class GenerateContractValidationTest(unittest.TestCase):
         self.assertIn("GiteaResponseMapper.bytesToError", rendered)
         self.assertIn("binaryDecodedFailure(StatusCode(400)) == binaryMappedFailure(StatusCode(400))", rendered)
         self.assertIn("binaryDecodedFailure(StatusCode(404)) == binaryMappedFailure(StatusCode(404))", rendered)
+
+    def test_multiple_body_parameters_rejected(self) -> None:
+        op = make_operation(
+            "twoBodies",
+            parameters=[
+                {"name": "first", "in": "body", "schema": {"type": "string"}},
+                {"name": "second", "in": "body", "schema": {"type": "string"}},
+            ],
+        )
+        with self.assertRaisesRegex(ValueError, "at most one `in: body` parameter"):
+            gen.check_generated_parameters(op)
+
+    def test_reserved_argument_names_shadowing_imported_or_local_names_rejected(self) -> None:
+        for reserved in (
+            "config", "executor", "contract", "Instant", "Json",
+            "Chunk", "IO", "GiteaError", "Accept", "MediaType", "StatusCode", "response",
+        ):
+            with self.subTest(reserved=reserved):
+                op = make_operation("shadowOp", parameters=[{"name": reserved, "in": "query", "type": "string"}])
+                with self.assertRaisesRegex(ValueError, "parameter identifiers clash"):
+                    gen.check_argument_names(op)
+
+    def test_missing_ref_guards_and_operation_response_ref_validation(self) -> None:
+        ctx = make_context(
+            definitions={"User": {"type": "object", "properties": {"id": {"type": "integer"}}}},
+            responses={"okResp": {"description": "ok"}},
+        )
+        with self.assertRaisesRegex(ValueError, "no shared response for \\$ref #/responses/missingResp"):
+            gen.resolved_response(ctx, {"$ref": "#/responses/missingResp"})
+        with self.assertRaisesRegex(ValueError, "no definition for \\$ref #/definitions/MissingModel"):
+            gen.sample_value(ctx, {"$ref": "#/definitions/MissingModel"})
+        with self.assertRaisesRegex(ValueError, "no definition for \\$ref #/definitions/MissingModel"):
+            gen.carries_secrets(ctx, {"$ref": "#/definitions/MissingModel"})
+
+        bad_non_2xx_op = make_operation(
+            "badNon2xxRef",
+            responses={
+                "200": {"$ref": "#/responses/okResp"},
+                "404": {"$ref": "#/responses/missingNotFound"},
+            },
+        )
+        with self.assertRaisesRegex(ValueError, "no shared response for \\$ref #/responses/missingNotFound"):
+            gen.check_operation(ctx, "/items", "GET", bad_non_2xx_op)
+
+    def test_generate_wire_tests_ignores_chunk_and_backend_stub_in_strings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            op = make_operation(
+                "stringMentionOp",
+                responses={
+                    "200": {
+                        "description": "ok",
+                        "schema": {"type": "string", "enum": ["Chunk BackendStub"]},
+                    },
+                },
+            )
+            ctx = make_context(root=root, paths={"/items": {"get": op}})
+            with patch.object(gen, "RUNNER_TOKEN_COMPANIONS", {}):
+                gen.generate_wire_tests(ctx)
+            wire_file = root / "client/test/src/io/worxbend/gitea4s/http/contract/GeneratedWire00Spec.scala"
+            source = wire_file.read_text(encoding="utf-8")
+            self.assertNotIn("import zio.Chunk", source)
+            self.assertNotIn("import sttp.client4.testing.{BackendStub, ResponseStub}", source)
+
+    def test_secret_fixture_non_record_shapes(self) -> None:
+        ctx = make_context(
+            definitions={
+                "SecretToken": {"type": "string"},
+                "SecretList": {"type": "array", "items": {"type": "string"}},
+                "SecretMap": {"type": "object", "additionalProperties": {"type": "string"}},
+                "SecretInt": {"type": "integer"},
+            }
+        )
+        self.assertEqual(gen.secret_fixture(ctx, "SecretToken", ctx.definitions["SecretToken"]), gen.REDACTION_SENTINEL)
+        self.assertEqual(gen.secret_fixture(ctx, "SecretList", ctx.definitions["SecretList"]), [gen.REDACTION_SENTINEL])
+        self.assertEqual(
+            gen.secret_fixture(ctx, "SecretMap", ctx.definitions["SecretMap"]),
+            {"example": gen.REDACTION_SENTINEL},
+        )
+        with self.assertRaisesRegex(ValueError, "cannot build secret fixture"):
+            gen.secret_fixture(ctx, "SecretInt", ctx.definitions["SecretInt"])
 
 
 if __name__ == "__main__":

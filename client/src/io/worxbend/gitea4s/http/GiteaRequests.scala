@@ -1,6 +1,6 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig, GiteaConfigParsing}
+import io.worxbend.gitea4s.{Accept, CredentialHeaders, GiteaConfig}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.internal.http.{EndpointMethods, UriSanitization}
 import io.worxbend.gitea4s.internal.http.EndpointMethods.httpMethod
@@ -2101,7 +2101,7 @@ object GiteaRequests:
     * the read timeout or retries; the caller owns those.
     */
   def withJsonBody(config: GiteaConfig, request: Request[String], json: String): Request[String] =
-    val sanitizedUri = GiteaConfigParsing.stripUserInfo(request.uri)
+    val sanitizedUri = UriSanitization.stripUserInfoAndFragment(request.uri)
     val sanitizedRequest = if sanitizedUri eq request.uri then request else request.copy(uri = sanitizedUri)
     redirectPolicy(config, withJson(sanitizedRequest, json).headers(config.headersAccepting(Accept.Json)))
 
@@ -2392,10 +2392,13 @@ object GiteaRequests:
     case ".."  => "%2E%2E"
     case other => Uri.PathSegmentEncoding.Standard(other)
 
+  private val apiPrefixSegments: List[Uri.Segment] =
+    List(Uri.Segment("api", pathSegmentEncoding), Uri.Segment("v1", pathSegmentEncoding))
+
   private def apiUri(baseUrl: Uri, path: List[String], query: List[(String, String)]): Uri =
     UriSanitization
       .stripBaseUrlCredentials(baseUrl)
-      .addPathSegments((List("api", "v1") ++ path).map(Uri.Segment(_, pathSegmentEncoding)))
+      .addPathSegments(apiPrefixSegments ::: path.map(Uri.Segment(_, pathSegmentEncoding)))
       .addParams(query*)
 
   /** A plain paged GET: one whose only query parameters are `page` and `limit`. */

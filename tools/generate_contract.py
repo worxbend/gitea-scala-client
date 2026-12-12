@@ -23,6 +23,7 @@ import yaml
 
 
 JsonValue: TypeAlias = dict[str, "JsonValue"] | list["JsonValue"] | str | int | float | bool | None
+SpecDict: TypeAlias = dict[str, Any]
 
 
 def require(condition: bool, message: str) -> None:
@@ -61,18 +62,18 @@ class ContractContext:
     """Loaded Swagger specification, workspace paths, and derived indexes for contract generation."""
 
     root: Path
-    spec: dict[str, Any]
-    definitions: dict[str, dict[str, Any]]
+    spec: SpecDict
+    definitions: dict[str, SpecDict]
     handwritten_model_names: frozenset[str]
     handwritten_operation_ids: frozenset[str]
-    operations: tuple[tuple[str, str, dict[str, Any]], ...]
-    operations_by_id: dict[str, dict[str, Any]]
+    operations: tuple[tuple[str, str, SpecDict], ...]
+    operations_by_id: dict[str, SpecDict]
     routes_by_id: dict[str, tuple[str, str]]
 
     @classmethod
     def from_spec(
         cls,
-        spec: dict[str, Any],
+        spec: SpecDict,
         root: Path = ROOT,
         handwritten_model_names: Iterable[str] = (),
         handwritten_operation_ids: Iterable[str] = (),
@@ -139,7 +140,7 @@ class ContractContext:
         return {name: tuple(ids) for name, ids in users.items()}
 
     @cached_property
-    def remaining_operations(self) -> tuple[tuple[str, str, dict[str, Any]], ...]:
+    def remaining_operations(self) -> tuple[tuple[str, str, SpecDict], ...]:
         """Spec operations the generator owns: neither hand-written nor exceptional. Computed once per context."""
         return tuple(
             (path, method, operation)
@@ -149,7 +150,7 @@ class ContractContext:
         )
 
     @cached_property
-    def companion_operations(self) -> tuple[tuple[str, str, dict[str, Any]], ...]:
+    def companion_operations(self) -> tuple[tuple[str, str, SpecDict], ...]:
         """A token-returning companion of each RUNNER_TOKEN_COMPANIONS operation, sharing its route and endpoint."""
         check_runner_token_companions(self)
         owned = {operation["operationId"]: (path, method, operation) for path, method, operation in self.remaining_operations}
@@ -175,7 +176,7 @@ class ContractContext:
             companions.append((path, method, companion))
         return tuple(companions)
 
-    def spec_operation(self, operation_id: str) -> dict[str, Any]:
+    def spec_operation(self, operation_id: str) -> SpecDict:
         return self.operations_by_id[operation_id]
 
     def operation_route(self, operation_id: str) -> tuple[str, str]:
@@ -296,12 +297,12 @@ def identifier(value: str) -> str:
     return quoted(camel_name(value))
 
 
-def ref_name(schema: dict) -> str:
+def ref_name(schema: SpecDict) -> str:
     """The definition name a `$ref` schema points at, e.g. `#/definitions/User` -> `User`."""
     return schema["$ref"].split("/")[-1]
 
 
-def scala_type(ctx: ContractContext, schema: dict, qualifier: str = "") -> str:
+def scala_type(ctx: ContractContext, schema: SpecDict, qualifier: str = "") -> str:
     """The Scala type of a schema; `qualifier` prefixes every contract definition name, at any depth."""
     if "$ref" in schema:
         target = ref_name(schema)
@@ -403,12 +404,12 @@ def read_handwritten_model_names(models_dir: Path) -> frozenset[str]:
     )
 
 
-def allowed_values(definition: dict) -> list[str]:
+def allowed_values(definition: SpecDict) -> list[str]:
     """The closed set of wire values a property declares, directly or on its array items; empty when open."""
     return definition.get("enum", definition.get("items", {}).get("enum", []))
 
 
-def property_doc(definition: dict) -> str:
+def property_doc(definition: SpecDict) -> str:
     """A property's spec description followed by its allowed values; empty when the spec gives neither."""
     description = definition.get("description", "")
     allowed = ", ".join(f"`{value}`" for value in allowed_values(definition))
@@ -420,11 +421,18 @@ def property_doc(definition: dict) -> str:
     return " ".join(part for part in (sentence, f"Allowed values: {allowed}.") if part)
 
 
-def model_doc(ctx: ContractContext, name: str, schema: dict) -> str:
+def redaction_doc_note(name: str) -> str:
+    """Scaladoc note explaining that a sensitive model's `toString` hides all values."""
+    return f"`{name}` carries credentials, so its `toString` hides all values."
+
+
+def model_doc(ctx: ContractContext, name: str, schema: SpecDict) -> str:
     """Class Scaladoc from the spec description, the hand-written counterpart, the wire shape and properties."""
-    paragraphs = [schema["description"]] if schema.get("description") else []
-    if not paragraphs:
-        paragraphs.append(fallback_summary(ctx, name, schema))
+    description = schema.get("description")
+    has_description = bool(description and description.strip())
+    paragraphs = [description] if has_description else [fallback_summary(ctx, name, schema)]
+    if has_description and is_sensitive_model(name, schema):
+        paragraphs.append(redaction_doc_note(name))
     if name in ctx.handwritten_model_names:
         paragraphs.append(f"Hand-written counterpart: [[io.worxbend.gitea4s.model.{name}]].")
     if not is_record(schema):
@@ -440,17 +448,17 @@ def model_doc(ctx: ContractContext, name: str, schema: dict) -> str:
     return doc_comment("\n\n".join(paragraphs), 0, tags)
 
 
-def fallback_summary(ctx: ContractContext, name: str, schema: dict) -> str:
+def fallback_summary(ctx: ContractContext, name: str, schema: SpecDict) -> str:
     """The lead sentence of a model the spec leaves undescribed: its redaction, or the operations that use it."""
     if is_sensitive_model(name, schema):
-        return f"`{name}` carries credentials, so its `toString` hides all values."
+        return redaction_doc_note(name)
     users = ctx.operations_using_definition.get(name, ())
     if not users:
         return f"`{name}` appears only nested inside other contract models."
     return "Read or sent by " + ", ".join(f"`{operation_id}`" for operation_id in users) + "."
 
 
-def required_fields_note(schema: dict) -> str:
+def required_fields_note(schema: SpecDict) -> str:
     """Which fields a record needs on the wire, and how to construct it; empty when every field is optional."""
     names = [f"`{camel_name(field)}`" for field in required_in_order(schema)]
     if not names:
@@ -463,38 +471,38 @@ def required_fields_note(schema: dict) -> str:
     )
 
 
-def body_definition(schema: dict) -> dict:
+def body_definition(schema: SpecDict) -> SpecDict:
     """The schema a body or response carries: the item schema for an array, else the schema itself."""
     return schema.get("items", {}) if schema.get("type") == "array" else schema
 
 
-def model(ctx: ContractContext, name: str, schema: dict) -> str:
+def model(ctx: ContractContext, name: str, schema: SpecDict) -> str:
     return model_doc(ctx, name, schema) + model_definition(ctx, name, schema)
 
 
-def is_record(schema: dict) -> bool:
+def is_record(schema: SpecDict) -> bool:
     """Whether a definition becomes a case class of named fields rather than a single-value wrapper."""
     return schema.get("type") == "object" and bool(schema.get("properties"))
 
 
-def required_fields(schema: dict) -> set[str]:
+def required_fields(schema: SpecDict) -> set[str]:
     """The properties a definition declares as required on the wire."""
     return set(schema.get("required", ()))
 
 
-def required_in_order(schema: dict) -> list[str]:
+def required_in_order(schema: SpecDict) -> list[str]:
     """The required properties of a record, in declaration order."""
     required = required_fields(schema)
     return [field for field in schema["properties"] if field in required]
 
 
-def optional_in_order(schema: dict) -> list[str]:
+def optional_in_order(schema: SpecDict) -> list[str]:
     """The optional properties of a record, in declaration order."""
     required = required_fields(schema)
     return [field for field in schema["properties"] if field not in required]
 
 
-def model_definition(ctx: ContractContext, name: str, schema: dict) -> str:
+def model_definition(ctx: ContractContext, name: str, schema: SpecDict) -> str:
     if not is_record(schema):
         return alias_model(ctx, name, schema)
 
@@ -508,7 +516,7 @@ def model_definition(ctx: ContractContext, name: str, schema: dict) -> str:
     )
 
 
-def case_class_with_companion(name: str, schema: dict, params: str, given: str) -> str:
+def case_class_with_companion(name: str, schema: SpecDict, params: str, given: str) -> str:
     """A case class with `params`, a redacted `toString` when the model is sensitive, and a companion holding
     `given`."""
     redaction = redacted_to_string(name) if is_sensitive_model(name, schema) else ""
@@ -519,7 +527,7 @@ def case_class_with_companion(name: str, schema: dict, params: str, given: str) 
     )
 
 
-def field_declaration(ctx: ContractContext, field: str, definition: dict, required: bool) -> str:
+def field_declaration(ctx: ContractContext, field: str, definition: SpecDict, required: bool) -> str:
     """One case class parameter; an optional field is an `Option` defaulting to `None`."""
     annotation = f"@jsonField({scala_literal(field)}) " if camel_name(field) != field else ""
     tpe = scala_type(ctx, definition)
@@ -527,7 +535,7 @@ def field_declaration(ctx: ContractContext, field: str, definition: dict, requir
     return f"    {annotation}{declared}"
 
 
-def sensitive_fields(name: str, schema: dict) -> set[str]:
+def sensitive_fields(name: str, schema: SpecDict) -> set[str]:
     """Properties of an object model whose values must never appear in `toString`."""
     return {
         field for field in schema.get("properties", {})
@@ -535,7 +543,7 @@ def sensitive_fields(name: str, schema: dict) -> set[str]:
     }
 
 
-def is_sensitive_model(name: str, schema: dict) -> bool:
+def is_sensitive_model(name: str, schema: SpecDict) -> bool:
     """The single redaction rule: whether a model's `toString` must hide its values."""
     return name in SENSITIVE_ALIAS_MODELS or bool(sensitive_fields(name, schema))
 
@@ -563,7 +571,7 @@ def redacted_to_string(name: str) -> str:
     return f'  override def toString: String = "{name}(<redacted>)"\n'
 
 
-def alias_model(ctx: ContractContext, name: str, schema: dict) -> str:
+def alias_model(ctx: ContractContext, name: str, schema: SpecDict) -> str:
     value_type = scala_type(ctx, schema)
     return case_class_with_companion(
         name,
@@ -590,7 +598,7 @@ def identifier_clashes(pairs: Iterable[tuple[str, str]], reserved: set[str]) -> 
     return {name: wires for name, wires in wire_names.items() if len(wires) > 1 or name in reserved}
 
 
-def check_model_fields(ctx: ContractContext, name: str, schema: dict) -> None:
+def check_model_fields(ctx: ContractContext, name: str, schema: SpecDict) -> None:
     """Fails when names are invalid Scala identifiers, wire fields clash, or a schema has no Scala type."""
     require(
         is_valid_scala_identifier(name) and name not in SCALA_KEYWORDS,
@@ -624,7 +632,7 @@ def generate_models(ctx: ContractContext) -> None:
         write_utf8(ctx.models_dir / f"{name}.scala", text)
 
 
-def query_parameter(ctx: ContractContext, operation_id: str, key: str) -> dict:
+def query_parameter(ctx: ContractContext, operation_id: str, key: str) -> SpecDict:
     """The query parameter `key` of a spec operation; fails naming both when the spec lacks it."""
     for parameter in ctx.spec_operation(operation_id).get("parameters", ()):
         if parameter["name"] == key:
@@ -704,13 +712,14 @@ def record_fixture(ctx: ContractContext, name: str) -> dict[str, JsonValue]:
     return fixture
 
 
-def sample_value(ctx: ContractContext, schema: dict, visited: frozenset[str] = frozenset()) -> JsonValue:
+def sample_value(ctx: ContractContext, schema: SpecDict, visited: frozenset[str] = frozenset()) -> JsonValue:
     if schema.get("enum"):
         return schema["enum"][0]
     if "$ref" in schema:
         name = ref_name(schema)
         if name in visited:
             return {}
+        require(name in ctx.definitions, f"no definition for $ref {schema['$ref']}")
         return sample_value(ctx, ctx.definitions[name], visited | {name})
     kind = schema.get("type")
     if kind == "object":
@@ -855,17 +864,46 @@ def scala_string(value: JsonValue) -> str:
     return json.dumps(json.dumps(value, separators=(",", ":")))
 
 
-def secret_fixture(ctx: ContractContext, name: str, schema: dict) -> dict[str, JsonValue]:
+def secret_fixture(ctx: ContractContext, name: str, schema: SpecDict) -> JsonValue:
     """Wire JSON for a model that is_sensitive_model accepts, with every secret set to the sentinel."""
     if not is_record(schema):
-        return {"example": REDACTION_SENTINEL}
+        return non_record_secret_fixture(ctx, name, schema)
     fixture = record_fixture(ctx, name)
     for field in sensitive_fields(name, schema):
         fixture[field] = secret_value(schema["properties"][field])
     return fixture
 
 
-def secret_value(definition: dict) -> str | dict[str, str]:
+def non_record_secret_fixture(
+    ctx: ContractContext, name: str, schema: SpecDict, visited: frozenset[str] = frozenset()
+) -> JsonValue:
+    """Wire JSON for a non-record sensitive model or nested element, carrying the sentinel."""
+    if "$ref" in schema:
+        target = ref_name(schema)
+        require(target in ctx.definitions, f"no definition for $ref {schema['$ref']}")
+        if target in visited:
+            return {}
+        target_schema = ctx.definitions[target]
+        if is_record(target_schema):
+            return secret_fixture(ctx, target, target_schema)
+        return non_record_secret_fixture(ctx, target, target_schema, visited | {target})
+    kind = schema.get("type")
+    if kind == "string":
+        require(schema.get("format") != "date-time", f"{name}: cannot build secret fixture for date-time")
+        return REDACTION_SENTINEL
+    if kind == "array":
+        item = schema.get("items", {})
+        return [] if "$ref" in item and ref_name(item) in visited else [non_record_secret_fixture(ctx, name, item, visited)]
+    if kind == "object":
+        additional = schema.get("additionalProperties")
+        value = non_record_secret_fixture(ctx, name, additional, visited) if isinstance(additional, dict) else REDACTION_SENTINEL
+        return {"example": value}
+    if kind is None:
+        return {"example": REDACTION_SENTINEL}
+    raise ValueError(f"{name}: cannot build secret fixture for non-record schema {schema}")
+
+
+def secret_value(definition: SpecDict) -> str | dict[str, str]:
     """The sentinel shaped for a field: inside a `secret` entry for a map, else the bare string."""
     if definition.get("type") == "object" and "additionalProperties" in definition:
         return {"secret": REDACTION_SENTINEL}
@@ -944,7 +982,7 @@ def generate_required_field_tests(ctx: ContractContext, tests: Path) -> None:
     write_utf8(tests / "GeneratedRequiredFieldsSpec.scala", required_spec.source(cases))
 
 
-def spec_operations(spec: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
+def spec_operations(spec: SpecDict) -> list[tuple[str, str, SpecDict]]:
     return [
         (path, method.upper(), operation)
         for path, methods in spec.get("paths", {}).items()
@@ -953,7 +991,7 @@ def spec_operations(spec: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]
     ]
 
 
-def check_unique_operation_ids(operations: Iterable[tuple[str, str, dict]]) -> None:
+def check_unique_operation_ids(operations: Iterable[tuple[str, str, SpecDict]]) -> None:
     """Fails when two spec routes declare the same operationId."""
     seen: dict[str, tuple[str, str]] = {}
     duplicates: list[tuple[str, tuple[str, str], tuple[str, str]]] = []
@@ -968,8 +1006,8 @@ def check_unique_operation_ids(operations: Iterable[tuple[str, str, dict]]) -> N
 
 
 def build_operation_indexes(
-    operations: Iterable[tuple[str, str, dict]],
-) -> tuple[dict[str, dict], dict[str, tuple[str, str]]]:
+    operations: Iterable[tuple[str, str, SpecDict]],
+) -> tuple[dict[str, SpecDict], dict[str, tuple[str, str]]]:
     entries = list(operations)
     check_unique_operation_ids(entries)
     return (
@@ -991,7 +1029,7 @@ def read_handwritten_operation_ids(endpoints_file: Path) -> frozenset[str]:
     return frozenset(named) | frozenset(positional)
 
 
-def check_query_collection_format(operation: dict, query: dict) -> None:
+def check_query_collection_format(operation: SpecDict, query: SpecDict) -> None:
     """Fails on an array query parameter query_array cannot send: not `multi`, or required."""
     if query.get("type") == "array":
         require(query.get("collectionFormat") == "multi", f"{operation['operationId']}: unsupported collectionFormat for query {query['name']}")
@@ -1048,16 +1086,19 @@ def client_accessor(group: str) -> str:
 GENERATED_PARAMETER_LOCATIONS = {"path", "query", "body"}
 
 
-def check_generated_parameters(operation: dict) -> None:
-    """Fails on a parameter location the generated request builders cannot send."""
+def check_generated_parameters(operation: SpecDict) -> None:
+    """Fails on unsupported parameter locations or more than one `in: body` parameter."""
     operation_id = operation["operationId"]
-    for parameter in operation.get("parameters", ()):
+    params = operation.get("parameters", ())
+    for parameter in params:
         location = parameter["in"]
         require(location != "formData", f"{operation_id}: formData parameters must be hand-written (see EXCEPTIONAL_OPERATIONS)")
         require(location in GENERATED_PARAMETER_LOCATIONS, f"{operation_id}: unsupported parameter location {location} for {parameter['name']}")
+    body_count = sum(1 for p in params if p["in"] == "body")
+    require(body_count <= 1, f"{operation_id}: at most one `in: body` parameter is supported, found {body_count}")
 
 
-def parameters(operation: dict) -> tuple[list[dict], list[dict], dict | None]:
+def parameters(operation: SpecDict) -> tuple[list[SpecDict], list[SpecDict], SpecDict | None]:
     """Path, query and body parameters of a generated operation."""
     check_generated_parameters(operation)
     all_parameters = operation.get("parameters", ())
@@ -1068,7 +1109,7 @@ def parameters(operation: dict) -> tuple[list[dict], list[dict], dict | None]:
     )
 
 
-def argument_type(ctx: ContractContext, p: dict) -> str:
+def argument_type(ctx: ContractContext, p: SpecDict) -> str:
     """The Scala type of an operation parameter, with contract definitions qualified as `contract.X`."""
     return scala_type(ctx, p.get("schema", p), CONTRACT_QUALIFIER)
 
@@ -1090,7 +1131,7 @@ class Arg:
         return f"{self.name}: {self.tpe}"
 
 
-def query_arg(ctx: ContractContext, operation: dict, p: dict) -> Arg:
+def query_arg(ctx: ContractContext, operation: SpecDict, p: SpecDict) -> Arg:
     enum_name = query_enum(operation["operationId"], p["name"])
     if enum_name is not None:
         element = f"contract.{enum_name}"
@@ -1101,11 +1142,14 @@ def query_arg(ctx: ContractContext, operation: dict, p: dict) -> Arg:
     return Arg(identifier(p["name"]), f"Option[{argument_type(ctx, p)}]", "None")
 
 
-# Members of the generated Live*Operations traits that a parameter named the same would shadow.
-RESERVED_ARGUMENT_NAMES = {"config", "executor"}
+# Trait members and unqualified imported or local names in generated files that a parameter named the same would shadow.
+RESERVED_ARGUMENT_NAMES = {
+    "config", "executor", "contract", "Instant", "Json", "Chunk", "IO",
+    "GiteaError", "Accept", "MediaType", "StatusCode", "response",
+}
 
 
-def check_argument_names(operation: dict) -> None:
+def check_argument_names(operation: SpecDict) -> None:
     """Fails when a parameter has an invalid Scala identifier, two collide, or one clashes with a reserved name."""
     unquoted = ordered_parameters(operation, naming=camel_name)
     invalid = [p["name"] for name, p in unquoted if not is_valid_scala_identifier(name)]
@@ -1116,7 +1160,7 @@ def check_argument_names(operation: dict) -> None:
     require(not clashes, f"{operation['operationId']}: parameter identifiers clash (identifier: wire names): {clashes}")
 
 
-def ordered_parameters(operation: dict, naming: Callable[[str], str] = identifier) -> list[tuple[str, dict]]:
+def ordered_parameters(operation: SpecDict, naming: Callable[[str], str] = identifier) -> list[tuple[str, SpecDict]]:
     """(Scala name, parameter) in declaration order: path, then body (named `body`), then query parameters."""
     paths, queries, body = parameters(operation)
     return [
@@ -1126,7 +1170,7 @@ def ordered_parameters(operation: dict, naming: Callable[[str], str] = identifie
     ]
 
 
-def args_for(ctx: ContractContext, operation: dict) -> list[Arg]:
+def args_for(ctx: ContractContext, operation: SpecDict) -> list[Arg]:
     check_argument_names(operation)
     return [
         query_arg(ctx, operation, p) if p["in"] == "query" else Arg(name, argument_type(ctx, p))
@@ -1134,12 +1178,17 @@ def args_for(ctx: ContractContext, operation: dict) -> list[Arg]:
     ]
 
 
-def resolved_response(ctx: ContractContext, response: dict) -> dict:
+def resolved_response(ctx: ContractContext, response: SpecDict) -> SpecDict:
     """A response object, following a `$ref` to the shared responses."""
-    return ctx.spec.get("responses", {})[ref_name(response)] if "$ref" in response else response
+    if "$ref" in response:
+        target = ref_name(response)
+        responses = ctx.spec.get("responses", {})
+        require(target in responses, f"no shared response for $ref {response['$ref']}")
+        return responses[target]
+    return response
 
 
-def success_schema(ctx: ContractContext, response: dict) -> dict | None:
+def success_schema(ctx: ContractContext, response: SpecDict) -> SpecDict | None:
     return resolved_response(ctx, response).get("schema")
 
 
@@ -1180,7 +1229,7 @@ COMPARE_DECODER = lambda_block(
 #   raw_body:    the body parameter is sent verbatim as text/plain instead of JSON
 #   fixture:     success body used by the generated wire spec
 #   expected:    decode result the wire spec expects for that fixture
-OPERATION_OVERRIDES: dict[str, dict[str, Any]] = {
+OPERATION_OVERRIDES: dict[str, SpecDict] = {
     "repoCompareDiff": {
         "result": ("Either[contract.Compare, String]", COMPARE_DECODER),
         "accept": "if output.isDefined then Accept.TextPlain else Accept.Json",
@@ -1223,11 +1272,11 @@ RUNNER_TOKEN_COMPANIONS = {
 COMPANION_OF = "x-companion-of"
 
 
-def operation_overrides(operation: dict) -> dict[str, Any]:
+def operation_overrides(operation: SpecDict) -> SpecDict:
     return OPERATION_OVERRIDES.get(operation["operationId"], {})
 
 
-def str_override(operation: dict, key: str) -> str | None:
+def str_override(operation: SpecDict, key: str) -> str | None:
     value = operation_overrides(operation).get(key)
     if value is None:
         return None
@@ -1235,7 +1284,7 @@ def str_override(operation: dict, key: str) -> str | None:
     return value
 
 
-def result_override(operation: dict) -> tuple[str, Expr] | None:
+def result_override(operation: SpecDict) -> tuple[str, Expr] | None:
     value = operation_overrides(operation).get("result")
     if value is None:
         return None
@@ -1249,13 +1298,13 @@ def result_override(operation: dict) -> tuple[str, Expr] | None:
     return value
 
 
-def bool_override(operation: dict, key: str) -> bool:
+def bool_override(operation: SpecDict, key: str) -> bool:
     value = operation_overrides(operation).get(key, False)
     require(isinstance(value, bool), f"{operation['operationId']}: override {key!r} must be bool")
     return value
 
 
-def success_responses(operation: dict) -> list[tuple[int, dict]]:
+def success_responses(operation: SpecDict) -> list[tuple[int, SpecDict]]:
     """The 2xx responses of an operation as (status, response), lowest status first."""
     return sorted(
         (int(status), response)
@@ -1264,7 +1313,7 @@ def success_responses(operation: dict) -> list[tuple[int, dict]]:
     )
 
 
-def check_success_schemas(operation: dict, typed: list[tuple[int, dict | None]]) -> None:
+def check_success_schemas(operation: SpecDict, typed: list[tuple[int, SpecDict | None]]) -> None:
     """Fails unless every 2xx body shares one schema, and a string body is the only 2xx, as one decoder reads them."""
     codes = [code for code, _ in typed]
     schemas = {json.dumps(schema, sort_keys=True) for _, schema in typed if schema is not None}
@@ -1288,7 +1337,7 @@ class SuccessResult:
     present_type: str | None = None
 
 
-def success(ctx: ContractContext, operation: dict) -> SuccessResult:
+def success(ctx: ContractContext, operation: SpecDict) -> SuccessResult:
     """The result an operation's 2xx responses decode to; an OPERATION_OVERRIDES `result` replaces it."""
     forced = result_override(operation)
     if forced is not None:
@@ -1308,7 +1357,7 @@ def success(ctx: ContractContext, operation: dict) -> SuccessResult:
     return json_result(ctx, typed, schema)
 
 
-def unit_result(ctx: ContractContext, operation: dict, codes: list[tuple[int, dict]]) -> SuccessResult:
+def unit_result(ctx: ContractContext, operation: SpecDict, codes: list[tuple[int, SpecDict]]) -> SuccessResult:
     """`Unit` for 2xx responses without a body; fails when one declares headers that `Unit` would drop."""
     with_headers = [status for status, response in codes if declared_headers(ctx, response)]
     require(not with_headers, f"{operation['operationId']}: schema-less 2xx responses {with_headers} declare headers that `Unit` "
@@ -1316,14 +1365,14 @@ def unit_result(ctx: ContractContext, operation: dict, codes: list[tuple[int, di
     return SuccessResult("Unit", unit_decoder([code for code, _ in codes]))
 
 
-def body_type(ctx: ContractContext, schema: dict) -> str:
+def body_type(ctx: ContractContext, schema: SpecDict) -> str:
     """The Scala type a JSON success body decodes to, with an array read as a `Chunk`."""
     if schema.get("type") == "array":
         return f"Chunk[{scala_type(ctx, schema.get('items', {}), CONTRACT_QUALIFIER)}]"
     return scala_type(ctx, schema, CONTRACT_QUALIFIER)
 
 
-def redacted_result(operation: dict, typed: list[tuple[int, dict | None]], tpe: str) -> SuccessResult:
+def redacted_result(operation: SpecDict, typed: list[tuple[int, SpecDict | None]], tpe: str) -> SuccessResult:
     """A secret-bearing body, decoded so a failure never keeps the raw body; only one 2xx is supported."""
     require(len(typed) == 1, f"{operation['operationId']}: a secret-bearing body is decoded redacted at one status, "
         f"but 2xx responses are {[status for status, _ in typed]}; add a redacted decoder for that shape")
@@ -1335,7 +1384,7 @@ def redacted_result(operation: dict, typed: list[tuple[int, dict | None]], tpe: 
     return SuccessResult(tpe, decoder)
 
 
-def json_result(ctx: ContractContext, typed: list[tuple[int, dict | None]], schema: dict) -> SuccessResult:
+def json_result(ctx: ContractContext, typed: list[tuple[int, SpecDict | None]], schema: SpecDict) -> SuccessResult:
     """A JSON body: an `Option` when some 2xx has no body, else decoded at every status that has one."""
     tpe = body_type(ctx, schema)
     present_codes = [status for status, s in typed if s is not None]
@@ -1348,17 +1397,18 @@ def json_result(ctx: ContractContext, typed: list[tuple[int, dict | None]], sche
     return SuccessResult(tpe, Call(f"response => GiteaResponseMapper.decodeJsonAt[{tpe}]", ("response", status_arg)))
 
 
-def declared_headers(ctx: ContractContext, response: dict) -> dict:
+def declared_headers(ctx: ContractContext, response: SpecDict) -> SpecDict:
     """The headers a response declares, following a `$ref` to the shared responses."""
     return resolved_response(ctx, response).get("headers", {})
 
 
-def carries_secrets(ctx: ContractContext, schema: dict, visited: frozenset[str] = frozenset()) -> bool:
+def carries_secrets(ctx: ContractContext, schema: SpecDict, visited: frozenset[str] = frozenset()) -> bool:
     """Whether a schema is, or transitively wraps, a model whose `toString` is redacted."""
     if "$ref" in schema:
         name = ref_name(schema)
         if name in visited:
             return False
+        require(name in ctx.definitions, f"no definition for $ref {schema['$ref']}")
         definition = ctx.definitions[name]
         return is_sensitive_model(name, definition) or carries_secrets(ctx, definition, visited | {name})
     items = schema.get("items")
@@ -1420,7 +1470,7 @@ def path_segments(path: str) -> list[str]:
     return path.lstrip("/").split("/")
 
 
-def check_path_template(op: dict, path: str) -> None:
+def check_path_template(op: SpecDict, path: str) -> None:
     """Fails on a mixed `{parameter}` segment or a templated parameter without a matching `in: path` declaration."""
     declared = {p["name"] for p in parameters(op)[0]}
     for segment in path_segments(path):
@@ -1436,7 +1486,7 @@ def check_path_template(op: dict, path: str) -> None:
             )
 
 
-def path_expr(ctx: ContractContext, path: str, op: dict) -> Call:
+def path_expr(ctx: ContractContext, path: str, op: SpecDict) -> Call:
     check_path_template(op, path)
     types = {identifier(p["name"]): argument_type(ctx, p) for p in parameters(op)[0]}
     values = []
@@ -1449,14 +1499,14 @@ def path_expr(ctx: ContractContext, path: str, op: dict) -> Call:
     return Call("List", tuple(values))
 
 
-def query_value_text(ctx: ContractContext, op: dict, query: dict, element_schema: dict) -> str:
+def query_value_text(ctx: ContractContext, op: SpecDict, query: SpecDict, element_schema: SpecDict) -> str:
     """The wire text of one bound `value` of a query parameter: an enum's queryValue, else its text."""
     if query_enum(op["operationId"], query["name"]) is not None:
         return "value.queryValue"
     return text_of("value", argument_type(ctx, {"schema": element_schema}))
 
 
-def query_entry(ctx: ContractContext, op: dict, query: dict) -> str:
+def query_entry(ctx: ContractContext, op: SpecDict, query: SpecDict) -> str:
     """One query parameter as an Option[(key, value)]."""
     name = identifier(query["name"])
     key = scala_literal(query["name"])
@@ -1465,7 +1515,7 @@ def query_entry(ctx: ContractContext, op: dict, query: dict) -> str:
     return f"{name}.map(value => ({key}, {query_value_text(ctx, op, query, query)}))"
 
 
-def query_array(ctx: ContractContext, op: dict, query: dict) -> str:
+def query_array(ctx: ContractContext, op: SpecDict, query: SpecDict) -> str:
     """One multi-valued query parameter as a List[(key, value)], one pair per element."""
     check_query_collection_format(op, query)
     name = identifier(query["name"])
@@ -1479,7 +1529,7 @@ def scalar_query_segment(scalars: list[str]) -> Expr:
     return Call("List", tuple(scalars), ".flatten")
 
 
-def query_expr(ctx: ContractContext, op: dict) -> Expr:
+def query_expr(ctx: ContractContext, op: SpecDict) -> Expr:
     """The query list, keeping parameter order: runs of scalars are flattened once, arrays appended."""
     segments: list[Expr] = []
     scalars: list[str] = []
@@ -1498,7 +1548,7 @@ def query_expr(ctx: ContractContext, op: dict) -> Expr:
     return segments[0] if len(segments) == 1 else Call("List.concat", tuple(segments))
 
 
-def accept_expr(op: dict) -> str:
+def accept_expr(op: SpecDict) -> str:
     produces = op.get("produces", [])
     return str_override(op, "accept") or (
         "Accept.Html" if produces == ["text/html"]
@@ -1507,7 +1557,7 @@ def accept_expr(op: dict) -> str:
     )
 
 
-def request_method(ctx: ContractContext, path: str, op: dict) -> str:
+def request_method(ctx: ContractContext, path: str, op: SpecDict) -> str:
     method_name = identifier(op["operationId"])
     params = ("config: GiteaConfig", *(arg.declared() for arg in args_for(ctx, op)))
     result = success(ctx, op)
@@ -1529,24 +1579,24 @@ def request_method(ctx: ContractContext, path: str, op: dict) -> str:
     return f"  {render(signature, 2)}\n    {render(call, 4)}\n"
 
 
-def body_expr(op: dict) -> str:
+def body_expr(op: SpecDict) -> str:
     if parameters(op)[2] is None:
         return "None"
     return "Some(body)" if bool_override(op, "raw_body") else "Some(body.toJson)"
 
 
-def media_args(op: dict) -> tuple[str, ...]:
+def media_args(op: SpecDict) -> tuple[str, ...]:
     """Named content-type and accept arguments, omitted where fromContract's JSON defaults apply."""
     content_type = "contentType = MediaType.TextPlain" if bool_override(op, "raw_body") else None
     accept = accept_expr(op)
     return tuple(arg for arg in (content_type, None if accept == "Accept.Json" else f"accept = {accept}") if arg)
 
 
-def check_method(op: dict, method: str) -> None:
+def check_method(op: SpecDict, method: str) -> None:
     require(method in SUPPORTED_METHODS, f"{op['operationId']}: unsupported HTTP method {method}")
 
 
-def endpoint(path: str, method: str, op: dict) -> str:
+def endpoint(path: str, method: str, op: SpecDict) -> str:
     check_method(op, method)
     name = identifier(op["operationId"])
     declared = tuple(
@@ -1566,19 +1616,19 @@ def endpoint(path: str, method: str, op: dict) -> str:
     return f"  {render(value, 2)}\n"
 
 
-def grouped(operations: Iterable[tuple[str, str, dict]]) -> dict[str, list[tuple[str, str, dict]]]:
+def grouped(operations: Iterable[tuple[str, str, SpecDict]]) -> dict[str, list[tuple[str, str, SpecDict]]]:
     """Operations keyed by client namespace group, keeping spec order within and across groups."""
-    groups: dict[str, list[tuple[str, str, dict]]] = {}
+    groups: dict[str, list[tuple[str, str, SpecDict]]] = {}
     for path, method, op in operations:
         groups.setdefault(group_for(path), []).append((path, method, op))
     return groups
 
 
-def operation_groups(ctx: ContractContext) -> dict[str, list[tuple[str, str, dict]]]:
+def operation_groups(ctx: ContractContext) -> dict[str, list[tuple[str, str, SpecDict]]]:
     return grouped(generated_operations(ctx))
 
 
-def generated_operations(ctx: ContractContext) -> tuple[tuple[str, str, dict], ...]:
+def generated_operations(ctx: ContractContext) -> tuple[tuple[str, str, SpecDict], ...]:
     """Every operation the generator emits a method for: the spec-owned ones, then their companions."""
     return (*ctx.remaining_operations, *ctx.companion_operations)
 
@@ -1596,7 +1646,7 @@ def check_runner_token_companions(ctx: ContractContext) -> None:
     require(not collisions, f"RUNNER_TOKEN_COMPANIONS companion ids collide with existing operations: {collisions}")
 
 
-def documented_operations(ctx: ContractContext) -> list[tuple[str, str, dict]]:
+def documented_operations(ctx: ContractContext) -> list[tuple[str, str, SpecDict]]:
     """Generated operations followed by the hand-written exceptional ones, as the docs and audit list them."""
     exceptional = [
         (path, method, operation)
@@ -1606,7 +1656,7 @@ def documented_operations(ctx: ContractContext) -> list[tuple[str, str, dict]]:
     return [*ctx.remaining_operations, *exceptional]
 
 
-def scaladoc(ctx: ContractContext, method: str, path: str, op: dict) -> str:
+def scaladoc(ctx: ContractContext, method: str, path: str, op: SpecDict) -> str:
     summary = doc_text(op.get("summary", "")).rstrip(".")
     lead = f"{summary}. " if summary else ""
     notes = "".join((
@@ -1620,14 +1670,23 @@ def scaladoc(ctx: ContractContext, method: str, path: str, op: dict) -> str:
     return doc_comment(f"{lead}`{method} {path}`.{notes}", 2, param_tags(op))
 
 
-def runner_token_companion_note(op: dict) -> str:
+def markdown_operation_link(operation_id: str) -> str:
+    """Markdown anchor link targeting an operation heading in contract-operations.md."""
+    return f"[`{operation_id}`](#{operation_id.lower()})"
+
+
+def runner_token_companion_note(
+    op: SpecDict,
+    link_formatter: Callable[[str], str] | None = None,
+) -> str:
     companion = RUNNER_TOKEN_COMPANIONS.get(op["operationId"])
     if companion is None:
         return ""
-    return f" Discards the response body; prefer [[{companion}]] to read the token."
+    target = f"[[{companion}]]" if link_formatter is None else link_formatter(companion)
+    return f" Discards the response body; prefer {target} to read the token."
 
 
-def no_content_check_note(ctx: ContractContext, method: str, op: dict) -> str:
+def no_content_check_note(ctx: ContractContext, method: str, op: SpecDict) -> str:
     if method != "GET" or success(ctx, op).scala_type != "Unit":
         return ""
     responses = op.get("responses", {})
@@ -1642,7 +1701,7 @@ def no_content_check_note(ctx: ContractContext, method: str, op: dict) -> str:
     return ""
 
 
-def binary_download_note(ctx: ContractContext, op: dict) -> str:
+def binary_download_note(ctx: ContractContext, op: SpecDict) -> str:
     if success(ctx, op).scala_type != "Chunk[Byte]":
         return ""
     return (
@@ -1651,23 +1710,23 @@ def binary_download_note(ctx: ContractContext, op: dict) -> str:
     )
 
 
-def deprecation_note(op: dict) -> str:
+def deprecation_note(op: SpecDict) -> str:
     return " Deprecated in Gitea's API." if op.get("deprecated") else ""
 
 
-def override_doc_note(op: dict) -> str:
+def override_doc_note(op: SpecDict) -> str:
     if op["operationId"] == "repoCompareDiff":
         return " Returns `Left` (`contract.Compare`) when `output` is `None`, or `Right` (raw diff/patch) when set."
     return ""
 
 
-def param_tags(op: dict) -> tuple[str, ...]:
+def param_tags(op: SpecDict) -> tuple[str, ...]:
     """`@param` tags for the documented parameters, ordered as args_for declares them and named unquoted."""
     documented = ordered_parameters(op, naming=camel_name)
     return tuple(f"@param {name} {doc}" for name, p in documented if (doc := property_doc(p)))
 
 
-def optional_result_note(ctx: ContractContext, op: dict) -> str:
+def optional_result_note(ctx: ContractContext, op: SpecDict) -> str:
     """For an `Option[...]` result, which statuses give `None` and which `Some`; empty otherwise."""
     if success(ctx, op).present_type is None:
         return ""
@@ -1834,7 +1893,7 @@ def used_names(source: str, candidates: tuple[str, ...]) -> list[str]:
     return sorted(name for name in candidates if uses_type(source, name))
 
 
-def requests_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, dict]]) -> str:
+def requests_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, SpecDict]]) -> str:
     methods = "\n".join(request_method(ctx, p, o) for p, _, o in entries)
     gitea = used_names(methods, ("Accept", "GiteaConfig"))
     contract = f"import {CONTRACT_MODEL_PACKAGE}\n" if uses_type(methods, "contract") else ""
@@ -1861,7 +1920,7 @@ def operation_signature(header: str, params: Iterable[str], result_type: str, su
     return Call(header, tuple(params), f": IO[GiteaError, {result_type}]{suffix}", step=4)
 
 
-def operations_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, dict]]) -> str:
+def operations_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, SpecDict]]) -> str:
     decls = []
     for path, method, op in entries:
         signature = operation_signature(
@@ -1890,7 +1949,7 @@ def operations_trait_source(ctx: ContractContext, group: str, entries: list[tupl
     ) + methods
 
 
-def live_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, dict]]) -> str:
+def live_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str, str, SpecDict]]) -> str:
     methods = []
     for _, _, op in entries:
         name = identifier(op["operationId"])
@@ -1920,7 +1979,7 @@ def live_trait_source(ctx: ContractContext, group: str, entries: list[tuple[str,
     ) + body
 
 
-def sample_argument(operation_id: str, parameter: dict) -> tuple[str, list[str]]:
+def sample_argument(operation_id: str, parameter: SpecDict) -> tuple[str, list[str]]:
     """A path or query parameter's wire-spec sample: the Scala literal passed (before any `Some`) and
     the values it puts on the wire, in order."""
     enum_name = query_enum(operation_id, parameter["name"])
@@ -1943,7 +2002,7 @@ def sample_argument(operation_id: str, parameter: dict) -> tuple[str, list[str]]
     return '"example"', ["example"]
 
 
-def test_argument(ctx: ContractContext, parameter: dict, operation_id: str) -> str:
+def test_argument(ctx: ContractContext, parameter: SpecDict, operation_id: str) -> str:
     """The sample Scala literal a wire case passes for one parameter, before any `Some`."""
     if parameter["in"] == "body":
         value = sample_value(ctx, parameter.get("schema", parameter))
@@ -1955,7 +2014,7 @@ def test_argument(ctx: ContractContext, parameter: dict, operation_id: str) -> s
     return literal
 
 
-def schema_fixture(ctx: ContractContext, schema: dict | None) -> str:
+def schema_fixture(ctx: ContractContext, schema: SpecDict | None) -> str:
     """The wire body text for one response schema: empty when absent, raw string when string, else compact JSON."""
     if schema is None:
         return ""
@@ -1965,7 +2024,7 @@ def schema_fixture(ctx: ContractContext, schema: dict | None) -> str:
     return json.dumps(sample, separators=(",", ":"))
 
 
-def success_fixture(ctx: ContractContext, op: dict, responses: list[tuple[int, dict]]) -> tuple[int, str]:
+def success_fixture(ctx: ContractContext, op: SpecDict, responses: list[tuple[int, SpecDict]]) -> tuple[int, str]:
     """The success status the wire spec answers with, and the body it sends."""
     success_with_schema = [(code, success_schema(ctx, r)) for code, r in responses if success_schema(ctx, r) is not None]
     code, schema = success_with_schema[0] if success_with_schema else (responses[0][0], None)
@@ -1973,7 +2032,7 @@ def success_fixture(ctx: ContractContext, op: dict, responses: list[tuple[int, d
     return code, schema_fixture(ctx, schema) if forced is None else forced
 
 
-def expected_query(op: dict) -> list[tuple[str, str]]:
+def expected_query(op: SpecDict) -> list[tuple[str, str]]:
     expected = []
     for query in parameters(op)[1]:
         check_query_collection_format(op, query)
@@ -1986,18 +2045,18 @@ def expected_query(op: dict) -> list[tuple[str, str]]:
 EXPECTED_ACCEPT_HEADERS = {"Accept.Html": "text/html", "Accept.TextPlain": "text/plain"}
 
 
-def expected_accept(op: dict) -> str | None:
+def expected_accept(op: SpecDict) -> str | None:
     """The Accept header the wire spec expects, or None for the JSON default."""
     return str_override(op, "expected_accept") or EXPECTED_ACCEPT_HEADERS.get(accept_expr(op))
 
 
-def wire_argument(ctx: ContractContext, op: dict, parameter: dict, arg: Arg) -> str:
+def wire_argument(ctx: ContractContext, op: SpecDict, parameter: SpecDict, arg: Arg) -> str:
     """One sample argument, wrapped in `Some` where the API declares it with a `None` default."""
     literal = test_argument(ctx, parameter, op["operationId"])
     return f"Some({literal})" if arg.default is not None else literal
 
 
-def wire_arguments(ctx: ContractContext, op: dict) -> str:
+def wire_arguments(ctx: ContractContext, op: SpecDict) -> str:
     """The sample arguments a wire case passes, in args_for order."""
     return ", ".join(
         wire_argument(ctx, op, parameter, arg)
@@ -2005,7 +2064,7 @@ def wire_arguments(ctx: ContractContext, op: dict) -> str:
     )
 
 
-def expected_uri(path: str, op: dict) -> str:
+def expected_uri(path: str, op: SpecDict) -> str:
     """The request URI, query excluded, that the sample path arguments produce."""
     by_name = {p["name"]: p for p in parameters(op)[0]}
     expected_path = re.sub(
@@ -2016,12 +2075,12 @@ def expected_uri(path: str, op: dict) -> str:
     return f"https://gitea.example/root/api/v1{expected_path}"
 
 
-def query_pairs_literal(op: dict) -> str:
+def query_pairs_literal(op: SpecDict) -> str:
     """Comma-separated Scala `(key, value)` pairs expected on the request URI."""
     return ", ".join(f"({scala_literal(key)}, {scala_literal(value)})" for key, value in expected_query(op))
 
 
-def binary_wire_case(op: dict, build: str, uri: str, method: str = "GET") -> str:
+def binary_wire_case(op: SpecDict, build: str, uri: str, method: str = "GET") -> str:
     """A wire case for a raw-bytes download: method, auth, query, octet-stream Accept, bytes, and error mapping."""
     failures = [
         int(status)
@@ -2068,7 +2127,7 @@ def secret_decode_assertions(code: int) -> list[str]:
     ]
 
 
-def status_assertions(ctx: ContractContext, op: dict, code: int, success_schemas: dict[int, dict | None]) -> list[str]:
+def status_assertions(ctx: ContractContext, op: SpecDict, code: int, success_schemas: dict[int, SpecDict | None]) -> list[str]:
     """The decode at the fixture status, every failure status against toError, then every other 2xx."""
     failures = [
         int(status)
@@ -2097,12 +2156,12 @@ def status_assertions(ctx: ContractContext, op: dict, code: int, success_schemas
     return assertions
 
 
-def accept_assertions(op: dict) -> list[str]:
+def accept_assertions(op: SpecDict) -> list[str]:
     accept = expected_accept(op)
     return [] if accept is None else [f'request.header("Accept").contains("{accept}")']
 
 
-def body_assertions(ctx: ContractContext, op: dict) -> list[str]:
+def body_assertions(ctx: ContractContext, op: SpecDict) -> list[str]:
     """The Content-Type and body the request sends: raw text, JSON compared structurally, or no body."""
     body = parameters(op)[2]
     if body is None:
@@ -2120,7 +2179,7 @@ def body_assertions(ctx: ContractContext, op: dict) -> list[str]:
     ]
 
 
-def wire_case(ctx: ContractContext, path: str, method: str, op: dict) -> str:
+def wire_case(ctx: ContractContext, path: str, method: str, op: SpecDict) -> str:
     """One wire spec case: build the request from sample arguments, then check what it sends and decodes."""
     args_text = wire_arguments(ctx, op)
     builder = f"Generated{group_for(path)}Requests.{identifier(op['operationId'])}"
@@ -2155,7 +2214,7 @@ def failure_assertion(status: str) -> str:
     return f"decodedFailure(built, {status}) == mappedFailure(built, {status})"
 
 
-def expected_decoded(ctx: ContractContext, op: dict, schema: dict | None, body: str) -> str:
+def expected_decoded(ctx: ContractContext, op: SpecDict, schema: SpecDict | None, body: str) -> str:
     """The decode result for a success response whose body is the Scala expression `body`."""
     forced = str_override(op, "expected")
     if forced is not None:
@@ -2176,7 +2235,7 @@ WIRE_CASES_PER_SPEC = 30
 EXPECTED_GENERATED_OPERATIONS = 308
 
 
-def wire_spec_chunks(ctx: ContractContext) -> list[tuple[str, tuple[tuple[str, str, dict], ...]]]:
+def wire_spec_chunks(ctx: ContractContext) -> list[tuple[str, tuple[tuple[str, str, SpecDict], ...]]]:
     """Generated operations split into wire spec files, each paired with its spec object name."""
     entries = generated_operations(ctx)
     chunks = [entries[start:start + WIRE_CASES_PER_SPEC] for start in range(0, len(entries), WIRE_CASES_PER_SPEC)]
@@ -2193,8 +2252,8 @@ def generate_wire_tests(ctx: ContractContext) -> None:
             '    json.fromJson[A].fold(message => throw AssertionError(s"fixture does not decode: $message"), identity)\n\n'
             if "fixture[" in joined else ""
         )
-        chunk_import = ("zio.Chunk",) if re.search(r"\bChunk\b", joined) else ()
-        stub_import = ("sttp.client4.testing.{BackendStub, ResponseStub}",) if "BackendStub" in joined else ()
+        chunk_import = ("zio.Chunk",) if uses_type(joined, "Chunk") else ()
+        stub_import = ("sttp.client4.testing.{BackendStub, ResponseStub}",) if uses_type(joined, "BackendStub") else ()
         imports = (
             "io.worxbend.gitea4s.error.GiteaError",
             "io.worxbend.gitea4s.http.*",
@@ -2226,7 +2285,7 @@ def generate_wire_tests(ctx: ContractContext) -> None:
         write_utf8(ctx.wire_spec_dir / f"{name}.scala", wire_spec.source(cases))
 
 
-def response_label(response: dict) -> str:
+def response_label(response: SpecDict) -> str:
     if "$ref" in response:
         return response["$ref"]
     schema = response.get("schema", {})
@@ -2260,7 +2319,7 @@ def generate_audit_expectations(ctx: ContractContext) -> None:
     write_utf8(ctx.wire_spec_dir / AUDIT_EXPECTATIONS_FILE, source)
 
 
-def render_type(schema: dict) -> str:
+def render_type(schema: SpecDict) -> str:
     if "$ref" in schema:
         return "`contract." + ref_name(schema) + "`"
     if schema.get("type") == "array":
@@ -2298,7 +2357,7 @@ def generate_operation_docs(ctx: ContractContext) -> None:
     write_utf8(ctx.docs_dir / "contract-operations.md", "\n".join(text))
 
 
-def documented_signature(ctx: ContractContext, op: dict) -> str:
+def documented_signature(ctx: ContractContext, op: SpecDict) -> str:
     """The method signature the docs list: the hand-written one for an exceptional operation, else the generated."""
     op_id = op["operationId"]
     if op_id in EXCEPTIONAL_OPERATIONS:
@@ -2307,7 +2366,7 @@ def documented_signature(ctx: ContractContext, op: dict) -> str:
     return f"{identifier(op_id)}({params}): IO[GiteaError, {success(ctx, op).scala_type}]"
 
 
-def parameter_doc_type(operation_id: str, p: dict) -> str:
+def parameter_doc_type(operation_id: str, p: SpecDict) -> str:
     """Human-readable parameter type for contract-operations.md, honoring QUERY_ENUMS."""
     enum_name = query_enum(operation_id, p["name"]) if p["in"] == "query" else None
     if enum_name is not None:
@@ -2316,7 +2375,21 @@ def parameter_doc_type(operation_id: str, p: dict) -> str:
     return render_type(p.get("schema", p))
 
 
-def operation_doc_lines(ctx: ContractContext, path: str, method: str, op: dict) -> list[str]:
+def operation_doc_parameter_line(operation_id: str, p: SpecDict) -> str:
+    """One Markdown bullet describing an operation parameter using Scala's `body` name for body inputs."""
+    description = " ".join(p.get("description", "").split())
+    is_body = p["in"] == "body"
+    name = "body" if is_body else p["name"]
+    required = "required" if p.get("required") or is_body else "optional"
+    shape = parameter_doc_type(operation_id, p)
+    details = [p["in"], required, shape]
+    if is_body and p["name"] != "body":
+        details.append(f"spec name `{p['name']}`")
+    suffix = f": {description}" if description else ""
+    return f"- `{name}` ({', '.join(details)}){suffix}"
+
+
+def operation_doc_lines(ctx: ContractContext, path: str, method: str, op: SpecDict) -> list[str]:
     """The contract-operations.md section of one operation: its call, parameters and responses."""
     group = group_for(path)
     lines = [
@@ -2325,11 +2398,14 @@ def operation_doc_lines(ctx: ContractContext, path: str, method: str, op: dict) 
         f"**{method} `{path}`** — ``client.{client_accessor(group)}.{documented_signature(ctx, op)}``",
         "",
     ]
+    notes = (
+        runner_token_companion_note(op, markdown_operation_link)
+        + deprecation_note(op)
+    ).strip()
+    if notes:
+        lines.extend([notes, ""])
     for p in op.get("parameters", []):
-        description = p.get("description", "").strip().replace("\n", " ")
-        required = "required" if p.get("required") or p["in"] == "body" else "optional"
-        shape = parameter_doc_type(op["operationId"], p)
-        lines.append(f"- `{p['name']}` ({p['in']}, {required}, {shape})" + (f": {description}" if description else ""))
+        lines.append(operation_doc_parameter_line(op["operationId"], p))
     for status, response in op["responses"].items():
         lines.append(f"- HTTP {status}: `{response_label(response)}`")
     lines.append("")
@@ -2350,7 +2426,7 @@ def generate_model_docs(ctx: ContractContext) -> None:
     write_utf8(ctx.docs_dir / "contract-models.md", "\n".join(model_lines))
 
 
-def model_doc_lines(name: str, definition: dict) -> list[str]:
+def model_doc_lines(name: str, definition: SpecDict) -> list[str]:
     """The contract-models.md section of one definition: its fields, or the wrapped value type."""
     heading = [f"## `{name}`", ""]
     if not is_record(definition):
@@ -2376,7 +2452,7 @@ def check_operation_overrides(ctx: ContractContext) -> None:
     require(not stale, f"OPERATION_OVERRIDES names operations the generator does not own: {stale}")
 
 
-def check_operation(ctx: ContractContext, path: str, method: str, operation: dict) -> None:
+def check_operation(ctx: ContractContext, path: str, method: str, operation: SpecDict) -> None:
     """Every per-operation check the emitters would otherwise trip over midway through writing files."""
     check_generated_parameters(operation)
     args_for(ctx, operation)
@@ -2385,6 +2461,8 @@ def check_operation(ctx: ContractContext, path: str, method: str, operation: dic
     check_method(operation, method)
     check_path_template(operation, path)
     require(bool(success_responses(operation)), f"{operation['operationId']}: no 2xx success response declared")
+    for response in operation.get("responses", {}).values():
+        resolved_response(ctx, response)
     success(ctx, operation)
 
 

@@ -65,6 +65,43 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
         }
       ),
       suite("status-set decoders")(
+        test("decodeJsonAt decodes only the exact single status when it is 2xx") {
+          assertTrue(
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Created), StatusCode.Created) == Right(7),
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.Ok), StatusCode.Created) ==
+              Left(GiteaResponseMapper.toError(raw("7", StatusCode.Ok))),
+            GiteaResponseMapper.decodeJsonAt[Int](raw("7", StatusCode.NotFound), StatusCode.NotFound) ==
+              Left(GiteaResponseMapper.toError(raw("7", StatusCode.NotFound)))
+          )
+        },
+        test("decodeNoContent accepts only 204") {
+          assertTrue(
+            GiteaResponseMapper.decodeNoContent(raw("", StatusCode.NoContent)) == Right(()),
+            GiteaResponseMapper.decodeNoContent(raw("", StatusCode.Ok)) ==
+              Left(GiteaResponseMapper.toError(raw("", StatusCode.Ok))),
+            GiteaResponseMapper.decodeNoContent(raw("", StatusCode.Accepted)) ==
+              Left(GiteaResponseMapper.toError(raw("", StatusCode.Accepted))),
+            GiteaResponseMapper.decodeNoContent(raw("", StatusCode.NotFound)) ==
+              Left(GiteaResponseMapper.toError(raw("", StatusCode.NotFound)))
+          )
+        },
+        test("decodeAcceptedOrNoContent accepts only 202 and 204") {
+          assertTrue(
+            GiteaResponseMapper.decodeAcceptedOrNoContent(raw("", StatusCode.Accepted)) == Right(()),
+            GiteaResponseMapper.decodeAcceptedOrNoContent(raw("", StatusCode.NoContent)) == Right(()),
+            GiteaResponseMapper.decodeAcceptedOrNoContent(raw("", StatusCode.Ok)) ==
+              Left(GiteaResponseMapper.toError(raw("", StatusCode.Ok))),
+            GiteaResponseMapper.decodeAcceptedOrNoContent(raw("", StatusCode.NotFound)) ==
+              Left(GiteaResponseMapper.toError(raw("", StatusCode.NotFound)))
+          )
+        },
+        test("decodeStringAt decodes only the exact single 2xx status") {
+          assertTrue(
+            GiteaResponseMapper.decodeStringAt(raw("ok", StatusCode.Ok), StatusCode.Ok) == Right("ok"),
+            GiteaResponseMapper.decodeStringAt(raw("ok", StatusCode.Created), StatusCode.Ok) ==
+              Left(GiteaResponseMapper.toError(raw("ok", StatusCode.Created)))
+          )
+        },
         test("decodeJsonAt decodes only the accepted statuses") {
           val accepted = Set(StatusCode.Ok, StatusCode.Created)
 

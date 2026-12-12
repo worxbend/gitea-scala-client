@@ -5,6 +5,8 @@ import zio.json.*
 
 /** RunnerRegistrationToken is the token a Gitea Actions runner registers with
   *
+  * `RunnerRegistrationToken` carries credentials, so its `toString` hides all values.
+  *
   * Required on the wire: `token`.
   *
   * @param token The registration token

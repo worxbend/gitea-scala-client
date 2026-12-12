@@ -1,13 +1,16 @@
 package io.worxbend.gitea4s.http
 
-import io.worxbend.gitea4s.ClientSpecFixtures.taskStub
+import io.worxbend.gitea4s.ClientSpecFixtures.{elapseRetrySleeps, taskStub}
 import io.worxbend.gitea4s.error.GiteaError
 import io.worxbend.gitea4s.http.HttpSpecFixtures.config
-import io.worxbend.gitea4s.model.contract
+import io.worxbend.gitea4s.model.{EditGitHookOption, GitHook, contract}
+import io.worxbend.gitea4s.observability.GiteaObserver
 import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.model.StatusCode
 import zio.test.*
 import zio.{Duration, Ref, Task}
+
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The public runner sends a builder's request through the backend and decodes the answer. */
 object GiteaRequestRunnerSpec extends ZIOSpecDefault:
@@ -15,6 +18,15 @@ object GiteaRequestRunnerSpec extends ZIOSpecDefault:
   private def countingBackend(sent: Ref[List[String]], status: StatusCode, body: String): BackendStub[Task] =
     taskStub.whenAnyRequest.thenRespondF { request =>
       sent.update(_ :+ s"${request.method} ${request.uri.path.mkString("/")}").as(ResponseStub.adjust(body, status))
+    }
+
+  /** Answers the first attempt with 503 ServiceUnavailable and subsequent attempts with 200 OK. */
+  private def transientFailureThenOkBackend(attempts: Ref[Int], okBody: String): BackendStub[Task] =
+    taskStub.whenAnyRequest.thenRespondF { _ =>
+      attempts.updateAndGet(_ + 1).map { n =>
+        if n == 1 then ResponseStub.adjust("unavailable", StatusCode.ServiceUnavailable)
+        else ResponseStub.adjust(okBody, StatusCode.Ok)
+      }
     }
 
   def spec: Spec[Any, GiteaError] = suite("GiteaRequestRunner")(
@@ -50,26 +62,45 @@ object GiteaRequestRunnerSpec extends ZIOSpecDefault:
       yield assertTrue(result.left.exists(_.isInstanceOf[GiteaError.NotFound]))
     },
     test("retries an idempotent write opted in via copy(retryable = true) and notifies observer") {
+      val original = GiteaRequests.editGitHook(
+        config,
+        "octocat",
+        "hello-world",
+        "pre-receive",
+        EditGitHookOption(content = Some("#!/bin/sh"))
+      )
       for
+        unoptedAttempts <- Ref.make(0)
+        unoptedRunner = GiteaRequestRunner.fromConfig(
+          config.withMaxRetries(1),
+          transientFailureThenOkBackend(unoptedAttempts, """{"name":"pre-receive"}""")
+        )
+        unoptedResult <- unoptedRunner.send(original).either
+        unoptedTotal <- unoptedAttempts.get
         attempts <- Ref.make(0)
         observed <- Ref.make(0)
-        backend = taskStub.whenAnyRequest.thenRespondF { _ =>
-          attempts.updateAndGet(_ + 1).map { n =>
-            if n == 1 then ResponseStub.adjust("unavailable", StatusCode.ServiceUnavailable)
-            else ResponseStub.adjust("""{"version":"1.27.3"}""", StatusCode.Ok)
-          }
+        observer = GiteaObserver.fromFunction(_ => observed.update(_ + 1))
+        runner = GiteaRequestRunner.fromConfig(
+          config.withMaxRetries(1).withObserver(observer),
+          transientFailureThenOkBackend(attempts, """{"name":"pre-receive"}""")
+        )
+        builtCount = new AtomicInteger(0)
+        effect = runner.send {
+          val _ = builtCount.incrementAndGet()
+          original.copy(retryable = true)
         }
-        observer = io.worxbend.gitea4s.observability.GiteaObserver.fromFunction(_ => observed.update(_ + 1))
-        runner = GiteaRequestRunner.fromConfig(config.withMaxRetries(1).withObserver(observer), backend)
-        builtCount = new java.util.concurrent.atomic.AtomicInteger(0)
-        writeReq = GeneratedCatalogRequests.getVersion(config).copy(retryable = true)
-        fiber <- runner.send { builtCount.incrementAndGet(); writeReq }.fork
-        _ <- io.worxbend.gitea4s.ClientSpecFixtures.elapseRetrySleeps(1)
-        version <- fiber.join
+        builtBeforeRun = builtCount.get()
+        fiber <- effect.fork
+        _ <- elapseRetrySleeps(1)
+        hook <- fiber.join
         totalAttempts <- attempts.get
         totalObserved <- observed.get
       yield assertTrue(
-        version == contract.ServerVersion(Some("1.27.3")),
+        !original.retryable,
+        unoptedResult == Left(GiteaError.ServerError(503, "unavailable")),
+        unoptedTotal == 1,
+        builtBeforeRun == 0,
+        hook == GitHook(name = Some("pre-receive")),
         totalAttempts == 2,
         totalObserved == 1,
         builtCount.get() == 1

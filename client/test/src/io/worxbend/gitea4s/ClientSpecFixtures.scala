@@ -107,7 +107,15 @@ private[gitea4s] object ClientSpecFixtures:
     * no sleep to find.
     */
   def elapseRetrySleeps(retries: Int): UIO[Unit] =
-    ZIO.foreachDiscard(1 to retries)(_ => nextRetryDeadline.flatMap(deadline => TestClock.setTime(deadline)))
+    ZIO.foreachDiscard(1 to retries)(_ => measureNextRetrySleep)
+
+  /** Waits for the next retry sleep, advances the test clock to its deadline, and returns its duration. */
+  def measureNextRetrySleep: UIO[Duration] =
+    for
+      now <- Clock.instant
+      deadline <- nextRetryDeadline(now)
+      _ <- TestClock.setTime(deadline)
+    yield java.time.Duration.between(now, deadline)
 
   private def nextScripted(script: ResponseScript): Task[Response[StubBody]] =
     script.modify {
@@ -120,9 +128,9 @@ private[gitea4s] object ClientSpecFixtures:
       case StringBody(value, _, _) => value.fromJson[Json.Obj].toOption
       case _ => None
 
-  /** Waits for a retry sleep to be pending and returns the earliest such deadline. */
-  private def nextRetryDeadline: UIO[Instant] =
-    Clock.instant.flatMap(now => (ZIO.yieldNow *> pendingRetryDeadlines(now)).repeatUntil(_.nonEmpty).map(_.min))
+  /** Waits for a retry sleep after `now` to be pending and returns the earliest such deadline. */
+  private def nextRetryDeadline(now: Instant): UIO[Instant] =
+    (ZIO.yieldNow *> pendingRetryDeadlines(now)).repeatUntil(_.nonEmpty).map(_.min)
 
   /** The pending sleeps that end after `now` but before the retry delay cap, i.e. retry backoffs. */
   private def pendingRetryDeadlines(now: Instant): UIO[List[Instant]] =

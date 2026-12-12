@@ -5,6 +5,8 @@ import zio.json.*
 
 /** MigrateRepoOptions options for migrating repository's this is used to interact with api v1
   *
+  * `MigrateRepoOptions` carries credentials, so its `toString` hides all values.
+  *
   * Required on the wire: `cloneAddr`, `repoName`. Construct with named arguments; optional fields default to `None` and
   * are omitted from the JSON.
   *

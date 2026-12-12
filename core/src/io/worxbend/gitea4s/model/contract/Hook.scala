@@ -7,6 +7,8 @@ import zio.json.*
 
 /** Hook a hook is a web hook when one repository changed
   *
+  * `Hook` carries credentials, so its `toString` hides all values.
+  *
   * @param active Whether the webhook is active and will be triggered
   * @param authorizationHeader Authorization header to include in webhook requests
   * @param branchFilter Branch filter pattern to determine which branches trigger the webhook

@@ -108,6 +108,28 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           .either
           .map(result => assertTrue(result == Left(GiteaError.TransportError(cause))))
       },
+      test("emits initial bytes before TransportError and releases body when a 2xx body fails mid-stream") {
+        val cause = new java.io.IOException("stream reset mid-body")
+        val initialBytes = Chunk[Byte](1, 2, 3)
+
+        for
+          received <- Ref.make(Chunk.empty[Byte])
+          released <- Ref.make(false)
+          body = ZStream
+            .acquireReleaseWith(ZIO.unit)(_ => released.set(true))
+            .flatMap(_ => ZStream.fromChunk(initialBytes) ++ ZStream.fail(cause))
+          result <- ZioGiteaDownloads(config, stubBackend(body))
+            .rawFile("alice", "api", "README.md")
+            .runForeachChunk(chunk => received.update(_ ++ chunk))
+            .either
+          bytes <- received.get
+          wasReleased <- released.get
+        yield assertTrue(
+          bytes == initialBytes,
+          result == Left(GiteaError.TransportError(cause)),
+          wasReleased
+        )
+      },
       test("releases the response body when interrupted after the response and before the body starts") {
         // sttp cancels an unsafe JDK publisher only when send ends abnormally. ZStream.unwrap
         // yields between that successful send and the body channel, so a pending interrupt

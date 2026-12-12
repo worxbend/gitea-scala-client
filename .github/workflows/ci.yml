@@ -11,10 +11,10 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Without this, a push to a branch that has an open PR runs the whole matrix
-# twice, and superseded runs keep burning runners after a follow-up push.
+# Cancel superseded runs for the same ref (such as follow-up pushes to master or a PR),
+# keying pull_request runs by github.ref so matching branch names do not cancel each other.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # This workflow only compiles and tests; it never writes to the repository.

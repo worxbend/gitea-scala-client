@@ -804,6 +804,32 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           result.isLeft &&
           !result.left.toOption.exists(err => err.message.contains(secret) || err.toString.contains(secret))
         })
+      },
+      test("does not leak secret literals in HOCON WrongType concatenation errors") {
+        val secret = "ghp_SUPERSECRET"
+        val stringPlusObject = GiteaConfig.fromTypesafeString(
+          s"""gitea4s { url = "https://gitea.example", token = "$secret" { a = 1 } }"""
+        )
+        val listPlusString = GiteaConfig.fromTypesafeString(
+          s"""gitea4s { url = "https://gitea.example", token = ["$secret"] "x" }"""
+        )
+        val results = List(stringPlusObject, listPlusString)
+
+        assertTrue(results.forall {
+          case Left(err: GiteaConfigError.ConfigUnavailable) =>
+            err.message.contains("has the wrong type") &&
+            !err.message.contains(secret) &&
+            !err.toString.contains(secret)
+          case _ => false
+        })
+      },
+      test("safeMessage falls back to the exception class name when the message is blank") {
+        assertTrue(
+          GiteaConfigParsing.safeMessage(new RuntimeException()) == "java.lang.RuntimeException",
+          GiteaConfigParsing.safeMessage(new RuntimeException("")) == "java.lang.RuntimeException",
+          GiteaConfigParsing.safeMessage(new RuntimeException("   \t\n ")) == "java.lang.RuntimeException",
+          GiteaConfigParsing.safeMessage(new RuntimeException("actual reason")) == "actual reason"
+        )
       }
     ) @@ TestAspect.sequential
 

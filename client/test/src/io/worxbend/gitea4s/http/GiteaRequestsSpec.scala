@@ -3428,6 +3428,32 @@ object GiteaRequestsSpec extends ZIOSpecDefault:
           HttpSpecFixtures.stringBody(built) == """{"name":"repo"}"""
         )
       },
+      test("withJsonBody strips URI userinfo and fragment while preserving query parameters") {
+        val userInfoAndFragment = basicRequest
+          .post(uri"https://alice:hunter2@gitea.example/root/api/v1/user/repos?dry_run=true#access_token=secret")
+          .response(asStringAlways)
+        val fragmentOnly = basicRequest
+          .post(uri"https://gitea.example/root/api/v1/user/repos?dry_run=true#access_token=secret")
+          .response(asStringAlways)
+
+        val builtUserInfoAndFragment = GiteaRequests.withJsonBody(noOtpConfig, userInfoAndFragment, """{"name":"repo"}""")
+        val builtFragmentOnly = GiteaRequests.withJsonBody(noOtpConfig, fragmentOnly, """{"name":"repo"}""")
+
+        assertTrue(
+          builtUserInfoAndFragment.uri.authority.flatMap(_.userInfo).isEmpty,
+          builtUserInfoAndFragment.uri.fragmentSegment.isEmpty,
+          !builtUserInfoAndFragment.uri.toString.contains("hunter2"),
+          !builtUserInfoAndFragment.uri.toString.contains("access_token"),
+          builtUserInfoAndFragment.uri.toString == "https://gitea.example/root/api/v1/user/repos?dry_run=true",
+          builtUserInfoAndFragment.uri.paramsMap == Map("dry_run" -> "true"),
+          builtUserInfoAndFragment.header("Content-Type").exists(_.startsWith("application/json")),
+          HttpSpecFixtures.stringBody(builtUserInfoAndFragment) == """{"name":"repo"}""",
+          builtFragmentOnly.uri.fragmentSegment.isEmpty,
+          !builtFragmentOnly.uri.toString.contains("access_token"),
+          builtFragmentOnly.uri.toString == "https://gitea.example/root/api/v1/user/repos?dry_run=true",
+          builtFragmentOnly.uri.paramsMap == Map("dry_run" -> "true")
+        )
+      },
       test("builds schema-traceable edit issue request with JSON body") {
         val body = EditIssue(
           title = Some("Retitle"),

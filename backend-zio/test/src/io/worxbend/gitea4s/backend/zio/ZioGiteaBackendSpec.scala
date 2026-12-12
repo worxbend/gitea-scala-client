@@ -88,11 +88,12 @@ object ZioGiteaBackendSpec extends ZIOSpecDefault:
               yield assertTrue(
                 redirectRejection(clientExit).exists(_.contains("Redirect.NEVER")),
                 redirectRejection(downloadsExit).exists(_.contains("Redirect.NEVER")),
-                redirectRejection(clientExit).forall(!_.contains("secret"))
+                redirectRejection(clientExit).forall(!_.contains("secret")),
+                redirectRejection(downloadsExit).forall(!_.contains("secret"))
               )
             }
           }
-          .map(results => assertTrue(results.forall(_.isSuccess)))
+          .map(results => results.reduce(_ && _))
       },
       borrowedTimeoutDefectSpec("negative", FiniteDuration(-1L, MILLISECONDS)),
       borrowedTimeoutDefectSpec("zero", FiniteDuration(0L, MILLISECONDS)),

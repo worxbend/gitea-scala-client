@@ -5,6 +5,8 @@ import zio.json.*
 
 /** CreateHookOptionConfig has all config options in it required are "content_type" and "url" Required
   *
+  * `CreateHookOptionConfig` carries credentials, so its `toString` hides all values.
+  *
   * Encodes as the bare JSON object value, not as an object with a `value` field.
   */
 final case class CreateHookOptionConfig(value: Map[String, String]):

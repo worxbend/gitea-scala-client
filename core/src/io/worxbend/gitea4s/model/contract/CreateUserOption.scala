@@ -7,6 +7,8 @@ import zio.json.*
 
 /** CreateUserOption create user options
   *
+  * `CreateUserOption` carries credentials, so its `toString` hides all values.
+  *
   * Required on the wire: `email`, `username`. Construct with named arguments; optional fields default to `None` and are
   * omitted from the JSON.
   *

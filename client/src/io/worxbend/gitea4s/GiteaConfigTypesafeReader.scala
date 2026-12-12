@@ -48,10 +48,10 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   // A HOCON syntax error quotes the offending source text back, and that text
   // is frequently adjacent to the token: a missing `=` after `token` yields
   // "Key 'token ghp_SUPERSECRET' may not be followed by token". Report the
-  // position instead, which is what a person needs to fix the file. Type and
-  // missing errors name a path and type without quoting a value, and an
-  // unresolved substitution names only the substitution. `NotResolved` and any
-  // other value-bearing `ConfigException` subtypes embed raw HOCON fragments
+  // position instead, which is what a person needs to fix the file. Missing
+  // errors name a path without quoting a value, and an unresolved substitution
+  // names only the substitution. `WrongType`, `NotResolved`, and any other
+  // value-bearing `ConfigException` subtypes embed raw HOCON fragments
   // (such as `ConfigConcatenation` or `ConfigDelayedMerge` pieces), so they
   // are mapped to fixed non-quoting text.
   def parseFailureMessage(error: Throwable): String =
@@ -62,18 +62,17 @@ private[gitea4s] object GiteaConfigTypesafeReader:
   private def safeConfigReason(error: ConfigException): String =
     error match
       case _: ConfigException.NotResolved => "must be resolved before reading"
-      case _: ConfigException.UnresolvedSubstitution | _: ConfigException.Missing | _: ConfigException.WrongType |
-          _: ConfigException.IO =>
+      case _: ConfigException.UnresolvedSubstitution | _: ConfigException.Missing | _: ConfigException.IO =>
         safeMessage(error)
-      case parse: ConfigException.Parse =>
-        Option(parse.origin)
-          .map(origin => s"could not parse HOCON at ${origin.description}")
-          .getOrElse("could not parse HOCON")
+      case wrongType: ConfigException.WrongType => withOrigin(wrongType, "has the wrong type")
+      case parse: ConfigException.Parse => withOrigin(parse, "could not parse HOCON")
       case _: ConfigException.BadValue => "has an invalid value"
-      case other =>
-        Option(other.origin)
-          .map(origin => s"is invalid at ${origin.description}")
-          .getOrElse("is invalid")
+      case other => withOrigin(other, "is invalid")
+
+  private def withOrigin(error: ConfigException, summary: String): String =
+    Option(error.origin)
+      .map(origin => s"$summary at ${origin.description}")
+      .getOrElse(summary)
 
   private def fallbackReason(defaultReason: String)(error: ConfigException): String =
     error match

@@ -49,8 +49,8 @@ import zio.stream.ZStream
   * reports no next page. Each page is a separate read of a live collection, so
   * concurrent writes can make an item repeat or be skipped.
   *
-  * Methods returning `Chunk` issue one request and return that single
-  * response; they do not follow further pages.
+  * Methods returning `Chunk` issue one request and return that single response; they do not follow further pages, even
+  * when they take `page` and `limit`.
   */
 trait IssuesApi extends IssuesOperations:
   /** Uploads an attachment to issue comment `id` (`id` is the comment ID, not the issue index used by
@@ -108,6 +108,9 @@ trait IssuesApi extends IssuesOperations:
 
   def edit(owner: String, repo: String, index: Long, body: EditIssue): IO[GiteaError, Issue]
 
+  /** Closes issue `index` via `PATCH /repos/{owner}/{repo}/issues/{index}` (delegating to [[edit]] with
+    * `IssueState.Closed`).
+    */
   def close(owner: String, repo: String, index: Long): IO[GiteaError, Issue]
 
   def labels(owner: String, repo: String, index: Long): IO[GiteaError, Chunk[Label]]

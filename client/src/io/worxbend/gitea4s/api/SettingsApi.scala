@@ -13,6 +13,8 @@ import zio.IO
   * transport failure, a 429, or a 500/502/503/504. Other methods are sent once.
   * Interrupting the effect interrupts the call and any pending retry; it is not reported as a
   * `GiteaError`.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait SettingsApi:
   def api: IO[GiteaError, GeneralAPISettings]

@@ -43,6 +43,8 @@ import zio.stream.ZStream
   *
   * Methods returning `Chunk` issue one request and return that single
   * response; they do not follow further pages.
+  *
+  * Implement this trait for test doubles only; see the implementation policy in [[io.worxbend.gitea4s.GiteaClient]].
   */
 trait PullRequestsApi:
   /** Replies to review comment `commentId` on pull request `index` (`commentId` is the review comment ID; see `id`
@@ -64,6 +66,11 @@ trait PullRequestsApi:
 
   def pinned(owner: String, repo: String): IO[GiteaError, Chunk[PullRequest]]
 
+  /** Fetches the pull request matching `base` and `head` (`GET /repos/{owner}/{repo}/pulls/{base}/{head}`).
+    *
+    * Encodes each of `base` and `head` as a single URL path segment (for example, slashes in branch names are
+    * percent-encoded).
+    */
   def byBaseHead(owner: String, repo: String, base: String, head: String): IO[GiteaError, PullRequest]
 
   def forCommit(owner: String, repo: String, sha: String): IO[GiteaError, PullRequest]
@@ -86,6 +93,10 @@ trait PullRequestsApi:
 
   def cancelAutoMerge(owner: String, repo: String, index: Long): IO[GiteaError, Unit]
 
+  /** Updates pull request `index`'s head branch from its base branch
+    * (`POST /repos/{owner}/{repo}/pulls/{index}/update`), using `style` (`merge` or `rebase`) as the `style` query
+    * parameter. To edit pull request metadata such as title or state, use [[edit]].
+    */
   def update(owner: String, repo: String, index: Long, style: PullRequestUpdateStyle): IO[GiteaError, Unit]
 
   def requestReviews(

@@ -5,6 +5,8 @@ import zio.json.*
 
 /** EditRepoOption options when editing a repository's properties
   *
+  * `EditRepoOption` carries credentials, so its `toString` hides all values.
+  *
   * Hand-written counterpart: [[io.worxbend.gitea4s.model.EditRepoOption]].
   *
   * @param allowFastForwardOnlyMerge either `true` to allow fast-forward-only merging pull requests, or `false` to

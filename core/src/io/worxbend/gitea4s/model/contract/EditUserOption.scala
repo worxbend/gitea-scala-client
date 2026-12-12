@@ -5,6 +5,8 @@ import zio.json.*
 
 /** EditUserOption edit user options
   *
+  * `EditUserOption` carries credentials, so its `toString` hides all values.
+  *
   * Required on the wire: `sourceId`. Construct with named arguments; optional fields default to `None` and are omitted
   * from the JSON.
   *

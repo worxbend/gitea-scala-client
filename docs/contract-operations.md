@@ -35,6 +35,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/admin/actions/runners/registration-token`** — ``client.actions.adminCreateRunnerRegistrationToken(): IO[GiteaError, Unit]``
 
+Discards the response body; prefer [`adminRunnerRegistrationToken`](#adminrunnerregistrationtoken) to read the token.
+
 - HTTP 200: `#/responses/RegistrationToken`
 
 ### `getAdminRunner`
@@ -106,6 +108,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 ### `orgCreateRunnerRegistrationToken`
 
 **POST `/orgs/{org}/actions/runners/registration-token`** — ``client.actions.orgCreateRunnerRegistrationToken(org: String): IO[GiteaError, Unit]``
+
+Discards the response body; prefer [`orgRunnerRegistrationToken`](#orgrunnerregistrationtoken) to read the token.
 
 - `org` (path, required, string): name of the organization
 - HTTP 200: `#/responses/RegistrationToken`
@@ -332,6 +336,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 ### `repoCreateRunnerRegistrationToken`
 
 **POST `/repos/{owner}/{repo}/actions/runners/registration-token`** — ``client.actions.repoCreateRunnerRegistrationToken(owner: String, repo: String): IO[GiteaError, Unit]``
+
+Discards the response body; prefer [`repoRunnerRegistrationToken`](#reporunnerregistrationtoken) to read the token.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -694,6 +700,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/user/actions/runners/registration-token`** — ``client.actions.userCreateRunnerRegistrationToken(): IO[GiteaError, Unit]``
 
+Discards the response body; prefer [`userRunnerRegistrationToken`](#userrunnerregistrationtoken) to read the token.
+
 - HTTP 200: `#/responses/RegistrationToken`
 
 ### `getUserRunner`
@@ -1047,7 +1055,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/admin/users/{username}/keys`** — ``client.admin.adminCreatePublicKey(username: String, body: contract.CreateKeyOption): IO[GiteaError, contract.PublicKey]``
 
 - `username` (path, required, string): username of the user who is to receive a public key
-- `key` (body, required, `contract.CreateKeyOption`)
+- `body` (body, required, `contract.CreateKeyOption`, spec name `key`)
 - HTTP 201: `#/responses/PublicKey`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 422: `#/responses/validationError`
@@ -1067,7 +1075,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/admin/users/{username}/orgs`** — ``client.admin.adminCreateOrg(username: String, body: contract.CreateOrgOption): IO[GiteaError, contract.Organization]``
 
 - `username` (path, required, string): username of the user who will own the created organization
-- `organization` (body, required, `contract.CreateOrgOption`)
+- `body` (body, required, `contract.CreateOrgOption`, spec name `organization`)
 - HTTP 201: `#/responses/Organization`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 422: `#/responses/validationError`
@@ -1087,7 +1095,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 **POST `/admin/users/{username}/repos`** — ``client.admin.adminCreateRepo(username: String, body: contract.CreateRepoOption): IO[GiteaError, contract.Repository]``
 
 - `username` (path, required, string): username of the user who will own the created repository
-- `repository` (body, required, `contract.CreateRepoOption`)
+- `body` (body, required, `contract.CreateRepoOption`, spec name `repository`)
 - HTTP 201: `#/responses/Repository`
 - HTTP 400: `#/responses/error`
 - HTTP 403: `#/responses/forbidden`
@@ -1263,7 +1271,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/orgs`** — ``client.orgs.orgCreate(body: contract.CreateOrgOption): IO[GiteaError, contract.Organization]``
 
-- `organization` (body, required, `contract.CreateOrgOption`)
+- `body` (body, required, `contract.CreateOrgOption`, spec name `organization`)
 - HTTP 201: `#/responses/Organization`
 - HTTP 403: `#/responses/forbidden`
 - HTTP 422: `#/responses/validationError`
@@ -1763,6 +1771,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **DELETE `/repos/{owner}/{repo}/issues/{index}/comments/{id}`** — ``client.issues.issueDeleteCommentDeprecated(owner: String, repo: String, index: Int, id: Long): IO[GiteaError, Unit]``
 
+Deprecated in Gitea's API.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `index` (path, required, integer): this parameter is ignored
@@ -1774,6 +1784,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 ### `issueEditCommentDeprecated`
 
 **PATCH `/repos/{owner}/{repo}/issues/{index}/comments/{id}`** — ``client.issues.issueEditCommentDeprecated(owner: String, repo: String, index: Int, id: Long, body: contract.EditIssueCommentOption): IO[GiteaError, Option[contract.Comment]]``
+
+Deprecated in Gitea's API.
 
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
@@ -2522,6 +2534,8 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **GET `/repos/{owner}/{repo}/times/{user}`** — ``client.repos.userTrackedTimes(owner: String, repo: String, user: String): IO[GiteaError, Chunk[contract.TrackedTime]]``
 
+Deprecated in Gitea's API.
+
 - `owner` (path, required, string): owner of the repo
 - `repo` (path, required, string): name of the repo
 - `user` (path, required, string): username of the user whose tracked times are to be listed
@@ -3032,7 +3046,7 @@ Mutating requests are not automatically retried. Multipart uploads require `Atta
 
 **POST `/user/gpg_keys`** — ``client.users.userCurrentPostGPGKey(body: contract.CreateGPGKeyOption): IO[GiteaError, contract.GPGKey]``
 
-- `Form` (body, required, `contract.CreateGPGKeyOption`)
+- `body` (body, required, `contract.CreateGPGKeyOption`, spec name `Form`)
 - HTTP 201: `#/responses/GPGKey`
 - HTTP 404: `#/responses/notFound`
 - HTTP 422: `#/responses/validationError`

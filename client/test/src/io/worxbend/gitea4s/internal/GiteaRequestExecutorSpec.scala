@@ -11,7 +11,7 @@ import sttp.client4.impl.zio.RIOMonadAsyncError
 import sttp.client4.testing.{ResponseStub, StubBody}
 import sttp.model.{Header, StatusCode}
 import zio.test.*
-import zio.{Chunk, Clock, Duration, Ref, Task, UIO, ZIO}
+import zio.{Chunk, Duration, Ref, Task, UIO, ZIO}
 
 import java.time.Instant
 
@@ -234,8 +234,13 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
           _ <- TestClock.adjust(Duration.fromMillis(150))
           attempts <- sent.get
           _ <- TestClock.adjust(Duration.fromSeconds(5))
-          _ <- fiber.join
-        yield assertTrue(attempts == 3)
+          result <- fiber.join
+          finalAttempts <- sent.get
+        yield assertTrue(
+          attempts == 3,
+          result == Left(GiteaError.ServerError(503, "")),
+          finalAttempts == 4
+        )
       },
       test("does not retry an error that cannot be retried") {
         val body = """{"message":"nope"}"""
@@ -339,15 +344,6 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // exercising the doubling cap while keeping jittered waits within [4s, 6s].
         val maxRetries = 12
         val maxJitteredBackoff = Duration.fromSeconds(6)
-
-        def measureNextRetrySleep: UIO[Duration] =
-          for
-            now <- Clock.instant
-            _ <- awaitRetrySleep
-            sleeps <- TestClock.sleeps
-            deadline = sleeps.filter(d => d.isAfter(now) && d.isBefore(now.plusSeconds(61))).min
-            _ <- TestClock.setTime(deadline)
-          yield java.time.Duration.between(now, deadline)
 
         for
           sent <- Ref.make(0)
@@ -664,19 +660,21 @@ object GiteaRequestExecutorSpec extends ZIOSpecDefault:
         // The recommended escape hatch in the scaladoc — offer to a `Queue` —
         // is precisely what suspends forever once that queue is full, so this
         // is the shape a well-intentioned observer actually fails in.
-        val stalling = new GiteaObserver:
-          def onComplete(event: RequestEvent): zio.UIO[Unit] = ZIO.never
-
         for
+          interrupted <- zio.Promise.make[Nothing, Unit]
+          stalling = new GiteaObserver:
+            def onComplete(event: RequestEvent): UIO[Unit] = ZIO.never.onInterrupt(interrupted.succeed(()).unit)
           backend <- respondWith(ok(user))
           fiber <- GiteaRequestExecutor(backend, maxRetries = 0, stalling)
             .send(GiteaRequests.currentUser(config))
             .fork
           // The observer budget, not the attempt timeout the finished call left behind.
           _ <- awaitSleepWithin(Duration.fromSeconds(1))
+          early <- fiber.poll
           _ <- TestClock.adjust(Duration.fromSeconds(1))
           result <- fiber.join
-        yield assertTrue(result.login.contains("alice"))
+          _ <- interrupted.await
+        yield assertTrue(early.isEmpty, result.login.contains("alice"))
       },
       test("an observer that throws before returning an effect cannot break a successful call") {
         val throwing = new GiteaObserver:

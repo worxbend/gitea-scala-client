@@ -33,7 +33,7 @@ object GiteaResponseMapper:
     * endpoint promises.
     */
   def decodeJsonAt[A: JsonDecoder](response: Response[String], status: StatusCode): Either[GiteaError, A] =
-    decodeJsonAt[A](response, Set(status))
+    accepting(response, isAcceptedAt(response, status))(decodeBody[A](response))
 
   /** `decodeJsonAt` for a body that carries secrets: a decode failure keeps its message but not the body.
     *
@@ -88,11 +88,11 @@ object GiteaResponseMapper:
 
   /** Accepts only 204; destructive endpoints must not accept an unrelated 200 login page as success. */
   def decodeNoContent(response: Response[String]): Either[GiteaError, Unit] =
-    decodeUnitAt(response, Set(StatusCode.NoContent))
+    accepting(response, response.code == StatusCode.NoContent)(Right(()))
 
   /** Accepts only 202 or 204, discarding the body. */
   def decodeAcceptedOrNoContent(response: Response[String]): Either[GiteaError, Unit] =
-    decodeUnitAt(response, Set(StatusCode.Accepted, StatusCode.NoContent))
+    accepting(response, response.code == StatusCode.Accepted || response.code == StatusCode.NoContent)(Right(()))
 
   /** Succeeds only with a 2xx among the statuses the endpoint promises; any other status is an error. */
   private[gitea4s] def decodeUnitAt(response: Response[String], accepted: Set[StatusCode]): Either[GiteaError, Unit] =
@@ -100,7 +100,7 @@ object GiteaResponseMapper:
 
   /** The raw body, only when the response carries exactly `status` and it is a 2xx. */
   private[gitea4s] def decodeStringAt(response: Response[String], status: StatusCode): Either[GiteaError, String] =
-    accepting(response, isAcceptedAt(response, Set(status)))(Right(response.body))
+    accepting(response, isAcceptedAt(response, status))(Right(response.body))
 
   /** The raw body of any 2xx response. */
   def decodeString(response: Response[String]): Either[GiteaError, String] =
@@ -121,6 +121,10 @@ object GiteaResponseMapper:
   /** A listed status that is also a 2xx; an endpoint's promise never turns a non-2xx into success. */
   private def isAcceptedAt(response: Response[?], accepted: Set[StatusCode]): Boolean =
     accepted.contains(response.code) && response.isSuccess
+
+  /** A single status that is also a 2xx; an endpoint's promise never turns a non-2xx into success. */
+  private def isAcceptedAt(response: Response[?], status: StatusCode): Boolean =
+    response.code == status && response.isSuccess
 
   /** Runs `onAccepted` for an accepted response; any other response becomes its `toError` value. */
   private def accepting[A](response: Response[String], isAccepted: Boolean)(

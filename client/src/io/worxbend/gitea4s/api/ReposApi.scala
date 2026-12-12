@@ -71,8 +71,8 @@ import zio.stream.ZStream
   * concurrent writes can make an item repeat or be skipped.
   *
   * Unless stated otherwise, methods returning `Chunk` issue one request and
-  * return that single response; they do not follow further pages. `topics` is
-  * the exception, see its doc.
+  * return that single response; they do not follow further pages, even when
+  * they take `page` and `limit`. `topics` is the exception, see its doc.
   */
 trait ReposApi extends ReposOperations:
   def createForCurrentUser(body: CreateRepoOption): IO[GiteaError, Repository]
@@ -144,6 +144,12 @@ trait ReposApi extends ReposOperations:
       params: CommitNoteParams = CommitNoteParams.default
   ): IO[GiteaError, Note]
 
+  /** Fetches a Git tree by commit or tree `sha` (`GET /repos/{owner}/{repo}/git/trees/{sha}`).
+    *
+    * Issues one request and returns a single-page [[GitTreeResponse]]; it does not follow further pages.
+    * `GitTreeParams` sends `per_page` (not `limit`) via `perPage`, and `GitTreeResponse.truncated` indicates whether
+    * more entries remain after this page.
+    */
   def gitTree(
       owner: String,
       repo: String,
@@ -248,6 +254,11 @@ trait ReposApi extends ReposOperations:
       collaborator: String
   ): IO[GiteaError, RepoCollaboratorPermission]
 
+  /** Streams teams assigned to the repository (`GET /repos/{owner}/{repo}/teams`).
+    *
+    * Pages lazily from page 1 using `GiteaConfig.pageSize` as `limit`, stopping on an empty page or when the server
+    * reports no next page.
+    */
   def teams(owner: String, repo: String): ZStream[Any, GiteaError, Team]
 
   def team(owner: String, repo: String, team: String): IO[GiteaError, Team]
@@ -282,6 +293,9 @@ trait ReposApi extends ReposOperations:
 
   def languages(owner: String, repo: String): IO[GiteaError, LanguageStatistics]
 
+  /** Downloads the repository's GPG armored public signing key as a `text/plain` `String`
+    * (`GET /repos/{owner}/{repo}/signing-key.gpg`).
+    */
   def gpgSigningKey(owner: String, repo: String): IO[GiteaError, String]
 
   def tag(owner: String, repo: String, tag: String): IO[GiteaError, Tag]
