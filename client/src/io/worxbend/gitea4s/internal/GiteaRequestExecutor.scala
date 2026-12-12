@@ -47,9 +47,8 @@ final class GiteaRequestExecutor(
       else
         // The telemetry holder is allocated only when somebody is listening, so
         // the default configuration keeps the zero-overhead path it documents.
-        ZIO.succeed(new GiteaRequestExecutor.Telemetry).flatMap { telemetry =>
-          observed(built, telemetry, sendWithRetryPolicy(built, telemetry))
-        }
+        val telemetry = new GiteaRequestExecutor.Telemetry
+        observed(built, telemetry, sendWithRetryPolicy(built, telemetry))
     }
 
   /** Streams every item of a paginated listing, one lazy request per page.
@@ -97,7 +96,7 @@ final class GiteaRequestExecutor(
         notifyObserver(
           RequestEvent(
             endpoint = request.endpoint,
-            duration = Duration.ofNanos(stop - start),
+            duration = Duration.ofNanos(math.max(0L, stop - start)),
             outcome = outcome,
             status = telemetry.lastStatus,
             attempts = telemetry.attempts
@@ -306,7 +305,7 @@ object GiteaRequestExecutor:
     @volatile private var count: Int = 0
 
     def startAttempt(): Unit =
-      count += 1
+      if count < Int.MaxValue then count += 1
 
     def recordStatus(code: Int): Unit =
       status = Some(code)

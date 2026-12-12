@@ -122,7 +122,7 @@ object GeneratedUsersRequests:
       config,
       GeneratedEndpoints.userBlockUser,
       List("user", "blocks", username),
-      List(note.map(value => ("note", value))).flatten,
+      note.map(value => ("note", value)).toList,
       None,
       GiteaResponseMapper.decodeNoContent
     )

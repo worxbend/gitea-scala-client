@@ -34,6 +34,7 @@ object RepositoryWritesSpec extends ZIOSpecDefault:
           name = Some("new-name"),
           hasActions = Some(false),
           externalTracker = Some(ExternalTracker(url = Some("https://issues.example"))),
+          externalWiki = Some(ExternalWiki(url = Some("https://wiki.example"))),
           internalTracker = Some(InternalTracker(enableIssueDependencies = Some(true))),
           mirrorPassword = Some("sensitive-password"),
           mirrorToken = Some("sensitive-token"),

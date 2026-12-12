@@ -247,6 +247,22 @@ object GiteaObserverSpec extends ZIOSpecDefault:
           rightInvoked <- ranRight.get
         yield assertTrue(exit.isInterrupted, !rightInvoked)
       },
+      test("logging and metrics survive Duration.Infinity and negative duration/attempts without throwing") {
+        val extremeEvent = RequestEvent(
+          endpoint = retriedSuccess.endpoint,
+          duration = zio.Duration.Infinity,
+          outcome = RequestOutcome.Success,
+          status = Some(200),
+          attempts = -3
+        )
+        val negativeEvent = extremeEvent.copy(duration = zio.Duration.fromMillis(-50L))
+        for
+          _ <- GiteaObserver.logging.onComplete(extremeEvent)
+          _ <- GiteaObserver.metrics.onComplete(extremeEvent)
+          _ <- GiteaObserver.logging.onComplete(negativeEvent)
+          _ <- GiteaObserver.metrics.onComplete(negativeEvent)
+        yield assertCompletes
+      },
       test("a defecting observer never breaks the underlying request") {
         val backend = stub("""{"id":1,"login":"alice"}""", StatusCode.Ok)
         GiteaRequestExecutor(backend, maxRetries = 0, dying)

@@ -11,3 +11,10 @@ enum CompareOutput(val value: String):
 
   /** The wire value, under the name the other query enums use. */
   def queryValue: String = value
+
+object CompareOutput:
+  private val byValue: Map[String, CompareOutput] =
+    values.iterator.map(entry => entry.value -> entry).toMap
+
+  def fromString(value: String): Either[String, CompareOutput] =
+    byValue.get(value).toRight(s"Unknown compare output: $value")

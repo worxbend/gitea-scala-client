@@ -108,5 +108,5 @@ object PullReviewState:
 
   given JsonCodec[PullReviewState] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[PullReviewState]] = json.lenientOptionDecoder

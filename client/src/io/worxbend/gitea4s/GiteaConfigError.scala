@@ -36,7 +36,7 @@ object GiteaConfigError:
   final case class MissingRequiredConfig(path: String) extends GiteaConfigError:
     val message: String = s"$path is required"
 
-  /** The HOCON setting at `path` holds a value that fails `reason`. Raised by the HOCON reader. */
+  /** The setting or field at `path` holds a value that fails `reason`. Raised by the HOCON reader and `GiteaConfig.validated`. */
   final case class InvalidConfig(path: String, reason: String) extends GiteaConfigError:
     val message: String = s"$path $reason"
 

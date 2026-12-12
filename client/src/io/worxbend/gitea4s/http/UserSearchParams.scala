@@ -2,10 +2,10 @@ package io.worxbend.gitea4s.http
 
 /** Filters for `GET /users/search`.
   *
-  * @param q free-text query matched against username, full name and email
-  * @param page 1-based page to start from
-  * @param limit items per page; Gitea clamps this to its own maximum
-  * @param uid look up the user with this numeric id
+  * @param q free-text query matched against username, full name and email, sent as `q`
+  * @param page 1-based page, sent as `page`; absent means page 1
+  * @param limit items per page, sent as `limit`; absent means `GiteaConfig.pageSize`, and Gitea clamps it to its own maximum
+  * @param uid look up the user with this numeric id, sent as `uid`
   */
 final case class UserSearchParams(
     q: Option[String] = None,

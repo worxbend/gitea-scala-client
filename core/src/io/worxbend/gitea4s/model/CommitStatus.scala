@@ -4,7 +4,7 @@ import java.time.Instant
 
 import zio.json.*
 
-/** State of a commit status check: `CommitStatus.status`, `CombinedStatus.state` and `CreateStatusOption.state`.
+/** State of a commit status check: `CommitStatus.state` (wire `status`), `CombinedStatus.state` and `CreateStatusOption.state`.
   *
   * Decoding is lenient in `Option` fields (an unknown value reads as `None`) and strict elsewhere.
   */
@@ -24,7 +24,7 @@ object CommitStatusState:
 
   given JsonCodec[CommitStatusState] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[CommitStatusState]] = json.lenientOptionDecoder
 
 final case class CommitStatus(

@@ -283,7 +283,9 @@ trait ActionsOperations:
     */
   def getWorkflowJob(owner: String, repo: String, jobId: String): IO[GiteaError, contract.ActionWorkflowJob]
 
-  /** Downloads the job logs for a workflow run. `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs`.
+  /** Downloads the job logs for a workflow run. `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs`. Buffers the
+    * full binary body in memory. Follows redirects without forwarding `Authorization`; when `GiteaConfig.otp` is set,
+    * redirects are not followed and a 3xx fails with `GiteaError.ServerError`.
     *
     * @param owner owner of the repo
     * @param repo name of the repository

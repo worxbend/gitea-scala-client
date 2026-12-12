@@ -51,6 +51,8 @@ jobs:
             ~/.cache/coursier
             ~/.cache/mill
           key: ${{ runner.os }}-release-${{ hashFiles('build.mill', 'mill') }}
+          restore-keys: |
+            ${{ runner.os }}-java-21-scala-
       - name: Tag, validated commit, versions and com.worxbend coordinates agree
         env:
           VALIDATED_SHA: ${{ needs.validate.outputs.validated-sha }}

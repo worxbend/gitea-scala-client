@@ -127,7 +127,7 @@ object GiteaObserver:
       // message, so a disabled level skips them; only the short retries and
       // status suffixes are built eagerly.
       val endpoint = event.endpoint
-      val elapsedMillis = event.duration.toMillis
+      val elapsedMillis = clampedMillis(event.duration)
       val retries = if event.retried then s" after ${event.attempts} attempts" else ""
       event.outcome match
         case RequestOutcome.Success =>
@@ -135,6 +135,13 @@ object GiteaObserver:
         case RequestOutcome.Failure(error) =>
           val status = event.status.fold("")(code => s" status=$code")
           ZIO.logWarning(s"${requestLabel(endpoint)} failed in ${elapsedMillis}ms$retries$status: ${describe(error)}")
+
+  private val MaxMillisSeconds: Long = Long.MaxValue / 1000L
+
+  private def clampedMillis(duration: Duration): Long =
+    if duration.isNegative then 0L
+    else if duration.getSeconds > MaxMillisSeconds then Long.MaxValue
+    else duration.toMillis
 
   private def requestLabel(endpoint: GiteaEndpoint): String =
     s"gitea4s ${endpoint.method} ${endpoint.path} (${endpoint.operationId})"
@@ -197,8 +204,8 @@ object GiteaObserver:
         MetricLabel("outcome", if event.succeeded then "success" else "failure")
       )
       requestsTotal.tagged(tags).update(1L) *>
-        requestAttemptsTotal.tagged(tags).update(event.attempts.toLong) *>
-        requestDurationMs.tagged(tags).update(event.duration.toMillis.toDouble)
+        requestAttemptsTotal.tagged(tags).update(math.max(0, event.attempts).toLong) *>
+        requestDurationMs.tagged(tags).update(clampedMillis(event.duration).toDouble)
 
   /** Build an observer from a plain effectful callback.
     *

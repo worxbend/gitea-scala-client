@@ -155,16 +155,20 @@ trait ReposApi extends ReposOperations:
 
   def annotatedTag(owner: String, repo: String, sha: String): IO[GiteaError, AnnotatedTag]
 
+  /** Lists every Git reference in the repository. */
   def gitRefs(owner: String, repo: String): IO[GiteaError, Chunk[Reference]]
 
+  /** Lists Git references matching the prefix `ref` (for example `"heads/main"` or `"tags"`). */
   def gitRefs(owner: String, repo: String, ref: String): IO[GiteaError, Chunk[Reference]]
 
+  /** Lists the entries at the repository root. */
   def contents(
       owner: String,
       repo: String,
       params: ContentsParams
   ): IO[GiteaError, Chunk[ContentsResponse]]
 
+  /** Reads metadata and content for a single file or directory at `filepath`. */
   def contents(
       owner: String,
       repo: String,
@@ -172,6 +176,11 @@ trait ReposApi extends ReposOperations:
       params: ContentsParams
   ): IO[GiteaError, ContentsResponse]
 
+  /** Downloads a raw repository file, buffering the entire body in memory.
+    *
+    * When [[io.worxbend.gitea4s.GiteaConfig.otp]] is set, redirects are not followed and a 3xx
+    * fails with [[GiteaError.ServerError]]. For large files, prefer `GiteaDownloads.rawFile` in `backend-zio`.
+    */
   def rawFile(
       owner: String,
       repo: String,
@@ -179,6 +188,11 @@ trait ReposApi extends ReposOperations:
       params: ContentsParams = ContentsParams.default
   ): IO[GiteaError, Chunk[Byte]]
 
+  /** Downloads a repository media/LFS file, buffering the entire body in memory.
+    *
+    * When [[io.worxbend.gitea4s.GiteaConfig.otp]] is set, redirects are not followed and a 3xx
+    * fails with [[GiteaError.ServerError]]. For large files, prefer `GiteaDownloads.mediaFile` in `backend-zio`.
+    */
   def mediaFile(
       owner: String,
       repo: String,
@@ -186,6 +200,13 @@ trait ReposApi extends ReposOperations:
       params: ContentsParams = ContentsParams.default
   ): IO[GiteaError, Chunk[Byte]]
 
+  /** Downloads a repository archive, buffering the entire body in memory.
+    *
+    * `archive` must include the archive extension (for example `"main.tar.gz"` or `"v1.0.zip"`),
+    * not a bare ref. When [[io.worxbend.gitea4s.GiteaConfig.otp]] is set, redirects are not
+    * followed and a 3xx fails with [[GiteaError.ServerError]]. For large archives, prefer
+    * `GiteaDownloads.archive` in `backend-zio`.
+    */
   def archive(
       owner: String,
       repo: String,

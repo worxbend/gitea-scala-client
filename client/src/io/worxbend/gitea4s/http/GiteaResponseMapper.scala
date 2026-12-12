@@ -1,20 +1,14 @@
 package io.worxbend.gitea4s.http
 
 import io.worxbend.gitea4s.error.GiteaError
-import io.worxbend.gitea4s.internal.http.PaginationLinks
+import io.worxbend.gitea4s.internal.http.{ErrorBodyTruncation, PaginationLinks, RetryAfterHeaders}
 import io.worxbend.gitea4s.model.{GiteaErrorPayload, Page, TopicNames, User}
 import sttp.client4.Response
 import sttp.model.{HasHeaders, HeaderNames, StatusCode}
 import zio.Chunk
 import zio.json.*
 
-import java.nio.charset.StandardCharsets
-import java.time.format.{DateTimeFormatter, DateTimeFormatterBuilder}
-import java.time.temporal.ChronoField
-import java.time.{Instant, LocalDate, LocalDateTime, ZoneOffset, ZonedDateTime}
-import java.util.Locale
-import scala.annotation.tailrec
-import scala.util.Try
+import java.time.Instant
 
 /** Turns sttp responses into `Either[GiteaError, A]`.
   *
@@ -36,20 +30,11 @@ object GiteaResponseMapper:
     * lifted out of it. Capping only the body would leave the ceiling defeated
     * by moving the payload inside the JSON.
     */
-  private val errorBodyLimitChars: Int = GiteaError.maxBodyChars
-
-  /** How much of a binary error body is decoded before `errorBodyLimitChars` applies.
-    *
-    * N bytes decode to at most N chars, so a byte budget equal to the char cap would keep only about a third of
-    * the cap for three-byte text. A UTF-8 char takes at most 4 bytes, so 4 bytes per kept char always covers it.
-    */
-  private[gitea4s] val errorBodyLimitBytes: Int = errorBodyLimitChars * 4
+  /** How much of a binary error body is decoded before `GiteaError.maxBodyChars` applies. */
+  private[gitea4s] val errorBodyLimitBytes: Int = ErrorBodyTruncation.errorBodyLimitBytes
 
   /** Gitea's total item count on a paged list response. */
   private val totalCountHeader: String = "x-total-count"
-
-  /** Rate-limit reset headers, as epoch seconds, in the order they are tried after `Retry-After`. */
-  private val rateLimitResetHeaders: List[String] = List("x-ratelimit-reset", "x-rate-limit-reset")
 
   /** Decodes the JSON body of any 2xx response. */
   def decodeJson[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
@@ -135,14 +120,14 @@ object GiteaResponseMapper:
   /** The raw bytes of any 2xx response; an error body is decoded as UTF-8 up to the cap. */
   def decodeBytes(response: Response[Array[Byte]]): Either[GiteaError, Chunk[Byte]] =
     if response.isSuccess then Right(Chunk.fromArray(response.body))
-    else Left(bytesToError(response, Instant.now()))
+    else Left(errorFor(ErrorBodyTruncation.bytesResponseAsString(response), () => Instant.now()))
 
   /** Maps a failed binary response, decoding at most [[errorBodyLimitBytes]] of its body as UTF-8.
     *
     * A relative `Retry-After` delay is anchored to `now`.
     */
   private[gitea4s] def bytesToError(response: Response[Array[Byte]], now: Instant): GiteaError =
-    toError(bytesResponseAsString(response), now)
+    toError(ErrorBodyTruncation.bytesResponseAsString(response), now)
 
   /** A listed status that is also a 2xx; an endpoint's promise never turns a non-2xx into success. */
   private def isAcceptedAt(response: Response[?], accepted: Set[StatusCode]): Boolean =
@@ -156,7 +141,7 @@ object GiteaResponseMapper:
 
   /** The body decoded as JSON; a decode failure keeps the raw body under the error cap. */
   private def decodeBody[A: JsonDecoder](response: Response[String]): Either[GiteaError, A] =
-    response.body.fromJson[A].left.map(message => GiteaError.DecodeError(message, truncate(response.body)))
+    response.body.fromJson[A].left.map(message => GiteaError.DecodeError(message, ErrorBodyTruncation.truncate(response.body)))
 
   /** Answers a 204/404 membership question, and nothing else.
     *
@@ -224,7 +209,7 @@ object GiteaResponseMapper:
       pageSize: Int,
       values: Chunk[A]
   ): Page[A] =
-    val totalCount = longHeader(response, totalCountHeader).filter(_ >= 0L)
+    val totalCount = RetryAfterHeaders.longHeader(response, totalCountHeader).filter(_ >= 0L)
     Page(
       data = values,
       totalCount = totalCount,
@@ -243,22 +228,22 @@ object GiteaResponseMapper:
 
   /** Reads `now` only for a 429, the one status whose `Retry-After` delay needs anchoring. */
   private def errorFor(response: Response[String], now: () => Instant): GiteaError =
-    val body = truncate(response.body)
+    val body = ErrorBodyTruncation.truncate(response.body)
     // Lazy: 429 and the ServerError fallback carry no message, so they skip the JSON parse.
     lazy val message = errorMessage(response)
 
-    response.code.code match
-      case 400 => GiteaError.BadRequest(message, body)
-      case 401 => GiteaError.Unauthorized(message, body)
-      case 403 => GiteaError.Forbidden(message, body)
-      case 404 => GiteaError.NotFound(message, body)
-      case 405 => GiteaError.MethodNotAllowed(message, body)
-      case 409 => GiteaError.Conflict(message, body)
-      case 412 => GiteaError.PreconditionFailed(message, body)
-      case 422 => GiteaError.UnprocessableEntity(message, body)
-      case 423 => GiteaError.Locked(message, body)
-      case 429 => GiteaError.RateLimited(retryAtFromHeaders(response, now()), body)
-      case status => GiteaError.ServerError(status, body)
+    response.code match
+      case StatusCode.BadRequest          => GiteaError.BadRequest(message, body)
+      case StatusCode.Unauthorized        => GiteaError.Unauthorized(message, body)
+      case StatusCode.Forbidden           => GiteaError.Forbidden(message, body)
+      case StatusCode.NotFound            => GiteaError.NotFound(message, body)
+      case StatusCode.MethodNotAllowed    => GiteaError.MethodNotAllowed(message, body)
+      case StatusCode.Conflict            => GiteaError.Conflict(message, body)
+      case StatusCode.PreconditionFailed  => GiteaError.PreconditionFailed(message, body)
+      case StatusCode.UnprocessableEntity => GiteaError.UnprocessableEntity(message, body)
+      case StatusCode.Locked              => GiteaError.Locked(message, body)
+      case StatusCode.TooManyRequests     => GiteaError.RateLimited(retryAtFromHeaders(response, now()), body)
+      case status                         => GiteaError.ServerError(status.code, body)
 
   /** Unused; kept for binary compatibility. See [[retryAtFromHeaders]]. */
   private[gitea4s] def retryAt(response: Response[String]): Option[Instant] =
@@ -283,43 +268,7 @@ object GiteaResponseMapper:
     * delay-seconds value is counted from `now`.
     */
   private[gitea4s] def retryAtFromHeaders(response: HasHeaders, now: Instant): Option[Instant] =
-    retryAfter(response, now).orElse(rateLimitReset(response))
-
-  private def retryAfter(response: HasHeaders, now: Instant): Option[Instant] =
-    response.header(HeaderNames.RetryAfter).flatMap { raw =>
-      val value = raw.trim
-      retryAfterDelay(value, now).orElse(parseHttpDate(value))
-    }
-
-  private def retryAfterDelay(value: String, now: Instant): Option[Instant] =
-    // RFC 9110's delay-seconds is one or more decimal digits, without a sign.
-    Option.when(value.nonEmpty && value.forall(character => character >= '0' && character <= '9'))(value)
-      .flatMap(_.toLongOption)
-      .flatMap(seconds => Try(now.plusSeconds(seconds)).toOption)
-
-  /** RFC 9110 HTTP-date: IMF-fixdate first, then the obsolete rfc850 and asctime forms recipients must accept.
-    *
-    * The fallbacks use `Locale.US` because the JDK root locale abbreviates full day names.
-    */
-  private def parseHttpDate(value: String): Option[Instant] =
-    Try(ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant).toOption
-      .orElse(parseUtcDateTime(value, rfc850DateFormat))
-      .orElse(parseUtcDateTime(value, asctimeDateFormat))
-
-  private def parseUtcDateTime(value: String, format: DateTimeFormatter): Option[Instant] =
-    Try(LocalDateTime.parse(value, format).toInstant(ZoneOffset.UTC)).toOption
-
-  /** `Sunday, 06-Nov-94 08:49:37 GMT`; two-digit years 70-99 read as 19xx, 00-69 as 20xx. */
-  private val rfc850DateFormat: DateTimeFormatter =
-    DateTimeFormatterBuilder()
-      .appendPattern("EEEE, dd-MMM-")
-      .appendValueReduced(ChronoField.YEAR, 2, 2, LocalDate.of(1970, 1, 1))
-      .appendPattern(" HH:mm:ss 'GMT'")
-      .toFormatter(Locale.US)
-
-  /** `Sun Nov  6 08:49:37 1994`, always UTC. */
-  private val asctimeDateFormat: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE MMM ppd HH:mm:ss uuuu", Locale.US)
+    RetryAfterHeaders.retryAtFromHeaders(response, now)
 
   /** The server's explanation of a failure, bounded like the body it came from.
     *
@@ -327,7 +276,7 @@ object GiteaResponseMapper:
     * otherwise a huge JSON `message` would bypass the body ceiling.
     */
   private def errorMessage(response: Response[String]): String =
-    truncate(
+    ErrorBodyTruncation.truncate(
       nonBlank(response.body.fromJson[GiteaErrorPayload].toOption.flatMap(_.message))
         .orElse(nonBlank(response.header("message")))
         // The JDK backend leaves statusText empty, so the status code is the last resort.
@@ -337,40 +286,6 @@ object GiteaResponseMapper:
 
   private def nonBlank(candidate: Option[String]): Option[String] =
     candidate.filter(_.trim.nonEmpty)
-
-  /** Cuts at the limit, never between the two halves of a surrogate pair. */
-  private def truncate(body: String): String =
-    if body.length <= errorBodyLimitChars then body
-    else
-      val splitsSurrogatePair = Character.isHighSurrogate(body.charAt(errorBodyLimitChars - 1))
-      body.substring(0, if splitsSurrogatePair then errorBodyLimitChars - 1 else errorBodyLimitChars)
-
-  private def bytesResponseAsString(response: Response[Array[Byte]]): Response[String] =
-    // Decode only as much of a binary error body as will be kept, so a failed
-    // archive download does not materialise a second full copy as a String.
-    val bytes = response.body
-    val keptLength =
-      if bytes.length <= errorBodyLimitBytes then bytes.length
-      else utf8BoundaryAtOrBefore(bytes, errorBodyLimitBytes)
-    response.copy(body = String(bytes, 0, keptLength, StandardCharsets.UTF_8))
-
-  /** The largest index `<= limit` that does not split a UTF-8 sequence; `bytes` must be longer than `limit`.
-    *
-    * A valid UTF-8 code point has at most 3 continuation bytes, so the scan is
-    * bounded to `limit - 3`; on non-UTF-8 binary bodies containing long runs of
-    * `0x80..0xBF` bytes it keeps the prefix up to `limit` instead of discarding it.
-    */
-  private def utf8BoundaryAtOrBefore(bytes: Array[Byte], limit: Int): Int =
-    val floor = math.max(0, limit - 3)
-    @tailrec
-    def loop(index: Int): Int =
-      if index == 0 || !isUtf8Continuation(bytes(index)) then index
-      else if index <= floor then limit
-      else loop(index - 1)
-    loop(limit)
-
-  private def isUtf8Continuation(byte: Byte): Boolean =
-    (byte & 0xc0) == 0x80
 
   /** Whether another page exists, judged from what actually arrived.
     *
@@ -404,15 +319,6 @@ object GiteaResponseMapper:
   ): Boolean =
     PaginationLinks.hasNext(response.headers(HeaderNames.Link)) ||
       (received > 0 && totalCount.exists(total => math.max(page, 1).toLong * received.toLong < total))
-
-  private def rateLimitReset(response: HasHeaders): Option[Instant] =
-    rateLimitResetHeaders.iterator.flatMap(epochHeader(response, _)).nextOption()
-
-  private def epochHeader(response: HasHeaders, name: String): Option[Instant] =
-    longHeader(response, name).flatMap(epochSeconds => Try(Instant.ofEpochSecond(epochSeconds)).toOption)
-
-  private def longHeader(response: HasHeaders, name: String): Option[Long] =
-    response.header(name).flatMap(_.trim.toLongOption)
 
   private final case class UserSearchResults(
       data: Option[Chunk[User]] = None,

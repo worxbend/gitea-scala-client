@@ -42,36 +42,7 @@ private[examples] object ExampleSupport:
   def runExample(failureLabel: String, hints: String*)(
       use: GiteaClient => ZIO[Any, LiveCallFailure, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    runWithEnvironment(failureLabel, hints*)((client, _) => use(client))
-
-  /** Like `runExample`, but `use` also receives the environment read once at start-up through `zio.System`. */
-  private def runWithEnvironment(failureLabel: String, hints: String*)(
-      use: (GiteaClient, Map[String, String]) => ZIO[Any, LiveCallFailure, Seq[String]]
-  ): ZIO[Any, ExampleFailure, Unit] =
-    System.envs.flatMap(environment => runWithConfig(failureLabel, hints, environment)(use))
-
-  private def runWithConfig(failureLabel: String, hints: Seq[String], environment: Map[String, String])(
-      use: (GiteaClient, Map[String, String]) => ZIO[Any, LiveCallFailure, Seq[String]]
-  ): ZIO[Any, ExampleFailure, Unit] =
-    liveConfigFromEnv(environment) match
-      case Right(None) =>
-        printLines(referenceLine +: hints.prepended(credentialsHint))
-
-      case Left(error) =>
-        Console.printLine(referenceLine) *>
-          Console.printLineError(s"Cannot read live Gitea config: ${error.message}") *>
-          ZIO.fail(error)
-
-      case Right(Some(config)) =>
-        Console.printLine(referenceLine) *>
-          ZIO
-            .serviceWithZIO[GiteaClient](client => use(client, environment))
-            .provideLayer(ZioGiteaBackend.configured(config))
-            .foldZIO(
-              error =>
-                Console.printLineError(s"$failureLabel failed: ${ExampleFormat.describeFailure(error)}") *> ZIO.fail(error),
-              printLines
-            )
+    runConfiguredExample(failureLabel, hints, _ => Some(()))((client, _) => use(client))
 
   /** Runs an example that reads the repository named by `GITEA_OWNER` and `GITEA_REPO`.
     *
@@ -81,7 +52,7 @@ private[examples] object ExampleSupport:
   def runRepositoryExample(failureLabel: String, purpose: String)(
       use: (GiteaClient, RepositoryRef) => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    runConfiguredExample(failureLabel, s"Set $ownerEnv and $repoEnv to $purpose.", repositoryFromEnv)(use)
+    runConfiguredExample(failureLabel, Seq(s"Set $ownerEnv and $repoEnv to $purpose."), repositoryFromEnv)(use)
 
   /** Runs an example that needs the environment variable `envName`.
     *
@@ -91,7 +62,7 @@ private[examples] object ExampleSupport:
   def runEnvExample(failureLabel: String, envName: String, purpose: String)(
       use: (GiteaClient, String) => ZIO[Any, GiteaError, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    runConfiguredExample(failureLabel, s"Set $envName to $purpose.", nonBlank(_, envName))(use)
+    runConfiguredExample(failureLabel, Seq(s"Set $envName to $purpose."), nonBlank(_, envName))(use)
 
   /** A counted heading followed by one bullet line per item. */
   def listing[A](title: String, items: Seq[A])(summary: A => String): Seq[String] =
@@ -108,14 +79,18 @@ private[examples] object ExampleSupport:
     if nonBlank(environment, GiteaConfig.Env.url).isEmpty || !hasCredentials(environment) then Right(None)
     else GiteaConfig.fromEnv(environment).map(Some(_))
 
-  /** Shared by the env-gated runners: prints `hint` when credentials or the `setting` are absent from the environment. */
-  private def runConfiguredExample[A](failureLabel: String, hint: String, setting: Map[String, String] => Option[A])(
-      use: (GiteaClient, A) => ZIO[Any, GiteaError, Seq[String]]
+  /** Shared by all example runners: prints `hints` when credentials or `setting` are absent from the environment. */
+  private def runConfiguredExample[A](
+      failureLabel: String,
+      hints: Seq[String],
+      setting: Map[String, String] => Option[A]
+  )(
+      use: (GiteaClient, A) => ZIO[Any, LiveCallFailure, Seq[String]]
   ): ZIO[Any, ExampleFailure, Unit] =
-    ZIO.systemWith(_.envs).flatMap { environment =>
+    System.envs.flatMap { environment =>
       liveConfigFromEnv(environment) match
         case Right(None) =>
-          printLines(Seq(referenceLine, credentialsHint, hint))
+          printLines(referenceLine +: hints.prepended(credentialsHint))
         case Left(error) =>
           Console.printLine(referenceLine) *>
             Console.printLineError(s"Cannot read live Gitea config: ${ExampleFormat.printable(error.message)}") *>
@@ -123,7 +98,7 @@ private[examples] object ExampleSupport:
         case Right(Some(config)) =>
           setting(environment) match
             case None =>
-              printLines(Seq(referenceLine, hint))
+              printLines(referenceLine +: hints)
             case Some(value) =>
               Console.printLine(referenceLine) *>
                 ZIO

@@ -233,7 +233,7 @@ object GeneratedAdminRequests:
       config,
       GeneratedEndpoints.adminDeleteUser,
       List("admin", "users", username),
-      List(purge.map(value => ("purge", value.toString))).flatten,
+      purge.map(value => ("purge", value.toString)).toList,
       None,
       GiteaResponseMapper.decodeNoContent
     )

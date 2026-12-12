@@ -2107,17 +2107,6 @@ object GiteaRequests:
   private def jsonRequest(config: GiteaConfig): PartialRequest[Either[String, String]] =
     redirectPolicy(config, basicRequest.maxResponseBodyLength(jsonBodyLimitBytes))
 
-  /** The base request for a binary endpoint.
-    *
-    * Deliberately uncapped: a repository archive larger than any ceiling worth
-    * setting is completely ordinary, so a limit here would turn a slow but
-    * successful fetch into a transport failure. Callers pulling large archives
-    * should prefer `backend-zio`'s streaming `GiteaDownloads`, which never
-    * buffers the body at all.
-    */
-  private def binaryRequest(config: GiteaConfig): PartialRequest[Either[String, String]] =
-    redirectPolicy(config, basicRequest)
-
   /** Stops a configured one-time password from being replayed to a redirect target.
     *
     * sttp strips `Authorization` on every redirect, so the API token is never
@@ -2273,7 +2262,8 @@ object GiteaRequests:
       descriptor: GiteaDownloadRequest
   ): Request[Either[String, String]] =
     val hasOtp = config.otp.isDefined || descriptor.headers.keys.exists(_.equalsIgnoreCase(CredentialHeaders.Otp))
-    binaryRequest(config)
+    // Deliberately uncapped: large archives are ordinary; callers should prefer backend-zio's GiteaDownloads.
+    basicRequest
       .followRedirects(!hasOtp)
       .method(descriptor.endpoint.httpMethod, GiteaConfigParsing.stripUserInfo(descriptor.uri))
       .headers(descriptor.headers)

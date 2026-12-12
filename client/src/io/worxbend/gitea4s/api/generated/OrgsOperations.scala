@@ -182,7 +182,8 @@ trait OrgsOperations:
   def orgEditLabel(org: String, id: Long, body: contract.EditLabelOption): IO[GiteaError, contract.Label]
 
   /** Check if a user is a member of an organization. `GET /orgs/{org}/members/{username}`. Succeeds with `()` on 204
-    * and fails with `GiteaError.NotFound` on 404.
+    * and fails with `GiteaError.NotFound` on 404. A 303 redirects to public membership (or fails with
+    * `GiteaError.ServerError` carrying status 303 when `GiteaConfig.otp` is set).
     *
     * @param org name of the organization
     * @param username username of the user to check for an organization membership

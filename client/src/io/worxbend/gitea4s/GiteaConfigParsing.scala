@@ -141,7 +141,7 @@ private[gitea4s] object GiteaConfigParsing:
       case other => Right(other)
     }
 
-  private val MaxIso88591Char = '\u00ff'
+  private val MaxIso88591Char: Char = '\u00ff'
 
   /** Applies the readers' rules to a config built in code, reporting the first breach.
     *
@@ -213,4 +213,4 @@ private[gitea4s] object GiteaConfigParsing:
       fragmentSegment = uri.fragmentSegment.map(_ => Uri.FragmentSegment(Redacted))
     )
 
-  private val Redacted = "***"
+  private val Redacted: String = "***"

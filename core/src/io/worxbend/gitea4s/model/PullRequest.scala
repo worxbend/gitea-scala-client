@@ -159,5 +159,5 @@ object MergePullRequestMethod:
 
   given JsonCodec[MergePullRequestMethod] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[MergePullRequestMethod]] = json.lenientOptionDecoder

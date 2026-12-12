@@ -9588,6 +9588,7 @@ public abstract class io.worxbend.gitea4s.model.contract.AdminHookType implement
   public java.lang.String value();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.AdminHookType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.AdminHookType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.AdminHookType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.AdminHookType[] values();
 }
@@ -9602,6 +9603,7 @@ public final class io.worxbend.gitea4s.model.contract.AdminHookType$ implements 
   public io.worxbend.gitea4s.model.contract.AdminHookType[] values();
   public io.worxbend.gitea4s.model.contract.AdminHookType valueOf(java.lang.String);
   public io.worxbend.gitea4s.model.contract.AdminHookType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.AdminHookType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.model.contract.AdminHookType);
   public int ordinal(java.lang.Object);
 }
@@ -10958,6 +10960,7 @@ public abstract class io.worxbend.gitea4s.model.contract.CompareOutput implement
   public java.lang.String value();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.CompareOutput fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.CompareOutput> fromString(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.CompareOutput valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.CompareOutput[] values();
 }
@@ -10971,6 +10974,7 @@ public final class io.worxbend.gitea4s.model.contract.CompareOutput$ implements 
   public io.worxbend.gitea4s.model.contract.CompareOutput[] values();
   public io.worxbend.gitea4s.model.contract.CompareOutput valueOf(java.lang.String);
   public io.worxbend.gitea4s.model.contract.CompareOutput fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.CompareOutput> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.model.contract.CompareOutput);
   public int ordinal(java.lang.Object);
 }
@@ -16453,6 +16457,7 @@ public abstract class io.worxbend.gitea4s.model.contract.IssueSearchState implem
   public java.lang.String value();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.IssueSearchState fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.IssueSearchState> fromString(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.IssueSearchState valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.IssueSearchState[] values();
 }
@@ -16467,6 +16472,7 @@ public final class io.worxbend.gitea4s.model.contract.IssueSearchState$ implemen
   public io.worxbend.gitea4s.model.contract.IssueSearchState[] values();
   public io.worxbend.gitea4s.model.contract.IssueSearchState valueOf(java.lang.String);
   public io.worxbend.gitea4s.model.contract.IssueSearchState fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.IssueSearchState> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.model.contract.IssueSearchState);
   public int ordinal(java.lang.Object);
 }
@@ -16481,6 +16487,7 @@ public abstract class io.worxbend.gitea4s.model.contract.IssueSearchType impleme
   public java.lang.String value();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.IssueSearchType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.IssueSearchType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.IssueSearchType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.IssueSearchType[] values();
 }
@@ -16494,6 +16501,7 @@ public final class io.worxbend.gitea4s.model.contract.IssueSearchType$ implement
   public io.worxbend.gitea4s.model.contract.IssueSearchType[] values();
   public io.worxbend.gitea4s.model.contract.IssueSearchType valueOf(java.lang.String);
   public io.worxbend.gitea4s.model.contract.IssueSearchType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.IssueSearchType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.model.contract.IssueSearchType);
   public int ordinal(java.lang.Object);
 }
@@ -17755,6 +17763,7 @@ public abstract class io.worxbend.gitea4s.model.contract.NotificationSubjectType
   public java.lang.String value();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.NotificationSubjectType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.NotificationSubjectType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.NotificationSubjectType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.NotificationSubjectType[] values();
 }
@@ -17770,6 +17779,7 @@ public final class io.worxbend.gitea4s.model.contract.NotificationSubjectType$ i
   public io.worxbend.gitea4s.model.contract.NotificationSubjectType[] values();
   public io.worxbend.gitea4s.model.contract.NotificationSubjectType valueOf(java.lang.String);
   public io.worxbend.gitea4s.model.contract.NotificationSubjectType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.NotificationSubjectType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.model.contract.NotificationSubjectType);
   public int ordinal(java.lang.Object);
 }
@@ -18254,6 +18264,7 @@ public abstract class io.worxbend.gitea4s.model.contract.PackageType implements 
   public java.lang.String value();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.model.contract.PackageType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.PackageType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.PackageType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.model.contract.PackageType[] values();
 }
@@ -18287,6 +18298,7 @@ public final class io.worxbend.gitea4s.model.contract.PackageType$ implements sc
   public io.worxbend.gitea4s.model.contract.PackageType[] values();
   public io.worxbend.gitea4s.model.contract.PackageType valueOf(java.lang.String);
   public io.worxbend.gitea4s.model.contract.PackageType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.model.contract.PackageType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.model.contract.PackageType);
   public int ordinal(java.lang.Object);
 }

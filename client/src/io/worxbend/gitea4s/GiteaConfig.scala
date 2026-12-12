@@ -75,10 +75,12 @@ final case class GiteaConfig(
     * The base URL must be an absolute `http` or `https` URL with a host; the
     * timeout must lie between 1ms and `Int.MaxValue` milliseconds; `pageSize`
     * must be positive and `maxRetries` zero or more; credentials, `userAgent`
-    * and `otp` must not contain control characters. The first breach is
-    * reported as [[GiteaConfigError.InvalidConfig]] naming the field, never its
-    * value. The config is returned unchanged; unlike the readers, userinfo in
-    * the base URL is not stripped.
+    * and `otp` must not contain control characters; tokens, `userAgent`, and
+    * `otp` must contain only ISO-8859-1 characters; and an HTTP Basic username
+    * must not contain `:`. The first breach is reported as
+    * [[GiteaConfigError.InvalidConfig]] naming the field, never its value. The
+    * config is returned unchanged; unlike the readers, userinfo in the base URL
+    * is not stripped.
     */
   def validated: Either[GiteaConfigError, GiteaConfig] = GiteaConfigParsing.validate(this)
 
@@ -114,13 +116,13 @@ final case class GiteaConfig(
       otp.map(CredentialHeaders.Otp -> _)
     ).flatten.toMap
 
-  /** Redacts the one-time password, and any userinfo and query values in the base URL.
+  /** Redacts the one-time password, and any userinfo, query values, and fragment in the base URL.
     *
     * `auth` redacts itself. `otp` is a bare `Option[String]` on this case
     * class, so without an override the compiler-generated `toString` prints
     * it — and `s"starting with $config"` is the most natural diagnostic line
     * anyone writes. The readers strip userinfo, but a programmatic `baseUrl`
-    * may still carry `user:password@` or a `?access_token=` query.
+    * may still carry `user:password@`, `?access_token=`, or `#access_token=`.
     */
   override def toString: String =
     val redactedOtp = otp.map(_ => "***")

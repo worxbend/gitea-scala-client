@@ -5,7 +5,7 @@ import zio.Chunk
 /** Filters for `GET /repos/{owner}/{repo}/pulls`.
   *
   * @param baseBranch only pull requests into this branch, sent as `base_branch`
-  * @param state open, closed or all; absent lets Gitea apply its default
+  * @param state open, closed or all, sent as `state`; absent lets Gitea apply its default
   * @param sort result order, sent as `sort`; absent lets Gitea apply its default
   * @param milestone milestone id, sent as `milestone`
   * @param labels label ids, each sent as a repeated `labels` value (unlike the comma-separated issue

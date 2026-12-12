@@ -140,5 +140,5 @@ object IssueState:
 
   given JsonCodec[IssueState] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[IssueState]] = json.lenientOptionDecoder

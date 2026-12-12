@@ -26,7 +26,7 @@ object GeneratedNotificationsRequests:
       List.concat(
         List(lastReadAt.map(value => ("last_read_at", value.toString)), all.map(value => ("all", value))).flatten,
         statusTypes.toList.flatMap(_.map(value => ("status-types", value))),
-        List(toStatus.map(value => ("to-status", value))).flatten
+        toStatus.map(value => ("to-status", value)).toList
       ),
       None,
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.NotificationThread]](response, StatusCode(205))
@@ -41,7 +41,7 @@ object GeneratedNotificationsRequests:
       config,
       GeneratedEndpoints.notifyReadThread,
       List("notifications", "threads", id),
-      List(toStatus.map(value => ("to-status", value))).flatten,
+      toStatus.map(value => ("to-status", value)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.NotificationThread](response, StatusCode(205))
     )
@@ -63,7 +63,7 @@ object GeneratedNotificationsRequests:
       GeneratedEndpoints.notifyGetRepoList,
       List("repos", owner, repo, "notifications"),
       List.concat(
-        List(all.map(value => ("all", value.toString))).flatten,
+        all.map(value => ("all", value.toString)).toList,
         statusTypes.toList.flatMap(_.map(value => ("status-types", value))),
         subjectType.toList.flatMap(_.map(value => ("subject-type", value.queryValue))),
         List(
@@ -91,7 +91,7 @@ object GeneratedNotificationsRequests:
       GeneratedEndpoints.notifyReadRepoList,
       List("repos", owner, repo, "notifications"),
       List.concat(
-        List(all.map(value => ("all", value))).flatten,
+        all.map(value => ("all", value)).toList,
         statusTypes.toList.flatMap(_.map(value => ("status-types", value))),
         List(
           toStatus.map(value => ("to-status", value)),

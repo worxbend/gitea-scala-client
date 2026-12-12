@@ -48,5 +48,38 @@ object GiteaRequestRunnerSpec extends ZIOSpecDefault:
         )
         result <- runner.send(GeneratedCatalogRequests.getVersion(config)).either
       yield assertTrue(result.left.exists(_.isInstanceOf[GiteaError.NotFound]))
+    },
+    test("retries an idempotent write opted in via copy(retryable = true) and notifies observer") {
+      for
+        attempts <- Ref.make(0)
+        observed <- Ref.make(0)
+        backend = taskStub.whenAnyRequest.thenRespondF { _ =>
+          attempts.updateAndGet(_ + 1).map { n =>
+            if n == 1 then ResponseStub.adjust("unavailable", StatusCode.ServiceUnavailable)
+            else ResponseStub.adjust("""{"version":"1.27.3"}""", StatusCode.Ok)
+          }
+        }
+        observer = io.worxbend.gitea4s.observability.GiteaObserver.fromFunction(_ => observed.update(_ + 1))
+        runner = GiteaRequestRunner.fromConfig(config.withMaxRetries(1).withObserver(observer), backend)
+        builtCount = new java.util.concurrent.atomic.AtomicInteger(0)
+        writeReq = GeneratedCatalogRequests.getVersion(config).copy(retryable = true)
+        fiber <- runner.send { builtCount.incrementAndGet(); writeReq }.fork
+        _ <- io.worxbend.gitea4s.ClientSpecFixtures.elapseRetrySleeps(1)
+        version <- fiber.join
+        totalAttempts <- attempts.get
+        totalObserved <- observed.get
+      yield assertTrue(
+        version == contract.ServerVersion(Some("1.27.3")),
+        totalAttempts == 2,
+        totalObserved == 1,
+        builtCount.get() == 1
+      )
+    },
+    test("maps malformed JSON on 200 to DecodeError") {
+      for
+        sent <- Ref.make(List.empty[String])
+        runner = GiteaRequestRunner.fromConfig(config.withMaxRetries(0), countingBackend(sent, StatusCode.Ok, "{bad"))
+        result <- runner.send(GeneratedCatalogRequests.getVersion(config)).either
+      yield assertTrue(result.left.exists(_.isInstanceOf[GiteaError.DecodeError]))
     }
   ) @@ TestAspect.timeout(Duration.fromSeconds(30))

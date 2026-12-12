@@ -31,7 +31,7 @@ object GeneratedEndpoints:
     "POST",
     "/admin/actions/runners/registration-token",
     "adminCreateRunnerRegistrationToken",
-    List(),
+    Nil,
     "#/responses/RegistrationToken"
   )
 
@@ -305,7 +305,7 @@ object GeneratedEndpoints:
     "GET",
     "/gitignore/templates",
     "listGitignoresTemplates",
-    List(),
+    Nil,
     "#/responses/GitignoreTemplateList"
   )
 
@@ -321,7 +321,7 @@ object GeneratedEndpoints:
     "GET",
     "/label/templates",
     "listLabelTemplates",
-    List(),
+    Nil,
     "#/responses/LabelTemplateList"
   )
 
@@ -337,7 +337,7 @@ object GeneratedEndpoints:
     "GET",
     "/licenses",
     "listLicenseTemplates",
-    List(),
+    Nil,
     "#/responses/LicenseTemplateList"
   )
 
@@ -2501,15 +2501,9 @@ object GeneratedEndpoints:
     "#/responses/Repository"
   )
 
-  val getSigningKey: GiteaEndpoint = GiteaEndpoint("GET", "/signing-key.gpg", "getSigningKey", List(), "type:string")
+  val getSigningKey: GiteaEndpoint = GiteaEndpoint("GET", "/signing-key.gpg", "getSigningKey", Nil, "type:string")
 
-  val getSigningKeySSH: GiteaEndpoint = GiteaEndpoint(
-    "GET",
-    "/signing-key.pub",
-    "getSigningKeySSH",
-    List(),
-    "type:string"
-  )
+  val getSigningKeySSH: GiteaEndpoint = GiteaEndpoint("GET", "/signing-key.pub", "getSigningKeySSH", Nil, "type:string")
 
   val orgGetTeam: GiteaEndpoint = GiteaEndpoint(
     "GET",
@@ -2670,7 +2664,7 @@ object GeneratedEndpoints:
     "POST",
     "/user/actions/runners/registration-token",
     "userCreateRunnerRegistrationToken",
-    List(),
+    Nil,
     "#/responses/RegistrationToken"
   )
 
@@ -2822,7 +2816,7 @@ object GeneratedEndpoints:
     "DELETE",
     "/user/avatar",
     "userDeleteAvatar",
-    List(),
+    Nil,
     "#/responses/empty"
   )
 
@@ -2862,7 +2856,7 @@ object GeneratedEndpoints:
     "GET",
     "/user/emails",
     "userListEmails",
-    List(),
+    Nil,
     "#/responses/EmailList"
   )
 
@@ -2926,7 +2920,7 @@ object GeneratedEndpoints:
     "GET",
     "/user/gpg_key_token",
     "getVerificationToken",
-    List(),
+    Nil,
     "#/responses/string"
   )
 
@@ -2934,7 +2928,7 @@ object GeneratedEndpoints:
     "POST",
     "/user/gpg_key_verify",
     "userVerifyGPGKey",
-    List(),
+    Nil,
     "#/responses/GPGKey"
   )
 
@@ -3066,7 +3060,7 @@ object GeneratedEndpoints:
     "GET",
     "/user/settings",
     "getUserSettings",
-    List(),
+    Nil,
     "#/responses/UserSettings"
   )
 
@@ -3266,7 +3260,7 @@ object GeneratedEndpoints:
     "#/responses/empty"
   )
 
-  val getVersion: GiteaEndpoint = GiteaEndpoint("GET", "/version", "getVersion", List(), "#/responses/ServerVersion")
+  val getVersion: GiteaEndpoint = GiteaEndpoint("GET", "/version", "getVersion", Nil, "#/responses/ServerVersion")
 
   /** Every generated spec operation, in spec order. It excludes every hand-written operation catalogued in
     * `GiteaEndpoints`, including the exceptional artifact download and attachment uploads.

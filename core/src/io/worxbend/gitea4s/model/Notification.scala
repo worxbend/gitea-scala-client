@@ -54,10 +54,10 @@ object NotificationSubjectState:
 
   given JsonCodec[NotificationSubjectState] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[NotificationSubjectState]] = json.lenientOptionDecoder
 
-/** Kind of thing a notification is about (`NotificationSubject.type`).
+/** Kind of thing a notification is about (`NotificationSubject.subjectType`, wire `type`).
   *
   * `jsonValue` is the PascalCase spelling Gitea uses in responses; `queryValue` is the lowercase spelling the
   * `subject-type` filter of the notification list endpoints expects. Decoding is lenient in `Option` fields (an unknown
@@ -77,5 +77,5 @@ object NotificationSubjectType:
 
   given JsonCodec[NotificationSubjectType] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[NotificationSubjectType]] = json.lenientOptionDecoder

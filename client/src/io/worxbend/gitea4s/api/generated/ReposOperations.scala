@@ -678,7 +678,7 @@ trait ReposOperations:
       limit: Option[Int] = None
   ): IO[GiteaError, Chunk[contract.TrackedTime]]
 
-  /** List a user's tracked times in a repo. `GET /repos/{owner}/{repo}/times/{user}`.
+  /** List a user's tracked times in a repo. `GET /repos/{owner}/{repo}/times/{user}`. Deprecated in Gitea's API.
     *
     * @param owner owner of the repo
     * @param repo name of the repo

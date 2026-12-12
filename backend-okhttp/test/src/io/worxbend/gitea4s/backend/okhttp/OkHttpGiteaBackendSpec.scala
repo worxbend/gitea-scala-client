@@ -182,15 +182,24 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
 
         ZIO.scoped(OkHttpGiteaBackend.usingClient(invalidConfig, borrowed).build).exit.ensuring(shutDown(borrowed)).map {
           exit =>
-            assertTrue(exit.isFailure)
+            assertTrue(exit.causeOption.flatMap(_.dieOption).exists(_.isInstanceOf[IllegalStateException]))
         }
       },
-      test("answers a first proxy challenge with Basic credentials") {
-        val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).build()
+      test("fails building an owned-client layer when config.timeout is out of bounds") {
+        val invalidConfig = config.copy(timeout = -1.millis)
+        ZIO.scoped(OkHttpGiteaBackend.configured(invalidConfig).build).either.map { result =>
+          assertTrue(result.left.exists(_.isInstanceOf[IllegalStateException]))
+        }
+      },
+      test("answers a first proxy challenge with Basic credentials and preserves existing headers") {
+        val firstAttempt = OkHttpRequest.Builder().url(baseUrl.toString).header("X-Custom", "keep").build()
 
         val retry = proxyAuthenticator.authenticate(null, proxyChallenge(firstAttempt))
 
-        assertTrue(Option(retry).flatMap(r => Option(r.header(HeaderNames.ProxyAuthorization))).contains(proxyCredentials))
+        assertTrue(
+          Option(retry).flatMap(r => Option(r.header(HeaderNames.ProxyAuthorization))).contains(proxyCredentials),
+          Option(retry).flatMap(r => Option(r.header("X-Custom"))).contains("keep")
+        )
       },
       test("gives up when the proxy rejects the credentials it was already sent") {
         val rejected = OkHttpRequest
@@ -198,9 +207,17 @@ object OkHttpGiteaBackendSpec extends ZIOSpecDefault:
           .url(baseUrl.toString)
           .header(HeaderNames.ProxyAuthorization, proxyCredentials)
           .build()
+        val rejectedLowercase = OkHttpRequest
+          .Builder()
+          .url(baseUrl.toString)
+          .header("proxy-authorization", proxyCredentials)
+          .build()
 
         // OkHttp passes a null route for some challenges; the authenticator must not read it.
-        assertTrue(Option(proxyAuthenticator.authenticate(null, proxyChallenge(rejected))).isEmpty)
+        assertTrue(
+          Option(proxyAuthenticator.authenticate(null, proxyChallenge(rejected))).isEmpty,
+          Option(proxyAuthenticator.authenticate(null, proxyChallenge(rejectedLowercase))).isEmpty
+        )
       },
       test("evicts the connection pool of the client it owns when the scope closes") {
         withLocalServer { server =>

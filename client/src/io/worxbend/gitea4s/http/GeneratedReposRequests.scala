@@ -192,7 +192,7 @@ object GeneratedReposRequests:
       config,
       GeneratedEndpoints.repoCompareDiff,
       List("repos", owner, repo, "compare", basehead),
-      List(output.map(value => ("output", value.queryValue))).flatten,
+      output.map(value => ("output", value.queryValue)).toList,
       None,
       response =>
         if output.isDefined then GiteaResponseMapper.decodeStringAt(response, StatusCode(200)).map(Right(_))
@@ -309,7 +309,7 @@ object GeneratedReposRequests:
       config,
       GeneratedEndpoints.repoGetEditorConfig,
       List("repos", owner, repo, "editorconfig", filepath),
-      List(ref.map(value => ("ref", value))).flatten,
+      ref.map(value => ("ref", value)).toList,
       None,
       response => GiteaResponseMapper.decodeStringAt(response, StatusCode(200))
     )
@@ -341,7 +341,7 @@ object GeneratedReposRequests:
       config,
       GeneratedEndpoints.repoGetFileContentsPost,
       List("repos", owner, repo, "file-contents"),
-      List(ref.map(value => ("ref", value))).flatten,
+      ref.map(value => ("ref", value)).toList,
       Some(body.toJson),
       response => GiteaResponseMapper.decodeJsonAt[Chunk[contract.ContentsResponse]](response, StatusCode(200))
     )
@@ -440,7 +440,7 @@ object GeneratedReposRequests:
       config,
       GeneratedEndpoints.repoTestHook,
       List("repos", owner, repo, "hooks", id.toString, "tests"),
-      List(ref.map(value => ("ref", value))).flatten,
+      ref.map(value => ("ref", value)).toList,
       None,
       GiteaResponseMapper.decodeNoContent
     )
@@ -1032,7 +1032,7 @@ object GeneratedReposRequests:
       config,
       GeneratedEndpoints.repoGetWikiPageRevisions,
       List("repos", owner, repo, "wiki", "revisions", pageName),
-      List(page.map(value => ("page", value.toString))).flatten,
+      page.map(value => ("page", value.toString)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.WikiCommitList](response, StatusCode(200))
     )

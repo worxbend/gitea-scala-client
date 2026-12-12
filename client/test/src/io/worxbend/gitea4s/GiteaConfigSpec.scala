@@ -650,6 +650,21 @@ object GiteaConfigSpec extends ZIOSpecDefault:
           !hoconToken.left.toOption.exists(_.message.contains("tok-\u4e2d"))
         )
       },
+      test("accepts in-range Long values from ConfigFactory.parseMap and rejects unresolved Config without throwing") {
+        val mapConfig = com.typesafe.config.ConfigFactory.parseMap(
+          java.util.Map.of(
+            "gitea4s",
+            java.util.Map.of("url", "https://gitea.example", "page-size", java.lang.Long.valueOf(25L))
+          )
+        )
+        val unresolved = com.typesafe.config.ConfigFactory.parseString(
+          """gitea4s { url = "https://gitea.example", timeout = ${UNSET_VAR_FOR_TEST} }"""
+        )
+        assertTrue(
+          GiteaConfig.fromTypesafeConfig(mapConfig).map(_.pageSize) == Right(25),
+          GiteaConfig.fromTypesafeConfig(unresolved).isLeft
+        )
+      },
       test("rejects overflowing HOCON durations and fractional ints while treating blank strings as absent") {
         val hugeDuration = GiteaConfig.fromTypesafeString(
           """gitea4s { url = "https://gitea.example", timeout = "1000000 days" }"""

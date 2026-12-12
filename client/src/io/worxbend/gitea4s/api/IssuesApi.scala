@@ -91,6 +91,7 @@ trait IssuesApi extends IssuesOperations:
 
   def create(owner: String, repo: String, body: CreateIssue): IO[GiteaError, Issue]
 
+  /** Permanently deletes an issue. */
   def delete(owner: String, repo: String, index: Long): IO[GiteaError, Unit]
 
   def pin(owner: String, repo: String, index: Long): IO[GiteaError, Unit]
@@ -209,6 +210,7 @@ trait IssuesApi extends IssuesOperations:
 
   def addTrackedTime(owner: String, repo: String, index: Long, body: AddTimeOption): IO[GiteaError, TrackedTime]
 
+  /** Deletes all tracked time entries on an issue. */
   def resetTrackedTime(owner: String, repo: String, index: Long): IO[GiteaError, Unit]
 
   def deleteTrackedTime(owner: String, repo: String, index: Long, id: Long): IO[GiteaError, Unit]

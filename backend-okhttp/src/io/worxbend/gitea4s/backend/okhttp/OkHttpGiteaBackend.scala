@@ -18,8 +18,9 @@ import scala.concurrent.{ExecutionContext, Future}
   * Every layer here owns or borrows exactly one `OkHttpClient` for its whole
   * lifetime, and every request goes through that one client. The layers that
   * build their own client (everything except the `usingClient` overloads) close
-  * it when their scope closes, following OkHttp's documented shutdown: shut the
-  * dispatcher's executor down *and* evict the connection pool.
+  * it when their scope closes, following OkHttp's documented shutdown: cancel
+  * in-flight/queued calls, shut the dispatcher's executor down, and evict the
+  * connection pool.
   *
   * ==Fiber interruption does not cancel an in-flight call==
   *
@@ -261,14 +262,14 @@ object OkHttpGiteaBackend:
   private[okhttp] def scopedOwnedClient(config: GiteaConfig): ZIO[Scope, Throwable, OkHttpClient] =
     ZIO.acquireRelease(ZIO.attempt(ownedClient(config)))(client => ZIO.attemptBlocking(shutdown(client)).orDie)
 
-  /** OkHttp's documented shutdown, for a client nobody outside this layer holds.
+  /** OkHttp's documented shutdown, for a client nobody outside this layer holds:
+    * cancel in-flight/queued calls, shut the dispatcher's executor down, and
+    * evict the connection pool.
     *
     * sttp's `OkHttpBackend.close` only shuts the dispatcher's executor service
-    * down. That stops new work from being scheduled but leaves every pooled
-    * keep-alive socket open until OkHttp's own idle sweep reclaims it five
-    * minutes later, so an exited `ZIO.scoped` block would still hold sockets.
-    * Evicting the pool is the second half of the shutdown sequence OkHttp
-    * documents on `OkHttpClient`.
+    * down. Cancelling calls first prevents orphaned in-flight calls from
+    * keeping sockets open until `attemptTimeoutCeiling`, and evicting the pool
+    * closes idle keep-alive sockets immediately instead of waiting five minutes.
     */
   private def shutdown(client: OkHttpClient): Unit =
     client.dispatcher().cancelAll()

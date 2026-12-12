@@ -7,18 +7,18 @@ import java.time.Instant
 
 /** Filters for `GET /repos/{owner}/{repo}/issues`.
   *
-  * @param state open or closed; absent lets Gitea apply its default
+  * @param state open or closed, sent as `state`; absent lets Gitea apply its default
   * @param labels label names, sent as one comma-separated `labels` value; empty sends none
-  * @param q free-text search
+  * @param q free-text search, sent as `q`
   * @param issueType restrict to issues or to pull requests, sent as `type`
-  * @param milestones milestone names or ids, sent as one comma-separated `milestones` value
-  * @param since only items updated at or after this instant, sent in ISO-8601
-  * @param before only items updated at or before this instant, sent in ISO-8601
+  * @param milestones milestone names or ids, sent as one comma-separated `milestones` value; empty sends none
+  * @param since only items updated at or after this instant, sent as `since` in ISO-8601
+  * @param before only items updated at or before this instant, sent as `before` in ISO-8601
   * @param createdBy username of the creator, sent as `created_by`
   * @param assignedBy username of an assignee, sent as `assigned_by`
   * @param mentionedBy username mentioned in the item, sent as `mentioned_by`
-  * @param page 1-based page to start from; the default `Some(1)` behaves exactly like `None`
-  * @param limit items per page; absent means `GiteaConfig.pageSize`, and Gitea clamps it to its own maximum
+  * @param page 1-based page, sent as `page`; the default `Some(1)` behaves exactly like `None`
+  * @param limit items per page, sent as `limit`; absent means `GiteaConfig.pageSize`, and Gitea clamps it to its own maximum
   */
 final case class IssueListParams(
     state: Option[IssueState] = None,

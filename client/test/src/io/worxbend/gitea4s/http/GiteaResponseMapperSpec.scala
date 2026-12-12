@@ -290,6 +290,33 @@ object GiteaResponseMapperSpec extends ZIOSpecDefault:
           val page = GiteaResponseMapper.decodePage[String](response, page = 1, pageSize = 10)
           assertTrue(page.map(_.totalCount) == Right(None))
         },
+        test("negative x-ratelimit-reset is ignored and falls back to x-rate-limit-reset") {
+          val reset = java.time.Instant.parse("2030-01-01T00:00:00Z")
+          val error = GiteaResponseMapper.toError(
+            withHeaders(
+              "",
+              StatusCode.TooManyRequests,
+              "x-ratelimit-reset" -> "-1",
+              "x-rate-limit-reset" -> reset.getEpochSecond.toString
+            ),
+            fixedNow
+          )
+          assertTrue(error == GiteaError.RateLimited(Some(reset), ""))
+        },
+        test("parses asctime with two-digit day and rfc850 with 19xx year") {
+          val asctime = GiteaResponseMapper.toError(
+            withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "Tue Jan 15 00:02:00 2030"),
+            fixedNow
+          )
+          val rfc850 = GiteaResponseMapper.toError(
+            withHeaders("", StatusCode.TooManyRequests, "retry-after" -> "Sunday, 06-Nov-94 08:49:37 GMT"),
+            fixedNow
+          )
+          assertTrue(
+            asctime == GiteaError.RateLimited(Some(java.time.Instant.parse("2030-01-15T00:02:00Z")), ""),
+            rfc850 == GiteaError.RateLimited(Some(java.time.Instant.parse("1994-11-06T08:49:37Z")), "")
+          )
+        },
         test("bytesToError keeps prefix on binary bodies full of 0x80 continuation bytes") {
           val bytes = Array.fill[Byte](GiteaResponseMapper.errorBodyLimitBytes + 64)(0x80.toByte)
           val error = GiteaResponseMapper.bytesToError(ResponseStub(bytes, StatusCode.InternalServerError), fixedNow)

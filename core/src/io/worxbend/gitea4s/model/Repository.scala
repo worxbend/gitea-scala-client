@@ -48,9 +48,9 @@ final case class Repository(
     @jsonField("default_merge_style") defaultMergeStyle: Option[String] = None,
     @jsonField("default_target_branch") defaultTargetBranch: Option[String] = None,
     @jsonField("default_update_style") defaultUpdateStyle: Option[String] = None,
-    /** Read shape, with contract field names; [[model.ExternalTracker]] is the edit-request counterpart. */
+    /** Read shape, with contract field names; [[ExternalTracker]] is the edit-request counterpart. */
     @jsonField("external_tracker") externalTracker: Option[contract.ExternalTracker] = None,
-    /** Read shape, with contract field names; [[model.ExternalWiki]] is the edit-request counterpart. */
+    /** Read shape, with contract field names; [[ExternalWiki]] is the edit-request counterpart. */
     @jsonField("external_wiki") externalWiki: Option[contract.ExternalWiki] = None,
     @jsonField("has_actions") hasActions: Option[Boolean] = None,
     @jsonField("has_code") hasCode: Option[Boolean] = None,
@@ -62,7 +62,7 @@ final case class Repository(
     @jsonField("has_wiki") hasWiki: Option[Boolean] = None,
     @jsonField("ignore_whitespace_conflicts") ignoreWhitespaceConflicts: Option[Boolean] = None,
     internal: Option[Boolean] = None,
-    /** Read shape, with contract field names; [[model.InternalTracker]] is the edit-request counterpart. */
+    /** Read shape, with contract field names; [[InternalTracker]] is the edit-request counterpart. */
     @jsonField("internal_tracker") internalTracker: Option[contract.InternalTracker] = None,
     @jsonField("languages_url") languagesUrl: Option[String] = None,
     licenses: Option[List[String]] = None,
@@ -127,7 +127,7 @@ object ObjectFormatName:
 
   given JsonCodec[ObjectFormatName] = json.codec
 
-  /** Unknown values read as `None`; see [[JsonValueLookup.lenientOptionDecoder]]. */
+  /** Unknown values read as `None` so new server values do not fail decoding. */
   given JsonDecoder[Option[ObjectFormatName]] = json.lenientOptionDecoder
 
 /** Commit-signature trust model for a new repository (`trust_model`); unknown values fail to decode. */

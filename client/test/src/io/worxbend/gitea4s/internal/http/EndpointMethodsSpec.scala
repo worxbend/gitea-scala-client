@@ -10,7 +10,7 @@ import scala.util.Try
 object EndpointMethodsSpec extends ZIOSpecDefault:
   private val supportedMethods: Set[Method] = Set(Method.GET, Method.POST, Method.PUT, Method.PATCH, Method.DELETE)
 
-  def spec =
+  def spec: Spec[Any, Any] =
     suite("Endpoint methods")(
       test("every declared endpoint uses a supported HTTP method") {
         val unsupported = GiteaEndpoints.all.filterNot(endpoint => supportedMethods.contains(endpoint.httpMethod))
@@ -42,6 +42,16 @@ object EndpointMethodsSpec extends ZIOSpecDefault:
         val failure = Try(malformedEndpoint.httpMethod).failed.toOption.map(_.getClass)
 
         assertTrue(failure == Some(classOf[IllegalArgumentException]))
+      },
+      test("parsedMethod rejects blank, null, and control-character verbs and accepts valid non-read-only verbs") {
+        assertTrue(
+          GiteaEndpoint("", "/x", "x", Nil, "").parsedMethod.isLeft,
+          GiteaEndpoint("   ", "/x", "x", Nil, "").parsedMethod.isLeft,
+          GiteaEndpoint("\r\nGET\u0000", "/x", "x", Nil, "").parsedMethod.isLeft,
+          GiteaEndpoint(null, "/x", "x", Nil, "").parsedMethod.isLeft,
+          GiteaEndpoint("options", "/x", "x", Nil, "").parsedMethod == Right(Method.OPTIONS),
+          !GiteaRequest.isReadOnly(GiteaEndpoint("options", "/x", "x", Nil, ""))
+        )
       }
     )
 

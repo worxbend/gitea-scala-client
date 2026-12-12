@@ -141,8 +141,8 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       case Some(_) => Left(GiteaConfigError.InvalidConfig(key.qualified, requirement.message))
     }
 
-  private val MinDuration = java.time.Duration.ofMillis(1L)
-  private val MaxDuration = java.time.Duration.ofMillis(Int.MaxValue.toLong)
+  private val MinDuration: java.time.Duration = java.time.Duration.ofMillis(1L)
+  private val MaxDuration: java.time.Duration = java.time.Duration.ofMillis(Int.MaxValue.toLong)
 
   private def finiteDuration(
       config: Config,
@@ -150,17 +150,21 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       defaultValue: FiniteDuration
   ): Either[GiteaConfigError, FiniteDuration] =
     val invalid = GiteaConfigError.InvalidConfig(key.qualified, durationRequirement)
-    if !config.hasPath(key.local) then Right(defaultValue)
-    else if isBlankString(config, key.local) then Right(defaultValue)
-    else if isUnitlessDuration(config, key.local) then Left(invalid)
-    else
-      readSetting(key.qualified, _ => durationRequirement)(config.getDuration(key.local)).flatMap { parsed =>
-        if parsed.compareTo(MinDuration) >= 0 && parsed.compareTo(MaxDuration) <= 0 then Right(parsed.toScala)
-        else Left(invalid)
-      }
+    readSetting(key.qualified, _ => durationRequirement) {
+      if !config.hasPath(key.local) then None else Some(config.getValue(key.local))
+    }.flatMap {
+      case None => Right(defaultValue)
+      case Some(value) if isBlankStringValue(value) => Right(defaultValue)
+      case Some(value) if isUnitlessDurationValue(value) => Left(invalid)
+      case Some(_) =>
+        readSetting(key.qualified, _ => durationRequirement)(config.getDuration(key.local)).flatMap { parsed =>
+          if parsed.compareTo(MinDuration) >= 0 && parsed.compareTo(MaxDuration) <= 0 then Right(parsed.toScala)
+          else Left(invalid)
+        }
+    }
 
-  private def isBlankString(config: Config, localPath: String): Boolean =
-    config.getValue(localPath).valueType == ConfigValueType.STRING && config.getString(localPath).trim.isEmpty
+  private def isBlankStringValue(value: com.typesafe.config.ConfigValue): Boolean =
+    value.valueType == ConfigValueType.STRING && value.unwrapped.asInstanceOf[String].trim.isEmpty
 
   /** Whether a HOCON duration was written without a unit.
     *
@@ -178,10 +182,10 @@ private[gitea4s] object GiteaConfigTypesafeReader:
     * parser does not (`30 m`, `1 day`), and reading them with a shared grammar
     * would break configuration files that already work.
     */
-  private def isUnitlessDuration(config: Config, localPath: String): Boolean =
-    config.getValue(localPath).valueType match
+  private def isUnitlessDurationValue(value: com.typesafe.config.ConfigValue): Boolean =
+    value.valueType match
       case ConfigValueType.NUMBER => true
-      case ConfigValueType.STRING => !config.getString(localPath).trim.lastOption.exists(_.isLetter)
+      case ConfigValueType.STRING => !value.unwrapped.asInstanceOf[String].trim.lastOption.exists(_.isLetter)
       case _ => false
 
   /** Reads a HOCON string that will be sent as a header value. */
@@ -200,25 +204,31 @@ private[gitea4s] object GiteaConfigTypesafeReader:
       .flatMap(value => rawHeaderSafe(value, GiteaConfigError.InvalidConfig(key.qualified, _)))
 
   private def optionalString(config: Config, key: SettingKey): Either[GiteaConfigError, Option[String]] =
-    if !config.hasPath(key.local) then Right(None)
-    else readSetting(key.qualified, safeMessage)(Option(config.getString(key.local)).map(_.trim).filter(_.nonEmpty))
+    readSetting(key.qualified, safeMessage) {
+      if !config.hasPath(key.local) then None
+      else Option(config.getString(key.local)).map(_.trim).filter(_.nonEmpty)
+    }
 
   private def optionalInt(config: Config, key: SettingKey): Either[GiteaConfigError, Option[Int]] =
-    if !config.hasPath(key.local) then Right(None)
-    else
-      val invalid = Left(GiteaConfigError.InvalidConfig(key.qualified, "must be an integer"))
-      readSetting(key.qualified, _ => "must be an integer")(config.getValue(key.local)).flatMap { value =>
+    val invalid: GiteaConfigError = GiteaConfigError.InvalidConfig(key.qualified, "must be an integer")
+    readSetting(key.qualified, _ => "must be an integer") {
+      if !config.hasPath(key.local) then None else Some(config.getValue(key.local))
+    }.flatMap {
+      case None => Right(None)
+      case Some(value) =>
         value.valueType match
           case ConfigValueType.NUMBER =>
             value.unwrapped match
               case n: java.lang.Integer => Right(Some(n.intValue))
-              case _ => invalid
+              case n: java.lang.Long if n.longValue >= Int.MinValue && n.longValue <= Int.MaxValue =>
+                Right(Some(n.intValue))
+              case _ => Left(invalid)
           case ConfigValueType.STRING =>
-            val trimmed = config.getString(key.local).trim
+            val trimmed = value.unwrapped.asInstanceOf[String].trim
             if trimmed.isEmpty then Right(None)
-            else trimmed.toIntOption.map(Some(_)).toRight(GiteaConfigError.InvalidConfig(key.qualified, "must be an integer"))
-          case _ => invalid
-      }
+            else trimmed.toIntOption.map(Some(_)).toRight(invalid)
+          case _ => Left(invalid)
+    }
 
   /** Runs one Typesafe Config read, reporting a [[ConfigException]] against `qualifiedKey`. */
   private def readSetting[A](qualifiedKey: String, reason: ConfigException => String)(

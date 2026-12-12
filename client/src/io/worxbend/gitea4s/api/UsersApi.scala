@@ -33,6 +33,6 @@ trait UsersApi extends UsersOperations:
 
   def following(username: String): ZStream[Any, GiteaError, User]
 
-  def search(params: UserSearchParams): ZStream[Any, GiteaError, User]
+  def search(params: UserSearchParams = UserSearchParams.default): ZStream[Any, GiteaError, User]
 
   def stopwatches: ZStream[Any, GiteaError, StopWatch]

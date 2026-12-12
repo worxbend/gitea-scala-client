@@ -160,7 +160,7 @@ trait IssuesOperations:
       body: contract.EditAttachmentOptions
   ): IO[GiteaError, contract.Attachment]
 
-  /** Delete a comment. `DELETE /repos/{owner}/{repo}/issues/{index}/comments/{id}`.
+  /** Delete a comment. `DELETE /repos/{owner}/{repo}/issues/{index}/comments/{id}`. Deprecated in Gitea's API.
     *
     * @param owner owner of the repo
     * @param repo name of the repo
@@ -170,7 +170,7 @@ trait IssuesOperations:
   def issueDeleteCommentDeprecated(owner: String, repo: String, index: Int, id: Long): IO[GiteaError, Unit]
 
   /** Edit a comment. `PATCH /repos/{owner}/{repo}/issues/{index}/comments/{id}`. `None` when the server answers 204
-    * with no body; `Some` for 200.
+    * with no body; `Some` for 200. Deprecated in Gitea's API.
     *
     * @param owner owner of the repo
     * @param repo name of the repo

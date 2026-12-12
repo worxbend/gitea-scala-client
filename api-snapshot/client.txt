@@ -996,6 +996,8 @@ public interface io.worxbend.gitea4s.api.UsersApi extends io.worxbend.gitea4s.ap
   public abstract zio.stream.ZStream<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.User> followers(java.lang.String);
   public abstract zio.stream.ZStream<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.User> following(java.lang.String);
   public abstract zio.stream.ZStream<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.User> search(io.worxbend.gitea4s.http.UserSearchParams);
+  public static io.worxbend.gitea4s.http.UserSearchParams search$default$1$(io.worxbend.gitea4s.api.UsersApi);
+  public default io.worxbend.gitea4s.http.UserSearchParams search$default$1();
   public abstract zio.stream.ZStream<java.lang.Object, io.worxbend.gitea4s.error.GiteaError, io.worxbend.gitea4s.model.StopWatch> stopwatches();
 }
 
@@ -2091,6 +2093,7 @@ public abstract class io.worxbend.gitea4s.http.CommitStatusListState implements 
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.CommitStatusListState fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.CommitStatusListState> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.CommitStatusListState valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.CommitStatusListState[] values();
 }
@@ -2107,6 +2110,7 @@ public final class io.worxbend.gitea4s.http.CommitStatusListState$ implements sc
   public io.worxbend.gitea4s.http.CommitStatusListState[] values();
   public io.worxbend.gitea4s.http.CommitStatusListState valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.CommitStatusListState fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.CommitStatusListState> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.CommitStatusListState);
   public int ordinal(java.lang.Object);
 }
@@ -2120,6 +2124,7 @@ public abstract class io.worxbend.gitea4s.http.CommitStatusSort implements scala
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.CommitStatusSort fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.CommitStatusSort> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.CommitStatusSort valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.CommitStatusSort[] values();
 }
@@ -2136,6 +2141,7 @@ public final class io.worxbend.gitea4s.http.CommitStatusSort$ implements scala.d
   public io.worxbend.gitea4s.http.CommitStatusSort[] values();
   public io.worxbend.gitea4s.http.CommitStatusSort valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.CommitStatusSort fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.CommitStatusSort> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.CommitStatusSort);
   public int ordinal(java.lang.Object);
 }
@@ -5482,6 +5488,7 @@ public abstract class io.worxbend.gitea4s.http.IssueListType implements scala.re
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.IssueListType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.IssueListType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.IssueListType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.IssueListType[] values();
 }
@@ -5495,6 +5502,7 @@ public final class io.worxbend.gitea4s.http.IssueListType$ implements scala.deri
   public io.worxbend.gitea4s.http.IssueListType[] values();
   public io.worxbend.gitea4s.http.IssueListType valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.IssueListType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.IssueListType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.IssueListType);
   public int ordinal(java.lang.Object);
 }
@@ -5630,6 +5638,7 @@ public abstract class io.worxbend.gitea4s.http.NotificationStatusType implements
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.NotificationStatusType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.NotificationStatusType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.NotificationStatusType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.NotificationStatusType[] values();
 }
@@ -5644,6 +5653,7 @@ public final class io.worxbend.gitea4s.http.NotificationStatusType$ implements s
   public io.worxbend.gitea4s.http.NotificationStatusType[] values();
   public io.worxbend.gitea4s.http.NotificationStatusType valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.NotificationStatusType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.NotificationStatusType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.NotificationStatusType);
   public int ordinal(java.lang.Object);
 }
@@ -5708,6 +5718,7 @@ public abstract class io.worxbend.gitea4s.http.PullRequestDiffType implements sc
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String pathValue();
   public static io.worxbend.gitea4s.http.PullRequestDiffType fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestDiffType> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestDiffType valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestDiffType[] values();
 }
@@ -5721,6 +5732,7 @@ public final class io.worxbend.gitea4s.http.PullRequestDiffType$ implements scal
   public io.worxbend.gitea4s.http.PullRequestDiffType[] values();
   public io.worxbend.gitea4s.http.PullRequestDiffType valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.PullRequestDiffType fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestDiffType> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.PullRequestDiffType);
   public int ordinal(java.lang.Object);
 }
@@ -5734,6 +5746,7 @@ public abstract class io.worxbend.gitea4s.http.PullRequestFileWhitespace impleme
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.PullRequestFileWhitespace fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestFileWhitespace> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestFileWhitespace valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestFileWhitespace[] values();
 }
@@ -5749,6 +5762,7 @@ public final class io.worxbend.gitea4s.http.PullRequestFileWhitespace$ implement
   public io.worxbend.gitea4s.http.PullRequestFileWhitespace[] values();
   public io.worxbend.gitea4s.http.PullRequestFileWhitespace valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.PullRequestFileWhitespace fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestFileWhitespace> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.PullRequestFileWhitespace);
   public int ordinal(java.lang.Object);
 }
@@ -5884,6 +5898,7 @@ public abstract class io.worxbend.gitea4s.http.PullRequestListState implements s
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.PullRequestListState fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestListState> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestListState valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestListState[] values();
 }
@@ -5898,6 +5913,7 @@ public final class io.worxbend.gitea4s.http.PullRequestListState$ implements sca
   public io.worxbend.gitea4s.http.PullRequestListState[] values();
   public io.worxbend.gitea4s.http.PullRequestListState valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.PullRequestListState fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestListState> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.PullRequestListState);
   public int ordinal(java.lang.Object);
 }
@@ -5911,6 +5927,7 @@ public abstract class io.worxbend.gitea4s.http.PullRequestSort implements scala.
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.PullRequestSort fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestSort> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestSort valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestSort[] values();
 }
@@ -5929,6 +5946,7 @@ public final class io.worxbend.gitea4s.http.PullRequestSort$ implements scala.de
   public io.worxbend.gitea4s.http.PullRequestSort[] values();
   public io.worxbend.gitea4s.http.PullRequestSort valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.PullRequestSort fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestSort> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.PullRequestSort);
   public int ordinal(java.lang.Object);
 }
@@ -5942,6 +5960,7 @@ public abstract class io.worxbend.gitea4s.http.PullRequestUpdateStyle implements
   public scala.collection.Iterator<java.lang.String> productElementNames();
   public java.lang.String queryValue();
   public static io.worxbend.gitea4s.http.PullRequestUpdateStyle fromOrdinal(int);
+  public static scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestUpdateStyle> fromString(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestUpdateStyle valueOf(java.lang.String);
   public static io.worxbend.gitea4s.http.PullRequestUpdateStyle[] values();
 }
@@ -5955,6 +5974,7 @@ public final class io.worxbend.gitea4s.http.PullRequestUpdateStyle$ implements s
   public io.worxbend.gitea4s.http.PullRequestUpdateStyle[] values();
   public io.worxbend.gitea4s.http.PullRequestUpdateStyle valueOf(java.lang.String);
   public io.worxbend.gitea4s.http.PullRequestUpdateStyle fromOrdinal(int);
+  public scala.util.Either<java.lang.String, io.worxbend.gitea4s.http.PullRequestUpdateStyle> fromString(java.lang.String);
   public int ordinal(io.worxbend.gitea4s.http.PullRequestUpdateStyle);
   public int ordinal(java.lang.Object);
 }
@@ -6344,6 +6364,7 @@ public final class io.worxbend.gitea4s.observability.GiteaObserver$ implements j
   public static {};
   public io.worxbend.gitea4s.observability.GiteaObserver noop();
   public io.worxbend.gitea4s.observability.GiteaObserver logging();
+  public long io$worxbend$gitea4s$observability$GiteaObserver$$$clampedMillis(java.time.Duration);
   public io.worxbend.gitea4s.observability.GiteaObserver metrics();
   public io.worxbend.gitea4s.observability.GiteaObserver fromFunction(scala.Function1<io.worxbend.gitea4s.observability.RequestEvent, zio.ZIO<java.lang.Object, scala.runtime.Nothing$, scala.runtime.BoxedUnit>>);
   public static final java.lang.String io$worxbend$gitea4s$observability$GiteaObserver$$anon$4$$_$onComplete$$anonfun$4(io.worxbend.gitea4s.http.GiteaEndpoint, long, java.lang.String);

@@ -41,7 +41,7 @@ object GeneratedActionsRequests:
       config,
       GeneratedEndpoints.getAdminRunners,
       List("admin", "actions", "runners"),
-      List(disabled.map(value => ("disabled", value.toString))).flatten,
+      disabled.map(value => ("disabled", value.toString)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
@@ -146,7 +146,7 @@ object GeneratedActionsRequests:
       config,
       GeneratedEndpoints.getOrgRunners,
       List("orgs", org, "actions", "runners"),
-      List(disabled.map(value => ("disabled", value.toString))).flatten,
+      disabled.map(value => ("disabled", value.toString)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
@@ -347,7 +347,7 @@ object GeneratedActionsRequests:
       config,
       GeneratedEndpoints.getArtifacts,
       List("repos", owner, repo, "actions", "artifacts"),
-      List(name.map(value => ("name", value))).flatten,
+      name.map(value => ("name", value)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode(200))
     )
@@ -440,7 +440,7 @@ object GeneratedActionsRequests:
       config,
       GeneratedEndpoints.getRepoRunners,
       List("repos", owner, repo, "actions", "runners"),
-      List(disabled.map(value => ("disabled", value.toString))).flatten,
+      disabled.map(value => ("disabled", value.toString)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )
@@ -563,7 +563,7 @@ object GeneratedActionsRequests:
       config,
       GeneratedEndpoints.getArtifactsOfRun,
       List("repos", owner, repo, "actions", "runs", run.toString, "artifacts"),
-      List(name.map(value => ("name", value))).flatten,
+      name.map(value => ("name", value)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionArtifactsResponse](response, StatusCode(200))
     )
@@ -880,7 +880,7 @@ object GeneratedActionsRequests:
       config,
       GeneratedEndpoints.getUserRunners,
       List("user", "actions", "runners"),
-      List(disabled.map(value => ("disabled", value.toString))).flatten,
+      disabled.map(value => ("disabled", value.toString)).toList,
       None,
       response => GiteaResponseMapper.decodeJsonAt[contract.ActionRunnersResponse](response, StatusCode(200))
     )

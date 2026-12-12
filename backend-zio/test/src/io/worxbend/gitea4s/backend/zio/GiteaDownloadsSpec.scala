@@ -290,6 +290,24 @@ object GiteaDownloadsSpec extends ZIOSpecDefault:
           wasReleased <- released.get
         yield assertTrue(wasReleased)
       },
+      test("fails and releases body when a download stalls before the first byte") {
+        for
+          released <- Ref.make(false)
+          body = ZStream.acquireReleaseWith(ZIO.unit)(_ => released.set(true)).flatMap(_ => ZStream.fromZIO(ZIO.never))
+          result <- ZioGiteaDownloads
+            .withStallTimeout(config, stubBackend(body), 150.millis)
+            .rawFile("alice", "api", "README.md")
+            .runDrain
+            .either
+          wasReleased <- released.get
+        yield assertTrue(
+          result.left.exists {
+            case GiteaError.TransportError(_: TimeoutException) => true
+            case _                                              => false
+          },
+          wasReleased
+        )
+      } @@ TestAspect.withLiveClock,
       test("sends the media file and archive requests their descriptors name") {
         for
           media <- sentRequest(_.mediaFile("alice", "api", "image.png"))

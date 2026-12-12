@@ -38,19 +38,19 @@ object Page:
     * bound strict and publish one codec per cached key; hits remain lock-free.
     */
   given [A](using elementCodec: JsonCodec[A]): JsonCodec[Page[A]] =
-    cachedCodec(elementCodec).getOrElse(deriveOnMiss[A])
-
-  private def cachedCodec[A](elementCodec: JsonCodec[A]): Option[JsonCodec[Page[A]]] =
-    Option(cache.get(elementCodec)).map(_.asInstanceOf[JsonCodec[Page[A]]])
+    val hit = cache.get(elementCodec)
+    if hit != null then hit.asInstanceOf[JsonCodec[Page[A]]]
+    else deriveOnMiss[A]
 
   private def deriveOnMiss[A](using elementCodec: JsonCodec[A]): JsonCodec[Page[A]] =
     cache.synchronized {
-      cachedCodec(elementCodec).getOrElse {
+      val hit = cache.get(elementCodec)
+      if hit != null then hit.asInstanceOf[JsonCodec[Page[A]]]
+      else
         val derived = DeriveJsonCodec.gen[Page[A]]
         if cache.size < maxCachedElementCodecs then
           val _ = cache.put(elementCodec, derived.asInstanceOf[JsonCodec[Page[Any]]])
         derived
-      }
     }
 
   private val maxCachedElementCodecs: Int = 64
